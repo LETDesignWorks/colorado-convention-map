@@ -16,14 +16,17 @@ export function showLanguage(container, congregation, { editable, save, notify }
   label.textContent = 'Language';
   container.append(label);
   if (!editable) {
-    label.append(document.createTextNode(' · ' + congregation.language));
+    label.textContent = 'Language · ' + congregation.language;
     return;
   }
   const select = document.createElement('select');
   select.id = 'selectedCongregationLanguage';
   label.htmlFor = select.id;
   for (const language of new Set([...languageOptions, congregation.language])) {
-    select.add(new Option(language, language));
+    const option = document.createElement('option');
+    option.value = language;
+    option.textContent = language;
+    select.append(option);
   }
   const original = congregation.language;
   select.value = original;

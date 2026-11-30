@@ -58,7 +58,7 @@ function uiFixture({focus='',admin=true,ready=true,fail=false,meeting='a',allowe
   polyline:(coords,options)=>({coords,options,addTo(layer){layer.items.push(this);return this;},bindTooltip(){return this;}})
  };
  const congregations=[
-  {id:'one',name:'One',homeAddress:'123 A Street',point:{lat:39.7,lng:-105}},
+  {id:'one',name:'One',language:'English',homeAddress:'123 A Street',point:{lat:39.7,lng:-105}},
   {id:'two',name:'Two',homeAddress:'123 A Street',point:{lat:39.7,lng:-105}},
   {id:'missing',name:'Missing',homeAddress:''},
   {id:'outside',name:'Outside',homeAddress:'456 B Street',point:{lat:40,lng:-105}},
@@ -262,3 +262,13 @@ test('a bulk assignment already saving can finish after Escape without reselecti
  assert.match(f.get('congregationDetail').innerHTML,/Select a congregation/);assert.equal(f.assignments.get('one').meetingPointId,'a');
 });
 
+
+test('the selected congregation saves its own language and viewers see its label',async()=>{
+ const f=uiFixture();let saved;
+ f.ctx.saveLanguage=async (...args)=>{saved=args;};
+ f.ui.select('one');const select=f.get('selectedLanguageField').children.at(-1);
+ assert.equal(select.value,'English');select.value='Spanish';await select.events.change();
+ assert.deepEqual(saved,['one','Spanish','English']);
+ const viewer=uiFixture({admin:false});viewer.ui.select('one');
+ assert.equal(viewer.get('selectedLanguageField').children.at(-1).textContent,'Language · English');
+});
