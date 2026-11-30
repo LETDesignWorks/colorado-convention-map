@@ -1,3 +1,4 @@
+import {stationParkingInfo,stationGoogleMapsUrl} from './station-parking.mjs?v=station-parking-20261129-1';
 import {createParkingSearch,isRailStation,validParkingPoint,walkingUrl,parkingSearchUrl,RTD_PARKING_URL} from './parking-model.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
@@ -11,6 +12,8 @@ export function mountNearbyParking({root,map,L=globalThis.L,toggle,searcher,stor
  try{const value=storage?.getItem('denver2027.parking-visible');if(value==='false')visible=false;}catch{}
  root.innerHTML=`<div class="card-heading"><div><span class="eyebrow">RTD MEETING POINT</span><h2>Nearby car parking</h2></div><span class="parking-symbol" aria-hidden="true">P</span></div>
  <p data-parking="station" class="parking-station"></p>
+ <p><a class="btn outline" data-parking="station-map" target="_blank" rel="noopener noreferrer">View station in Google Maps</a></p>
+ <div data-parking="station-capacity" aria-live="polite"></div>
  <label class="parking-check"><input data-parking="show" type="checkbox"> Show nearby parking on the map</label>
  <div data-parking="content">
   <div class="parking-tools"><label>Search radius<select data-parking="radius"><option value="402">¼ mile</option><option value="805" selected>½ mile</option><option value="1609">1 mile</option></select></label><button data-parking="refresh" class="btn outline" type="button">Refresh parking</button><button data-parking="fit" class="btn outline" type="button">Fit parking &amp; station</button></div>
@@ -42,6 +45,9 @@ export function mountNearbyParking({root,map,L=globalThis.L,toggle,searcher,stor
  function render(){
   syncVisibility();clearMarkers();if(!station)return;
   el('station').textContent=station.name;el('search').href=parkingSearchUrl(station);
+  el('station-map').href=stationGoogleMapsUrl(station);
+  const capacity=stationParkingInfo(station);
+  el('station-capacity').innerHTML='<p><strong>'+(capacity.spaces===null?'Station parking capacity unknown':capacity.spaces===0?'No RTD parking listed':capacity.spaces.toLocaleString('en-US')+' parking spaces listed by RTD')+'</strong></p><p class="parking-help">'+(capacity.spaces===null?'RTD capacity has not been matched to this pin. Check the official facility listing.':capacity.spaces===0?'Nearby or privately operated parking may still be available.':'Published capacity, not live empty spaces. Temporary closures and reserved spaces may reduce availability.')+'</p>'+(capacity.note?'<p class="parking-help">RTD facility note: '+esc(capacity.note)+'</p>':'')+'<p class="parking-help">'+(capacity.checkedOn?'Checked November 29, 2026. ':'')+link(capacity.source,'RTD station details &amp; current parking information')+'</p>';
   el('refresh').disabled=loading;el('radius').value=String(radius);el('fit').disabled=loading||!result?.places.length||!map;
   el('list').setAttribute('aria-busy',String(loading));
   if(loading){el('status').textContent='Finding nearby car parking…';el('list').innerHTML='';return;}
@@ -49,7 +55,7 @@ export function mountNearbyParking({root,map,L=globalThis.L,toggle,searcher,stor
   if(!result){el('status').textContent='Turn on nearby parking to search around this station.';el('list').innerHTML='';return;}
   const date=new Date(result.checkedAt).toLocaleString('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   el('status').textContent=(result.limited?'Limited backup search (up to 20 matches). Costs and access details may be missing — confirm permission before using a lot. ':'')+(result.places.length?`${result.places.length} mapped parking ${result.places.length===1?'location':'locations'}, nearest first.`:'No parking options with usable pins were found in this radius. Try a larger radius or Google Maps; this does not mean no parking exists.')+(result.restricted?` ${result.restricted} private, customer-only or restricted ${result.restricted===1?'lot excluded':'lots excluded'}.`:'')+` Retrieved ${date} (Denver time)${result.cached?' · cached for up to 1 hour':''}.`;
-  el('list').innerHTML=result.places.map((p,i)=>`<article class="parking-result" data-parking-id="${esc(p.id)}"><div class="parking-result-heading"><span class="parking-number">P${i+1}</span><h3>${esc(p.name)}</h3></div><p>${esc(p.address||'Street address not recorded')}<br><span class="parking-muted">${esc(distance(p.distanceMeters))} from station</span></p><p class="parking-fee parking-fee-${p.fee.kind}"><strong>${esc(p.fee.label)}</strong><br>${esc(p.fee.detail)}</p><p class="parking-access">${esc(p.access)}</p>${p.parkRide?'<p>Park-n-Ride · confirm transit-use requirements.</p>':''}${p.operator?`<p>Operator: ${esc(p.operator)}</p>`:''}${p.capacity?`<p>Mapped capacity: ${p.capacity} spaces (not live availability)</p>`:''}${p.hours?`<p>Mapped hours: ${esc(p.hours)}</p>`:''}${p.maxstay?`<p>Stay limit: ${esc(p.maxstay)}</p>`:''}<div class="parking-links"><button class="btn outline" type="button" data-parking-pin="${esc(p.id)}" ${map?'':'disabled'}>Show pin</button>${link(walkingUrl(p,station),'Walking directions')}${p.website?link(p.website,'Operator website'):''}${link(p.source,'Source &amp; details')}</div></article>`).join('');
+  el('list').innerHTML=result.places.map((p,i)=>`<article class="parking-result" data-parking-id="${esc(p.id)}"><div class="parking-result-heading"><span class="parking-number">P${i+1}</span><h3>${esc(p.name)}</h3></div><p>${esc(p.address||'Street address not recorded')}<br><span class="parking-muted">${esc(distance(p.distanceMeters))} from station</span></p><p class="parking-fee parking-fee-${p.fee.kind}"><strong>${esc(p.fee.label)}</strong><br>${esc(p.fee.detail)}</p><p class="parking-access">${esc(p.access)}</p>${p.parkRide?'<p>Park-n-Ride · confirm transit-use requirements.</p>':''}${p.operator?`<p>Operator: ${esc(p.operator)}</p>`:''}${p.capacity!==null&&p.capacity!==undefined?`<p>Mapped capacity: ${p.capacity} spaces (not live availability)</p>`:'<p>Parking capacity unknown (not supplied by this map source).</p>'}${p.hours?`<p>Mapped hours: ${esc(p.hours)}</p>`:''}${p.maxstay?`<p>Stay limit: ${esc(p.maxstay)}</p>`:''}<div class="parking-links"><button class="btn outline" type="button" data-parking-pin="${esc(p.id)}" ${map?'':'disabled'}>Show pin</button>${link(walkingUrl(p,station),'Walking directions')}${p.website?link(p.website,'Operator website'):''}${link(p.source,'Source &amp; details')}</div></article>`).join('');
   drawMarkers();highlight(selectedId);
  }
  async function load(refresh=false){
@@ -66,7 +72,7 @@ export function mountNearbyParking({root,map,L=globalThis.L,toggle,searcher,stor
  function selectStation(point){
   const next=isRailStation(point)&&validParkingPoint(point)?{...point,lat:Number(point.lat),lng:Number(point.lng)}:null;
   const same=station&&next&&String(station.id)===String(next.id)&&station.lat===next.lat&&station.lng===next.lng;
-  if(same){station=next;el('station').textContent=next.name;return;}
+  if(same){station=next;render();return;}
   cancel();station=next;result=null;error='';selectedId='';render();if(station&&visible)void load();
  }
  el('show').addEventListener('change',()=>setVisible(el('show').checked));
@@ -78,3 +84,4 @@ export function mountNearbyParking({root,map,L=globalThis.L,toggle,searcher,stor
  render();
  return {selectStation,destroy(){cancel();clearMarkers();if(layer)map.removeLayer(layer);toggle?.removeEventListener('change',toggleListener);root.innerHTML='';}};
 }
+

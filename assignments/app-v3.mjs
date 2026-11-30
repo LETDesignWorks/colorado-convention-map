@@ -1,5 +1,5 @@
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
-import {mountNearbyParking} from './parking-ui.mjs?v=rtd-parking-20261122-1';
+import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {initHostingPlanner} from './hosting-app.mjs?v=scenarios-20261126-1';
 import {isApprovedMeeting} from './hosting-model.mjs';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
@@ -514,7 +514,8 @@ function renderSelectedMeetingPoint() {
     : '<div class="empty-list">No congregations have been assigned to this meeting point.</div>';
   bindUnassignButtons(els.selectedPointCongregations);
   els.selectedPointActions.hidden = false;
-  els.openPointMapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.address || `${location.lat},${location.lng}`)}`;
+  els.openPointMapLink.textContent = location.locationType==='rail-station'?'View station in Google Maps':'Open in Google Maps';
+  els.openPointMapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.locationType==='rail-station'?`${location.lat},${location.lng}`:location.address || `${location.lat},${location.lng}`)}`;
 }
 
 function renderMeetingPointList() {
@@ -1046,3 +1047,4 @@ document.getElementById('exportAssignmentPdf').addEventListener('click',async()=
     toast('Report opened. Choose Save as PDF in the print dialog; the report also has a Print / Save PDF button.');
   }catch(error){toast('PDF report could not open: '+error.message,true);}finally{pdfExportBusy=false;updateReportExportButtons();button.textContent='Print / Save PDF';}
 });
+

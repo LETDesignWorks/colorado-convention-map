@@ -81,3 +81,16 @@ test('selected meeting point render passes rail, hall and cleared selections to 
  vm.runInContext(code,context);context.renderSelectedMeetingPoint();context.selectedMeetingPointId='hall';context.renderSelectedMeetingPoint();context.selectedMeetingPointId='';context.renderSelectedMeetingPoint();
  assert.equal(seen[0].id,station.id);assert.equal(seen[1].id,'hall');assert.equal(seen[2],undefined);
 });
+
+import {stationParkingInfo,stationGoogleMapsUrl} from '../assignments/station-parking.mjs';
+import {stationParking} from '../data/rtd-station-parking.mjs';
+test('RTD reference counts distinguish known, zero and unknown parking',()=>{
+ const arapahoe=stationParking.find(r=>r.id==='rtd-2'),point={...arapahoe,locationType:'rail-station'};
+ assert.equal(stationParkingInfo(point).spaces,817);assert.match(stationParkingInfo(point).source,/arapahoe-at-village-center-station$/);
+ const zero=stationParking.find(r=>r.spaces===0);assert.equal(stationParkingInfo({...zero,locationType:'rail-station'}).spaces,0);
+ assert.equal(stationParkingInfo({...point,id:'custom',name:'Different station'}).spaces,null);
+ assert.equal(stationParkingInfo({...point,lat:40.9}).spaces,null);assert.equal(stationParkingInfo({...point,locationType:'kingdom-hall'}),null);
+ for(const row of stationParking){assert(Number.isInteger(row.spaces)&&row.spaces>=0);assert.match(row.source,/^https:\/\/app.rtd-denver.com\/facilities\//);}
+ const url=new URL(stationGoogleMapsUrl(point));assert.equal(url.hostname,'www.google.com');assert.equal(url.searchParams.get('api'),'1');assert.equal(url.searchParams.get('query'),point.lat+','+point.lng);assert.equal(stationGoogleMapsUrl({lat:null,lng:null}),'');
+});
+

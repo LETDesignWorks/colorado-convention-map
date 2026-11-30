@@ -57,3 +57,14 @@ test('list and directions work when the map library is unavailable',async()=>{
 test('limited backup coverage is clearly identified alongside results',async()=>{
  const f=fixture({search:async()=>({...snapshot(),limited:true})});f.ui.selectStation(station);await tick();assert.match(f.el('status').textContent,/Limited backup search/);assert.match(f.el('status').textContent,/confirm permission/);
 });
+
+test('station Maps link and capacity remain available when nearby parking is hidden',async()=>{
+ const f=fixture({search:async()=>snapshot()});
+ f.ui.selectStation({id:'rtd-2',name:'Arapahoe at Village Center Station',lat:39.60031,lng:-104.88856,locationType:'rail-station'});await tick();
+ assert.match(f.el('station-capacity').textContent,/817 parking spaces/);assert.match(f.el('station-capacity').textContent,/not live empty spaces/);
+ const link=f.el('station-map');assert.equal(new URL(link.href).searchParams.get('query'),'39.60031,-104.88856');assert.equal(link.target,'_blank');
+ f.el('show').checked=false;f.change(f.el('show'));assert.equal(f.el('content').hidden,true);assert.equal(f.root.hidden,false);assert.equal(f.el('station-capacity').hidden,false);assert.equal(link.hidden,false);
+ f.ui.selectStation({...station,name:'Unknown <img src=x onerror=alert(1)>'});assert.match(f.el('station-capacity').textContent,/capacity unknown/);assert.equal(f.root.querySelector('img'),null);
+ f.ui.selectStation({id:'hall',name:'Hall',lat:39.6,lng:-104.8,locationType:'kingdom-hall'});assert.equal(f.root.hidden,true);f.ui.destroy();f.dom.window.close();
+});
+
