@@ -70,8 +70,8 @@ export async function compareTravelScenarios(plan,{router,reorder=false,windowMi
  }}
  return {best,results,fleet,traffic,scope:`Compared ${candidates.length} itinerary/time combinations for one vehicle/group. ${buses>1?'The chosen itinerary is then checked for each bus; this is not a fleet-wide optimization. ':''}${!traffic?'Road baselines do not reflect rush-hour traffic. ':''}Coach access and pickup entrances still need confirmation.`};
 }
-export async function compareCongregationScenarios({data,congregationIds,meetingIds=[],limitMinutes=80,together=false},{driveTo,signal,onProgress=()=>{}}){
- if(!data.ready)throw Error('Wait for current congregation addresses and meeting approvals.');limitMinutes=integer(limitMinutes,'Maximum driving minutes',1,480);
+export async function compareCongregationScenarios({data,congregationIds,meetingIds=[],limitMinutes=null,together=false},{driveTo,signal,onProgress=()=>{}}){
+ if(!data.ready)throw Error('Wait for current congregation addresses and meeting approvals.');limitMinutes=limitMinutes==null||limitMinutes===''?null:integer(limitMinutes,'Maximum driving minutes',1,480);const maxSeconds=limitMinutes===null?Infinity:limitMinutes*60;
  const requested=new Set(congregationIds),selected=data.congregations.filter(c=>requested.has(String(c.id)));
  if(!selected.length)throw Error('Choose at least one congregation.');
  const missing=selected.filter(c=>!validPoint(c.home?.point?.lat,c.home?.point?.lng)||c.home?.status==='review'),valid=selected.filter(c=>!missing.includes(c));
@@ -86,11 +86,11 @@ export async function compareCongregationScenarios({data,congregationIds,meeting
  await Promise.all(Array.from({length:Math.min(2,points.length)},worker));
  const assignments=[],unmatched=missing.map(c=>({congregation:c,reason:'Add or confirm the congregation address pin.'}));
  if(together){
-  const choices=rows.filter(r=>r.drives.every(d=>d.seconds!==null&&d.seconds<=limitMinutes*60)).sort((a,b)=>Math.max(...a.drives.map(d=>d.seconds))-Math.max(...b.drives.map(d=>d.seconds))||a.drives.reduce((n,d)=>n+d.seconds,0)-b.drives.reduce((n,d)=>n+d.seconds,0)||a.point.name.localeCompare(b.point.name));
+  const choices=rows.filter(r=>r.drives.every(d=>d.seconds!==null&&d.seconds<=maxSeconds)).sort((a,b)=>Math.max(...a.drives.map(d=>d.seconds))-Math.max(...b.drives.map(d=>d.seconds))||a.drives.reduce((n,d)=>n+d.seconds,0)-b.drives.reduce((n,d)=>n+d.seconds,0)||a.point.name.localeCompare(b.point.name));
   if(missing.length||!choices.length)valid.forEach(c=>unmatched.push({congregation:c,reason:missing.length?'A congregation in this group still needs an address.':'No evaluated meeting point has a known drive within the limit for the whole group.'}));
   else choices[0].drives.forEach(d=>assignments.push({...d,point:choices[0].point}));
  }else for(const c of valid){
-  const choices=rows.map(r=>({point:r.point,...r.drives.find(d=>d.congregation.id===c.id)})).filter(d=>d.seconds!==null&&d.seconds<=limitMinutes*60).sort((a,b)=>a.seconds-b.seconds||a.point.name.localeCompare(b.point.name));
+  const choices=rows.map(r=>({point:r.point,...r.drives.find(d=>d.congregation.id===c.id)})).filter(d=>d.seconds!==null&&d.seconds<=maxSeconds).sort((a,b)=>a.seconds-b.seconds||a.point.name.localeCompare(b.point.name));
   if(choices.length)assignments.push(choices[0]);else unmatched.push({congregation:c,reason:'No known drive within the limit; check unavailable routes or adjust the limit.'});
  }
  return {assignments,unmatched,limitMinutes,unknown:rows.reduce((n,r)=>n+r.drives.filter(d=>d.seconds===null).length,0),meetings:points.length,scope:together?'Best evaluated group meeting minimizes the longest congregation drive.':'Each congregation gets its quickest evaluated road-baseline drive. These are car-road baselines without time-of-day traffic.'};
@@ -108,3 +108,4 @@ export function draftHostingScenario({plan,data,dates,total,dtc=0,policy='local-
  }
  return {plan:cleanHostingPlan(next),additions,remaining,report:hostingReport(next,data)};
 }
+

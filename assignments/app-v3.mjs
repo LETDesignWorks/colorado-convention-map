@@ -1,3 +1,6 @@
+import {mountTravelAreas} from './travel-areas-ui.mjs?v=replan-20261130-1';
+import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
+import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {initHostingPlanner} from './hosting-app.mjs?v=scenarios-20261126-1';
@@ -18,13 +21,13 @@ import {
   signOut, onAuthStateChanged, sendPasswordResetEmail
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
 import {
-  getFirestore, getDocFromServer, collection, doc, onSnapshot, query, where, writeBatch, serverTimestamp, runTransaction
+  getFirestore, getDocsFromServer, getDocFromServer, collection, doc, onSnapshot, query, where, writeBatch, serverTimestamp, runTransaction
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import { HALLS, DTC_BOUNDARY, DTC } from '../bus-access/data.js?v=foxfield-congregations-20261111-1';
 import { CONGREGATIONS, CONGREGATION_SOURCE } from './congregations-data.mjs?v=homes-20261113-1';
 import { HOME_POINTS } from './home-points.mjs?v=homes-20261113-1';
 import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, suggestionsFor, groupHomes, addressPayload, findAddress} from './location-model.mjs?v=daily-hosting-20261120-1';
-import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=daily-hosting-20261120-1';
+import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=replan-20261130-1';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
 import {downloadAssignmentWorkbook} from './excel-export.mjs?v=assigned-travel-20261115-1';
@@ -67,6 +70,7 @@ let assignmentsUnsubscribe = null;
 let publicReady=false, locationUi, hostingPlanner, parkingUi;
 function approvedDestination(point){return Boolean(point)&&isApprovedMeeting(withMeetingStatus(point.id,{...point,...publicLocationData.get(String(point.id))}));}
 function hostingData(){return {ready:publicReady,congregations:CONGREGATIONS.map(c=>({...c,home:resolveHome(c)})),locations:locations.map(p=>withMeetingStatus(p.id,{...p,...publicLocationData.get(String(p.id)),id:String(p.id)})),centers:CENTERS,assignments:[...assignments].map(([id,a])=>({...a,congregationId:id}))};}
+let participationUi,participationSupported=false;const participationRecords=new Map();
 let reportDataLoaded=false, reportDataError='', excelExportBusy=false, pdfExportBusy=false;
 const addressProfiles = new Map();
 
@@ -81,7 +85,7 @@ const serviceDayUi=createServiceDaysEditor(document.getElementById('serviceDaysC
  if(!canSaveServiceDays()||!publicReady)throw Error('Sign in and wait for current shared data before saving days.');
  const batch=writeBatch(db);for(const c of list)batch.set(doc(db,'halls',serviceDaysId(c.id)),{...serviceDaysPayload(c,days),updatedAt:serverTimestamp()});await batch.commit();for(const c of list)serviceDayProfiles.set(c.id,serviceDaysPayload(c,days));renderAll();
 }});
-function renderServiceDays(){serviceDayUi.update({congregations:CONGREGATIONS,selected:[...selectedCongregations],focus:serviceDayFocus,profiles:serviceDayProfiles,canEdit:canSaveServiceDays(),ready:publicReady,needsRules:isAdmin()&&!isOwner()&&!serviceDaysSupported});}
+function renderServiceDays(){renderParticipation();serviceDayUi.update({congregations:CONGREGATIONS,selected:[...selectedCongregations],focus:serviceDayFocus,profiles:serviceDayProfiles,canEdit:canSaveServiceDays(),ready:publicReady,needsRules:isAdmin()&&!isOwner()&&!serviceDaysSupported});}
 async function checkServiceDaysAccess(){const token=++serviceDayAccessRevision;serviceDaysSupported=isOwner();renderServiceDays();if(!db||!isAdmin()||isOwner())return;try{await getDocFromServer(doc(db,'siteAccessCapabilities','serviceDaysV1'));if(token===serviceDayAccessRevision)serviceDaysSupported=true;}catch{}if(token===serviceDayAccessRevision)renderServiceDays();}
 const revealedCongregations=new Set();let assignmentBusy=false,selectionRevision=0,travelRevision=0,travelUnsubscribers=[],travelRecords=[];
 const routeRegister=createTravelRegister(document.getElementById('assignmentTravelRegister'));
@@ -97,29 +101,22 @@ function selectFromMap(id){
  renderCongregationList();
 }
 const drives=createDriveTimes({onChange:()=>renderCongregationList()});
-const driveState=(c,id)=>drives.state(resolveHome(c),locations.find(p=>p.id===id));
+const travelInfo=t=>({...t,allowed:true,status:t.status==='over'?'within':t.status,label:t.label.replace(' — over 1 hr 20 min','').replace(' — retry before assigning','')});
+const driveState=(c,id)=>travelInfo(drives.state(resolveHome(c),locations.find(p=>p.id===id)));
 let travelOverridePointId='';
 function travelOverrideEnabled(pointId){return Boolean(pointId)&&isAdmin()&&publicReady&&travelOverridePointId===String(pointId);}
-function canAssignTravel(travel,pointId){return travel.allowed||(travel.status==='over'&&travelOverrideEnabled(pointId));}
+function canAssignTravel(travel,pointId){return true;}
 function setTravelOverride(pointId,enabled){
  if(assignmentBusy||!isAdmin()||!publicReady)return;
  if(enabled&&!locations.some(p=>p.id===String(pointId)))return;
  travelOverridePointId=enabled?String(pointId):'';selectionRevision++;renderCongregationList();
 }
 const availableMeetingPoints=()=>locations.filter(approvedDestination);
-function mapTravelState(c){
- if(selectedMeetingPointId)return driveState(c,selectedMeetingPointId);
- if(!reportDataLoaded||railLoading)return {status:'pending',allowed:false,label:'Loading meeting locations before checking travel time'};
- return drives.stateAny(resolveHome(c),availableMeetingPoints());
-}
-function loadMeetingCoverage(retry=false){if(!reportDataLoaded||railLoading)return;return drives.ensureAny(CONGREGATIONS.map(resolveHome),availableMeetingPoints(),{retry});}
+function mapTravelState(c){return selectedMeetingPointId?driveState(c,selectedMeetingPointId):{status:'no-destination',allowed:true,label:'Select a meeting point to see driving time'};}
+function loadMeetingCoverage(){return Promise.resolve();}
 const loadDrives=(id,retry=false)=>drives.ensure(CONGREGATIONS.map(resolveHome),locations.find(p=>p.id===id),{retry});
 async function requireEligible(congregations,destination){
-  if(!approvedDestination(destination))throw Error('Choose a currently approved meeting point. Conditional, unsuitable and unreviewed locations cannot receive new assignments.');
-  await drives.ensure(congregations.map(resolveHome),destination);
-  if(!approvedDestination(destination))throw Error('This meeting point is no longer approved. Choose an approved location.');
-  const blocked=congregations.filter(c=>!canAssignTravel(driveState(c,destination.id),destination.id));
-  if(blocked.length)throw Error(`${blocked.length} congregation${blocked.length===1?' is':'s are'} over 1 hr 20 min or still need a verified address / travel time. Enable the travel-limit override for this meeting point to allow longer trips. Missing addresses and unavailable travel times must still be resolved.`);
+ if(!approvedDestination(destination))throw Error('Choose a currently approved meeting point. Conditional, unsuitable and unreviewed locations cannot receive new assignments.');
 }
 
 const els = {
@@ -473,7 +470,7 @@ function renderMeetingFocus(){
   const note=document.getElementById('assignmentMapNote'),point=locations.find(p=>p.id===focusedMeetingPointId);
   note.classList.toggle('meeting-focused',Boolean(point));
   if(!point){
-    note.textContent='Select a point to zoom to its area. Press Esc to clear the current selection and choose something else. Magenta homes with green check marks are assigned. Blue highlights show selections; purple homes are unassigned. Gray homes exceed 1 hr 20 min to the selected location, or to every available location when none is selected. Green lines show saved assignments; dashed purple lines show suggestions.';
+    note.textContent='Select a point to zoom to its area. Press Esc to clear the current selection and choose something else. Magenta homes with green check marks are assigned. Blue highlights show selections; purple homes are unassigned. Travel time does not restrict assignment. Use the travel-area overlays to compare driving areas. Green lines show saved assignments; dashed purple lines show suggestions.';
     return;
   }
   const assigned=assignedCongregationsAt(point.id),mapped=assigned.filter(c=>resolveHome(c).point).length,missing=assigned.length-mapped;
@@ -602,10 +599,7 @@ function renderSelectionControls() {
   renderServiceDays();
   const count = selectedCongregations.size;
   const pointId=els.assignmentDestination.value,selected=[...selectedCongregations].map(id=>CONGREGATIONS.find(c=>c.id===id)).filter(Boolean);
-  const over=selected.filter(c=>driveState(c,pointId).status==='over'),blocked=selected.filter(c=>!canAssignTravel(driveState(c,pointId),pointId));
-  const unresolved=selected.filter(c=>!['within','over'].includes(driveState(c,pointId).status));
-  for(const id of ['overrideTravelLimit','mapOverrideTravelLimit']){const control=document.getElementById(id);control.checked=travelOverrideEnabled(pointId);control.disabled=!isAdmin()||!publicReady||assignmentBusy||!pointId;}
-  const travelMessage=[over.length?(over.length+' selected exceed 1 hr 20 min. '+(travelOverrideEnabled(pointId)?'Override enabled for this meeting point; you can assign these congregations.':'Check “Allow assignments over 1 hr 20 min” to assign them.')):'',unresolved.length?unresolved.length+' selected still need a verified address or available travel time.':''].filter(Boolean).join(' ');
+  const blocked=[];const travelMessage='No driving-time limit applies. Choose an approved meeting point.';
   document.getElementById('selectionTravelStatus').hidden=!travelMessage;
   document.getElementById('selectionTravelStatus').textContent=travelMessage;
   els.selectionCount.textContent = `${count} selected`;
@@ -622,6 +616,7 @@ function renderSelectionControls() {
   els.assignSelectedButton.disabled=assignmentBusy||els.assignSelectedButton.disabled;
   els.unassignSelectedButton.disabled=assignmentBusy||els.unassignSelectedButton.disabled;
   renderStats();
+  const reset=document.getElementById('resetAllAssignments');if(reset)reset.disabled=assignmentBusy||!publicReady||!isOwner();
 }
 
 function renderCongregationList() {
@@ -633,7 +628,7 @@ function renderCongregationList() {
   document.getElementById('clearNearestSort').hidden=!near;
   const travelPoint=locations.find(p=>p.id===selectedMeetingPointId);
   const times=CONGREGATIONS.map(mapTravelState);
-  document.getElementById('driveTimeStatus').textContent=travelPoint?`To ${travelPoint.name}: ${times.filter(t=>t.status==='within').length} within 1 hr 20 min · ${times.filter(t=>t.status==='over').length} over limit · ${times.filter(t=>!['within','over'].includes(t.status)).length} need a check. Road estimates exclude live traffic, stops and bus delays.`:`${times.filter(t=>t.status==='over').length} congregations are over 1 hr 20 min from every available meeting location and shown in gray. ${times.filter(t=>t.status==='within').length} have a location within the limit; ${times.filter(t=>!['within','over'].includes(t.status)).length} still need a check. Unsuitable locations are excluded. Road estimates exclude live traffic.`;
+  document.getElementById('driveTimeStatus').textContent=travelPoint?'Driving times to '+travelPoint.name+' are information only and do not prevent assignments.':'No driving-time restriction. Turn on travel areas to compare locations.';
   document.getElementById('retryDriveTimes').hidden=!travelPoint&&!times.some(t=>t.status==='unknown');
 
   els.congregationList.innerHTML = visible.map(congregation => {
@@ -840,14 +835,15 @@ function subscribeToPublicData() {
   assignmentsUnsubscribe = onSnapshot(collection(db, 'halls'), {includeMetadataChanges:true}, snapshot => {
     publicLocationData.clear();
     assignments.clear();
-    addressProfiles.clear();serviceDayProfiles.clear();
+    addressProfiles.clear();serviceDayProfiles.clear();participationRecords.clear();
     publicReady=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites;
     reportDataLoaded=reportDataLoaded||publicReady||!snapshot.empty;
     reportDataError='';
 
     snapshot.forEach(item => {
       const data = item.data().recordType?item.data():withMeetingStatus(item.id,item.data());
-      if(data.recordType===SERVICE_DAYS_TYPE&&data.congregationId){serviceDayProfiles.set(String(data.congregationId),data);}
+      if(data.recordType===PARTICIPATION_TYPE){participationRecords.set(item.id,data);}
+      else if(data.recordType===SERVICE_DAYS_TYPE&&data.congregationId){serviceDayProfiles.set(String(data.congregationId),data);}
       else if (data.recordType === 'congregation-assignment' && data.congregationId) {
         assignments.set(String(data.congregationId), { id: item.id, ...data });
       } else if(data.recordType==='congregation-address' && data.congregationId){
@@ -885,7 +881,7 @@ mountMeetingRailFilter(document.getElementById('showRailMeetingList'),document.g
 document.getElementById('serviceDayFilter').innerHTML='<option value="all">All service days</option><option value="unset">Service days not set</option>'+SERVICE_DAYS.map(d=>'<option>'+d+'</option>').join('');
 document.getElementById('serviceDayFilter').addEventListener('change',renderCongregationList);
 document.getElementById('showAssignedDirectory').addEventListener('change',()=>{revealedCongregations.clear();renderCongregationList();});
-for(const id of ['overrideTravelLimit','mapOverrideTravelLimit'])document.getElementById(id).addEventListener('change',event=>setTravelOverride(els.assignmentDestination.value,event.target.checked));
+
 document.getElementById('mapAssignSelected').addEventListener('click',assignSelected);
 document.getElementById('mapUnassignSelected').addEventListener('click',clearSelectedAssignments);
 document.getElementById('mapClearSelection').addEventListener('click',clearSelection);
@@ -939,6 +935,9 @@ els.signOutButton.addEventListener('click', async () => {
 });
 
 initMap();
+mountTravelAreas(document.getElementById('travelAreasCard'),{map});
+participationUi=mountParticipation(document.getElementById('participationCard'),{save:saveParticipation,remove:removeParticipation,meetingName:id=>assignmentFor(id)?.meetingPointName||''});
+document.getElementById('resetAllAssignments').addEventListener('click',resetAllAssignments);
 parkingUi=mountNearbyParking({root:document.getElementById('nearbyParking'),map,toggle:document.getElementById('showNearbyParking')});
 locationUi=initCongregationLocations({map,congregations:CONGREGATIONS,source:CONGREGATION_SOURCE,getLocations:()=>locations,getAddressPoints:()=>[...locations,...HOME_POINTS],resolveHome,getProfile:id=>addressProfiles.get(id),getAssignment:assignmentFor,getStatuses:()=>publicLocationData,isReady:()=>publicReady,isApproved:approvedDestination,isAdmin,openLogin,refresh:renderAll,getVisible:()=>filteredCongregations({forMap:true}),mapSelect:selectFromMap,getSelected:()=>selectedCongregations,onCongregationSelected:id=>{selectionRevision++;serviceDayFocus=id;renderServiceDays();},getMeetingPoint:()=>selectedMeetingPointId,getFocusedMeetingPoint:()=>focusedMeetingPointId,clearMeetingFocus,driveState,canAssignTravel,travelOverrideEnabled,setTravelOverride,mapTravelState,loadDrives,saveAddress,saveAssignment,unassignCongregation,escapeHtml,toast,selectMeetingPoint});
 // Capture Escape before Leaflet consumes it while the map has keyboard focus.
@@ -968,7 +967,7 @@ try {
   });
   observeSiteAccess(auth, user => {
     travelOverridePointId='';currentUser = user;
-    updateAuthUi();subscribeTravelRegister();void checkServiceDaysAccess();
+    updateAuthUi();subscribeTravelRegister();void checkServiceDaysAccess();void checkParticipationAccess();
   });
   subscribeToPublicData();
 } catch (error) {
@@ -1015,6 +1014,7 @@ async function saveAssignment(congregation,pointId){
   const destination=locations.find(p=>p.id===pointId);if(!destination)throw Error('Choose an available meeting point.');
   await requireEligible([congregation],destination);
   if(!isAdmin()||!db||!publicReady)throw Error('Sign in and wait for shared data before saving.');
+  if(!approvedDestination(destination))throw Error('This meeting point is no longer approved.');
   const batch=writeBatch(db);
   batch.set(doc(db,'halls',assignmentDocumentId(congregation.id)),{recordType:'congregation-assignment',meetingPointId:destination.id,meetingPointLabel:markerLabel(destination),meetingPointName:destination.name,meetingPointAddress:destination.address||'',meetingPointType:destination.locationType,assigned:true,congregationId:congregation.id,congregationName:congregation.name,sourceName:congregation.sourceName,homeAddress:resolveHome(congregation).address,updatedByEmail:currentUser.email,updatedAt:serverTimestamp()},{merge:true});
   await batch.commit();
@@ -1048,3 +1048,51 @@ document.getElementById('exportAssignmentPdf').addEventListener('click',async()=
   }catch(error){toast('PDF report could not open: '+error.message,true);}finally{pdfExportBusy=false;updateReportExportButtons();button.textContent='Print / Save PDF';}
 });
 
+
+
+function renderParticipation(){
+ participationUi?.update({congregations:CONGREGATIONS,records:participationRecords,canEdit:isAdmin()&&(isOwner()||participationSupported),ready:publicReady,focus:serviceDayFocus||[...selectedCongregations][0]||''});
+}
+async function checkParticipationAccess(){
+ const user=currentUser?.uid;participationSupported=false;renderParticipation();if(!db||!isAdmin()||isOwner())return;
+ try{await getDocFromServer(doc(db,'siteAccessCapabilities','participationV1'));if(currentUser?.uid===user)participationSupported=true;}catch{}
+ renderParticipation();
+}
+function participationAccess(){if(!isAdmin()||!(isOwner()||participationSupported)||!publicReady)throw Error('Sign in with attendance edit access and wait for current data.');}
+async function saveParticipation(record,expected){
+ participationAccess();const user=currentUser?.uid,c=CONGREGATIONS.find(c=>c.id===record.congregationId),payload=participationPayload(c,record),id=participationId(c.id,payload.date),ref=doc(db,'halls',id);let revision;
+ await runTransaction(db,async tx=>{participationAccess();if(currentUser?.uid!==user)throw Error('Your sign-in changed.');const snap=await tx.get(ref),old=snap.exists()?snap.data():null;
+  if(old&&(old.recordType!==PARTICIPATION_TYPE||old.congregationId!==c.id))throw Error('This record is not congregation attendance.');
+  if(Boolean(old)!==Boolean(expected)||(old?.revision||0)!==(expected?.revision||0))throw Error('Attendance changed elsewhere. Select the date again to reload it.');
+  revision=(old?.revision||0)+1;tx.set(ref,{...payload,revision,updatedByEmail:currentUser.email,updatedAt:serverTimestamp()});
+ });participationRecords.set(id,{...payload,revision});renderParticipation();
+}
+async function removeParticipation(record){
+ participationAccess();const user=currentUser?.uid,id=participationId(record.congregationId,record.date),ref=doc(db,'halls',id);
+ await runTransaction(db,async tx=>{participationAccess();if(currentUser?.uid!==user)throw Error('Your sign-in changed.');const snap=await tx.get(ref);if(!snap.exists())return;const old=snap.data();
+  if(old.recordType!==PARTICIPATION_TYPE||old.congregationId!==record.congregationId||old.revision!==record.revision)throw Error('Attendance changed elsewhere. Reload before removing it.');tx.delete(ref);
+ });participationRecords.delete(id);renderParticipation();
+}
+async function resetAllAssignments(){
+ if(assignmentBusy||!isOwner()||!publicReady)return;
+ const output=document.getElementById('resetAssignmentStatus'),user=currentUser?.uid;let cleared=0;
+ const check=()=>{if(!isOwner()||currentUser?.uid!==user)throw Error('Main account sign-in is required to clear all assignments.');};
+ const fingerprint=data=>JSON.stringify(data,(_,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value);
+ assignmentBusy=true;renderSelectionControls();output.textContent='Reading current assignments for backup…';
+ try{
+  check();const queryRef=query(collection(db,'halls'),where('recordType','==','congregation-assignment')),snapshot=await getDocsFromServer(queryRef);
+  const records=assignmentResetRecords(snapshot.docs.map(d=>({id:d.id,data:d.data()})));
+  if(!records.length){output.textContent='There are no meeting-point assignments to clear.';return;}
+  check();const backup={type:'congregation-assignment-backup',version:1,createdAt:new Date().toISOString(),records};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Meeting-point-assignments-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  if(!confirm('A backup download has been started. Keep that file before continuing. Clear ALL '+records.length+' meeting-point assignments? Congregations, addresses, contacts, service days and attendance stay saved.')){output.textContent='Reset cancelled. Assignments were not changed.';return;}
+  output.textContent='Clearing '+records.length+' assignments…';
+  await runTransaction(db,async tx=>{
+   check();const snapshots=await Promise.all(records.map(r=>tx.get(doc(db,'halls',r.id))));check();
+   for(let i=0;i<records.length;i++){const snap=snapshots[i];if(!snap.exists()||snap.data().recordType!=='congregation-assignment'||fingerprint(snap.data())!==fingerprint(records[i].data))throw Error('Assignments changed while the backup was being prepared. Nothing was cleared; run the reset again.');}
+   for(const record of records)tx.delete(doc(db,'halls',record.id));
+  });
+  cleared=records.length;assignments.clear();selectedCongregations.clear();revealedCongregations.clear();exitSelection();
+  const remaining=await getDocsFromServer(queryRef);output.textContent=records.length+' assignments cleared. '+(remaining.empty?'You can start assigning congregations again.':remaining.size+' assignments remain or were created elsewhere; refresh and review.');
+ }catch(error){output.textContent=(cleared?cleared+' assignments cleared, but the final refresh failed: ':'Reset could not finish: ')+friendlyError(error);}finally{assignmentBusy=false;renderAll();}
+}

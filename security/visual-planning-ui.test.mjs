@@ -10,18 +10,15 @@ import {railMeetingPoints} from '../assets/rail-meeting-points.mjs';
 import {travelCostDraft,encodeTravelCost} from '../activity-planning/travel-cost-model.mjs';
 import {initCongregationLocations} from '../assignments/location-ui.mjs';
 const settle=()=>new Promise(r=>setTimeout(r,5));
-test('travel override remains clickable after the congregation detail panel rerenders',()=>{
+test('long travel never blocks the approved congregation detail destination',()=>{
  const dom=new JSDOM(fs.readFileSync(new URL('../assignments/index.html',import.meta.url),'utf8')),$=id=>dom.window.document.getElementById(id),prior=globalThis.document;globalThis.document=dom.window.document;dom.window.HTMLElement.prototype.scrollIntoView=function(){};
- const congregation={id:'far',name:'Far Congregation'},meeting={id:'meeting',name:'Meeting',lat:39.7,lng:-105};let enabled=false,ui;
+ const congregation={id:'far',name:'Far Congregation'},meeting={id:'meeting',name:'Meeting',lat:39.7,lng:-105,busStatus:'approved'};let enabled=false,ui;
  const ctx={map:null,congregations:[congregation],source:{spreadsheetCount:1,retainedCount:0,file:'Test'},resolveHome:()=>({status:'mapped',address:'123 Main St',point:{lat:40,lng:-105}}),isAdmin:()=>true,isReady:()=>true,escapeHtml:String,getLocations:()=>[meeting],getStatuses:()=>new Map(),getAssignment:()=>null,getMeetingPoint:()=>'',getSelected:()=>new Set(),getProfile:()=>null,driveState:()=>({status:'over',allowed:false,label:'1 hr 40 min estimated drive — over 1 hr 20 min'}),loadDrives:async()=>{},canAssignTravel:()=>enabled,travelOverrideEnabled:()=>enabled,setTravelOverride:(_id,value)=>{enabled=value;ui.render();}};
  try{
-  ui=initCongregationLocations(ctx);ui.select('far');ui.meetingPointChosen(meeting);assert.equal($('saveCongregationAssignment').disabled,true);
-  $('congregationTravelOverride').click();assert.equal(enabled,true);assert.equal($('saveCongregationAssignment').disabled,false);assert.match($('assignmentDraftStatus').textContent,/override enabled/);
-  $('congregationTravelOverride').click();assert.equal(enabled,false);assert.equal($('saveCongregationAssignment').disabled,true);
-  $('congregationTravelOverride').click();assert.equal(enabled,true);
+  ui=initCongregationLocations(ctx);ui.select('far');ui.meetingPointChosen(meeting);assert.equal($('saveCongregationAssignment').disabled,false);
  }finally{dom.window.close();globalThis.document=prior;}
 });
-test('congregation map applies the overall travel limit and keeps assignment check marks',()=>{
+test('congregation map keeps assignment check marks without graying distant congregations',()=>{
  const source=fs.readFileSync(new URL('../assignments/location-ui.mjs',import.meta.url),'utf8');
  const dom=new JSDOM('<body></body>'),icons=[],congregations=['far','near','unknown'].map(id=>({id,name:id}));
  const context=vm.createContext({document:dom.window.document,congregations,selectedId:'',homesLayer:{clearLayers(){icons.length=0;}},resolveHome:()=>({}),esc:String,map:{},select(){},focusMapPoint(){},
@@ -30,16 +27,16 @@ test('congregation map applies the overall travel limit and keeps assignment che
   ctx:{getSelected:()=>new Set(['far']),getMeetingPoint:()=>'',getVisible:()=>congregations,getAssignment:id=>id==='far'?{meetingPointId:'meeting'}:null,getLocations:()=>[{id:'meeting',name:'Meeting'}],mapTravelState:c=>({status:{far:'over',near:'within',unknown:'unknown'}[c.id]}),driveState:()=>{throw Error('Expected the overall map travel state');}}
  });
  vm.runInContext(source.slice(source.indexOf('  function renderHomes()'),source.indexOf('  function selected()')),context);context.renderHomes();
- assert.match(icons[0],/over-limit/);assert.match(icons[0],/assigned-badge/);assert.match(icons[0],/✓1/);assert.match(icons[0],/selection-badge/);
+ assert.doesNotMatch(icons[0],/over-limit/);assert.match(icons[0],/assigned-badge/);assert.match(icons[0],/✓1/);assert.match(icons[0],/selection-badge/);
  assert.doesNotMatch(icons[1],/over-limit/);assert.doesNotMatch(icons[2],/over-limit/);dom.window.close();
 });
 test('overall map checks use approved meeting locations only and selected-point checks stay specific',()=>{
  const source=fs.readFileSync(new URL('../assignments/app-v3.mjs',import.meta.url),'utf8'),seen=[];
  const ctx=vm.createContext({approvedDestination:p=>p?.busStatus==='approved',locations:[{id:'ok',busStatus:'approved'},{id:'bad',busStatus:'not-suitable'},{id:'rail',busStatus:'approved'},{id:'conditional',busStatus:'conditional'},{id:'unreviewed'}],publicLocationData:new Map([['bad',{busStatus:'not-suitable'}]]),selectedMeetingPointId:'',reportDataLoaded:true,railLoading:false,resolveHome:()=>({}),drives:{stateAny:(_home,points)=>{seen.push(points.map(p=>p.id));return {status:'within'};}},driveState:(_c,id)=>({status:'over',destination:id})});
  vm.runInContext(source.slice(source.indexOf('const availableMeetingPoints='),source.indexOf('const loadDrives=')),ctx);
- assert.equal(ctx.mapTravelState({}).status,'within');assert.deepEqual(Array.from(seen[0]),['ok','rail']);
- ctx.selectedMeetingPointId='rail';assert.equal(ctx.mapTravelState({}).destination,'rail');assert.equal(seen.length,1);
- ctx.selectedMeetingPointId='';ctx.railLoading=true;assert.equal(ctx.mapTravelState({}).status,'pending');
+ assert.equal(ctx.mapTravelState({}).status,'no-destination');assert.equal(seen.length,0);
+ ctx.selectedMeetingPointId='rail';assert.equal(ctx.mapTravelState({}).destination,'rail');assert.equal(seen.length,0);
+ ctx.selectedMeetingPointId='';ctx.railLoading=true;assert.equal(ctx.mapTravelState({}).status,'no-destination');
 });
 function record(id='trip'){return {id,recordType:'bus-route',travelSchemaVersion:1,plan:{name:'Hotel to Service',time:'2027-07-16T08:00',passengers:20,vehicle:'Bus 2',assignedHotelIds:['H1'],assignedCongregationIds:['C1'],stops:[{id:'H1',name:'Hotel',address:'1 Hotel St',group:'Hotels',mode:'bus'},{id:'hall-3',name:'Service meeting',address:'2 Hall St',group:'Field service / meeting places',mode:'rail',dwell:60,startTime:'2027-07-16T09:00'},{id:'activity',name:'Gathering',address:'3 Activity St',mode:'walk'}]},resultJson:JSON.stringify({legs:[{ready:1815745500000,depart:1815746400000,arrive:1815749100000},{ready:1815749100000,depart:1815749400000,arrive:1815750300000}]})};}
 function setup(){const dom=new JSDOM('<div id="costs"></div><div id="register"></div>',{url:'https://example.test/activity-planning/'});const doc=dom.window.document;globalThis.document=doc;const saves=[];let resolveSave=null;const costs=mountTravelCosts(doc.getElementById('costs'),{save:async(p,id)=>{saves.push({p,id});if(resolveSave)await resolveSave;return id||'estimate';}});return {dom,doc,costs,saves,pending:p=>resolveSave=p,$:s=>doc.querySelector(s),input(s,value){const el=doc.querySelector(s);el.value=value;el.dispatchEvent(new dom.window.Event('input',{bubbles:true}));},change(s,value){const el=doc.querySelector(s);el.value=value;el.dispatchEvent(new dom.window.Event('change',{bubbles:true}));}};}
@@ -79,3 +76,4 @@ test('assignment station picker groups and searches stations, and rail pins togg
  ctx.syncMarkers();assert.equal(markers.size,3);assert.match(markers.get('rtd-66').options.icon.html,/rail-station/);assert.match(markers.get('rtd-66').options.icon.html,/assignment-count[^>]*>2</);
  $('showRailMeetingPoints').checked=false;ctx.syncMarkers();assert.deepEqual([...markers.keys()],['1']);ctx.focusedMeetingPointId='rtd-66';ctx.syncMarkers();assert.deepEqual([...markers.keys()],['rtd-66']);dom.window.close();
 });
+

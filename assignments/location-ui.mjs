@@ -53,7 +53,7 @@ export function initCongregationLocations(ctx){
       const active=group.congregations.some(c=>c.id===selectedId),checked=group.congregations.filter(c=>selectedIds.has(c.id)).length;
       const assigned=group.congregations.filter(c=>ctx.getAssignment(c.id)?.meetingPointId).length;
       const assignedHere=group.congregations.filter(c=>meeting&&ctx.getAssignment(c.id)?.meetingPointId===meeting).length;
-      const over=group.congregations.every(c=>(ctx.mapTravelState?.(c)||ctx.driveState(c,meeting)).status==='over');
+      const over=false;
       const icon=L.divIcon({className:'',html:`<div class="congregation-pin${active?' active':''}${checked?' checked':''}${assigned?' assigned':''}${assignedHere?' saved-here':''}${over?' over-limit':''}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><b>${group.congregations.length}</b>${checked||active?`<span class="selection-badge">${checked>1?checked+' selected':'Selected'}</span>`:''}${assigned?`<span class="assigned-badge" title="${assigned} of ${group.congregations.length} assigned">✓${assigned}${assigned<group.congregations.length?'/'+group.congregations.length:''}</span>`:''}</div>`,iconSize:[46,28],iconAnchor:[-8,14]});
       const marker=L.marker([group.lat,group.lng],{icon,zIndexOffset:active||checked?1100:600,title:group.congregations.map(c=>c.name).join('; ')}).addTo(homesLayer);
       const popup=document.createElement('div');popup.className='home-popup';popup.innerHTML=`<strong>${group.congregations.length} congregation${group.congregations.length===1?'':'s'}</strong><p>${esc(group.address)}</p>`;
@@ -109,9 +109,8 @@ export function initCongregationLocations(ctx){
       <h3>Suggested meeting points</h3><p class="intro-copy">Nearest approved or conditional meeting points by straight-line distance. Check driving time, capacity and bus access before assigning.</p>
       <div class="suggestion-list">${suggested.length?suggested.map((p,i)=>`<button type="button" class="suggestion" data-suggestion="${esc(p.id)}"><span><strong>${i===0?'Suggested: ':''}${esc(pointLabel(p))}</strong><small>${p.miles<.05?'Same address area':p.miles.toFixed(1)+' mi straight-line'} · ${p.busStatus==='approved'?'Approved':'Conditional — review bus access'}</small></span><span>Choose</span></button>`).join(''):`<p class="intro-copy">${!ctx.isReady()?'Waiting for shared meeting-point reviews.':home.status==='missing'?'Add an address and map pin to see suggestions.':home.status==='review'?'Confirm this address to see suggestions.':!home.point?'Add a map pin for this address to see suggestions.':'No approved or conditional meeting points are available. Choose a meeting point manually below.'}</p>`}</div>
       <div class="field"><label for="congregationDestination">Choose or move this congregation to a meeting point</label><select id="congregationDestination"><option value="">Choose a meeting point…</option>${locations.filter(p=>!ctx.isApproved||ctx.isApproved(p)).map(p=>`<option value="${esc(p.id)}">${esc(pointLabel(p))}</option>`).join('')}</select><small>Choose a suggestion, use this list, or click a meeting-point marker. Save to apply the assignment. The congregation's address stays in place.</small></div>
-      <label class="travel-override" id="congregationTravelOverrideLabel" hidden><input type="checkbox" id="congregationTravelOverride"> Allow assignments over 1 hr 20 min to this meeting point</label><div class="button-row"><button type="button" class="btn primary" id="saveCongregationAssignment">${savingAssignment?'Saving…':isAdmin()?'Save assignment':'Sign in to save assignment'}</button></div><p id="assignmentDraftStatus" class="intro-copy" role="status"></p>`;
+      <div class="button-row"><button type="button" class="btn primary" id="saveCongregationAssignment">${savingAssignment?'Saving…':isAdmin()?'Save assignment':'Sign in to save assignment'}</button></div><p id="assignmentDraftStatus" class="intro-copy" role="status"></p>`;
     $('congregationDestination').value=draftPoint;
-    $('congregationTravelOverride').addEventListener('change',()=>{ctx.setTravelOverride?.(draftPoint,$('congregationTravelOverride').checked);updateDraft();});
     $('congregationDestination').disabled=savingAssignment;
     $('congregationDestination').addEventListener('change',()=>chooseDestination($('congregationDestination').value));
     $('editSelectedAddress').addEventListener('click',()=>edit(c.id));
@@ -147,12 +146,9 @@ export function initCongregationLocations(ctx){
   }
   function updateDraft(){
     if(!$('assignmentDraftStatus'))return;
-    const travel=ctx.driveState(selected(),draftPoint),approved=!ctx.isApproved||ctx.isApproved(ctx.getLocations().find(p=>p.id===draftPoint)),allowed=approved&&(ctx.canAssignTravel?.(travel,draftPoint)??travel.allowed);
-    $('congregationTravelOverrideLabel').hidden=!isAdmin()||travel.status!=='over';
-    $('congregationTravelOverride').checked=Boolean(ctx.travelOverrideEnabled?.(draftPoint));
-    $('congregationTravelOverride').disabled=savingAssignment||!ctx.isReady()||!draftPoint;
+    const travel=ctx.driveState(selected(),draftPoint),approved=!ctx.isApproved||ctx.isApproved(ctx.getLocations().find(p=>p.id===draftPoint)),allowed=approved;
     $('assignmentDraftStatus').textContent=draftPoint&&draftPoint!==savedPoint?'Unsaved choice — click Save assignment to apply.':draftPoint?'This is the saved assignment. Choose another point to move this congregation.':'No meeting point selected.';
-    if(draftPoint)$('assignmentDraftStatus').textContent=(!allowed?'Assignment unavailable. ':$('assignmentDraftStatus').textContent+' ')+travel.label+'.'+(travel.status==='over'?(allowed?' Travel-limit override enabled for this meeting point.':' Check the override above to allow this longer trip.'):'');
+    if(draftPoint)$('assignmentDraftStatus').textContent+=' '+travel.label+'. Travel time does not restrict assignment.';
     if(draftPoint&&!approved)$('assignmentDraftStatus').textContent='This meeting point is not approved for new assignments. Choose an approved location.';
     $('saveCongregationAssignment').disabled=savingAssignment||(isAdmin()&&(!ctx.isReady()||!draftPoint||draftPoint===savedPoint||!allowed));
   }
@@ -413,3 +409,4 @@ export function initCongregationLocations(ctx){
   if(map){const points=congregations.map(c=>resolveHome(c).point).filter(Boolean);if(points.length)map.fitBounds(points.map(p=>[p.lat,p.lng]),{padding:[50,50],maxZoom:12});}
   return{render,select,edit,meetingPointChosen,fitSelected,unassign,selectionChanged,clearSelection,dismissEditor};
 }
+

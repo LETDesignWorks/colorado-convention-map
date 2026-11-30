@@ -33,7 +33,7 @@ service cloud.firestore {
     }
     function hallSection(data) {
       let kind = data.get('recordType', '');
-      return kind in ['congregation-assignment', 'congregation-address', 'congregation-service-days'] ? 'assignments'
+      return kind in ['congregation-assignment', 'congregation-address', 'congregation-service-days', 'congregation-participation'] ? 'assignments'
         : kind == 'smpw-location' ? 'smpw'
         : kind == 'south-dtc-rail-connection' ? 'rail'
         : kind == '' ? 'busAccess' : '';
@@ -61,9 +61,19 @@ service cloud.firestore {
           && data.revision is int && data.revision == (creating ? 1 : resource.data.get('revision', 0) + 1)
           && data.updatedByEmail == request.auth.token.email && data.updatedAt is timestamp;
     }
-    function validHallRecord(id, data) {
+    function validHallRecord(id, data, creating) {
       let kind = data.get('recordType', '');
-      return kind == 'congregation-service-days'
+      return kind == 'congregation-participation'
+        ? data.keys().hasOnly(['recordType','congregationId','congregationName','date','count','arrival','revision','updatedAt','updatedByEmail'])
+          && data.congregationId is string && data.congregationId.matches('[-A-Za-z0-9_]{1,120}')
+          && id == 'congregation-participation-' + data.congregationId.lower() + '-' + data.date
+          && data.congregationName is string && data.congregationName.size() <= 200
+          && data.date is string && data.date.matches('20[0-9]{2}-[0-9]{2}-[0-9]{2}')
+          && data.count is int && data.count >= 0 && data.count <= 10000
+          && data.arrival is string && (data.arrival == '' || data.arrival.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+          && data.revision is int && data.revision == (creating ? 1 : resource.data.get('revision', 0) + 1)
+          && data.updatedByEmail == request.auth.token.email && data.updatedAt is timestamp
+        : kind == 'congregation-service-days'
         ? data.get('congregationId', '') is string && id == 'congregation-service-days-' + data.congregationId.lower()
           && data.keys().hasOnly(['recordType','congregationId','congregationName','serviceDays','updatedBy','updatedAt'])
           && data.serviceDays is list && data.serviceDays.size() <= 7 && data.serviceDays.hasOnly(['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'])
@@ -83,10 +93,11 @@ service cloud.firestore {
     match /siteAccessCapabilities/v1 { allow get: if true; }
     match /siteAccessCapabilities/serviceDaysV1 { allow get: if true; }
     match /siteAccessCapabilities/delegateCountsV1 { allow get: if true; }
+    match /siteAccessCapabilities/participationV1 { allow get: if true; }
     match /siteAccessCapabilities/hostingPlansV1 { allow get: if true; }
     match /halls/{hallId} {
       allow read: if true;
-      allow create: if isOwner() || (validHallRecord(hallId, request.resource.data) && canEdit(hallSection(request.resource.data)));
+      allow create: if isOwner() || (validHallRecord(hallId, request.resource.data, true) && canEdit(hallSection(request.resource.data)));
       allow update: if isOwner() || (sameType() && validHallRecord(hallId, request.resource.data) && canEdit(hallSection(resource.data)));
       allow delete: if isOwner() || canEdit(hallSection(resource.data));
     }
@@ -103,3 +114,4 @@ service cloud.firestore {
     }
   }
 }
+

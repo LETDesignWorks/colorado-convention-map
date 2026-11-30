@@ -39,7 +39,7 @@ test('baseline does not invent time-dependent improvements, cancellation stops w
  const c=new AbortController();c.abort();await assert.rejects(compareTravelScenarios(plan(),{router:router(10),signal:c.signal}),{name:'AbortError'});
 });
 test('assignments use approved locations and shortest known drives only',async()=>{
- const seen=[];const r=await compareCongregationScenarios({data,congregationIds:['a','b']},{driveTo:async(cs,p)=>{seen.push(p.id);return p.id==='m1'?[{seconds:600},{seconds:6000}]:[{seconds:1200},{seconds:null}];}});
+ const seen=[];const r=await compareCongregationScenarios({data,congregationIds:['a','b'],limitMinutes:80},{driveTo:async(cs,p)=>{seen.push(p.id);return p.id==='m1'?[{seconds:600},{seconds:6000}]:[{seconds:1200},{seconds:null}];}});
  assert.deepEqual(seen.sort(),['m1','m2']);assert.equal(r.assignments.length,1);assert.equal(r.assignments[0].point.id,'m1');assert.equal(r.unmatched[0].congregation.id,'b');assert.equal(r.unknown,1);
 });
 test('group comparison minimizes longest drive and supports explicit higher limit',async()=>{
@@ -62,3 +62,4 @@ test('hosting validates DTC counts and service dates; visitors need availability
  assert.throws(()=>draftHostingScenario({plan:p,data,dates:['2027-05-28'],total:10}),/service dates/);
  const d=structuredClone(data);d.congregations.forEach(c=>c.home.point={lat:40.8,lng:-104.9});assert.equal(draftHostingScenario({plan:p,data:d,dates:['2027-05-25'],total:50}).additions.length,0);
 });
+

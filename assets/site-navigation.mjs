@@ -1,4 +1,4 @@
-import {mountScenarioPanel} from './scenario-ui.mjs?v=scenarios-20261126-1';
+import {mountScenarioPanel} from './scenario-ui.mjs?v=replan-20261130-1';
 import './bus-access-status-sync.js?v=suitability-20261115-1';
 import {PDF_BUILDER_URL, openPdfBuilderWindow} from './pdf-tools-link.mjs?v=packets-20261107-1';
 

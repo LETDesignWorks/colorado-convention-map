@@ -170,3 +170,12 @@ test('daily hosting plans are private and editable only with Congregation Assign
  await seed('reviews/site-access-helper@example.com',grant({activityPlanning:'edit',routes:'edit'}));await assertFails(getDoc(doc(db,path)));await assertFails(setDoc(doc(db,'reviews/no-hosting-access'),payload));
  await seed('reviews/site-access-helper@example.com',grant({assignments:'edit'}));await assertSucceeds(deleteDoc(doc(db,path)));
 });
+
+
+test('attendance editors validate dated counts and revisions and viewers cannot edit',async()=>{
+ await seed('reviews/site-access-helper@example.com',grant({assignments:'edit'}));const db=user(),path='halls/congregation-participation-c001-2027-05-23',payload={recordType:'congregation-participation',congregationId:'C001',congregationName:'First',date:'2027-05-23',count:30,arrival:'08:30',revision:1,updatedByEmail:'helper@example.com',updatedAt:new Date()};
+ await assertSucceeds(getDoc(doc(db,'siteAccessCapabilities/participationV1')));
+ for(const change of [{count:-1},{count:0.5},{count:10001},{arrival:'25:00'},{revision:2},{extra:'x'}])await assertFails(setDoc(doc(db,path),{...payload,...change}));
+ await assertSucceeds(setDoc(doc(db,path),payload));await assertFails(updateDoc(doc(db,path),{count:40}));await assertSucceeds(updateDoc(doc(db,path),{count:40,revision:2}));
+ await seed('reviews/site-access-helper@example.com',grant({assignments:'view'}));await assertFails(deleteDoc(doc(db,path)));
+});

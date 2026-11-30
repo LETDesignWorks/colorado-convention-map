@@ -9,13 +9,13 @@
 <link rel="preconnect" href="https://unpkg.com"/>
 <link rel="preconnect" href="https://tile.openstreetmap.org"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<link rel="stylesheet" href="styles.css?v=display-controls-20261122-1"/>
+<link rel="stylesheet" href="styles.css?v=replan-20261130-1"/>
 <link rel="stylesheet" href="report.css?v=reports-20261115-1"/>
 <link rel="stylesheet" href="hosting.css?v=display-controls-20261122-1"/>
 <link rel="stylesheet" href="parking.css?v=rtd-parking-20261122-1"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="../assets/branding.js?v=navigation-20261115-2"></script>
-<script type="module" src="../assets/site-navigation.mjs?v=scenarios-20261126-1"></script>
+<script type="module" src="../assets/site-navigation.mjs?v=replan-20261130-1"></script>
 <link rel="stylesheet" href="../assets/travel-register.css?v=suitability-20261115-1"></head>
 <body>
 <div class="app">
@@ -67,11 +67,11 @@
 <main class="workspace">
   <section class="map-area" aria-label="Meeting point map">
     <div id="map" role="application" aria-label="Interactive congregation meeting-point assignment map" tabindex="0"></div>
-    <div class="map-assignment-tools" aria-label="Assign congregations on map"><strong id="mapSelectionCount">0 selected</strong><p id="mapSelectionNames"></p><p id="mapAssignmentDestination">Click a meeting-point marker to choose the destination.</p><label class="travel-override"><input id="mapOverrideTravelLimit" type="checkbox" disabled> Allow assignments over 1 hr 20 min</label><div class="button-row"><button id="mapAssignSelected" class="btn primary" type="button" disabled>Assign selected</button><button id="mapUnassignSelected" class="btn danger" type="button" disabled>Unassign selected</button><button id="mapClearSelection" class="btn outline" type="button">Clear</button></div><p id="mapAssignmentStatus" role="status"></p></div>
+    <div class="map-assignment-tools" aria-label="Assign congregations on map"><strong id="mapSelectionCount">0 selected</strong><p id="mapSelectionNames"></p><p id="mapAssignmentDestination">Click a meeting-point marker to choose the destination.</p><div class="button-row"><button id="mapAssignSelected" class="btn primary" type="button" disabled>Assign selected</button><button id="mapUnassignSelected" class="btn danger" type="button" disabled>Unassign selected</button><button id="mapClearSelection" class="btn outline" type="button">Clear</button></div><p id="mapAssignmentStatus" role="status"></p></div>
     <div class="map-legend">
       <strong>Congregations & meeting points</strong>
       <div><span class="home-legend" aria-hidden="true">⌂</span>Unassigned congregations</div>
-      <div><span class="legend-selected">●</span>Blue highlight: selected / viewing</div><div><span class="legend-assigned" aria-hidden="true">⌂</span>Magenta + green check: assigned</div><div><span class="legend-over">⌂</span>Over 1 hr 20 min drive</div>
+      <div><span class="legend-selected">●</span>Blue highlight: selected / viewing</div><div><span class="legend-assigned" aria-hidden="true">⌂</span>Magenta + green check: assigned</div>
       <div><span class="legend-marker hall"></span>Current Kingdom Hall</div>
       <div><span class="legend-marker added-hall"></span>Added Kingdom Hall</div>
       <div><span class="legend-marker meeting"></span>Other meeting area</div>
@@ -81,6 +81,7 @@
   </section>
 
   <aside class="side-panel">
+    <section class="card" id="travelAreasCard"></section>
     <section class="card address-summary">
       <div class="card-heading"><div><span class="eyebrow">ADDRESS COVERAGE</span><h2>Congregations on the map</h2></div></div>
       <p id="directorySource" class="intro-copy"></p>
@@ -91,7 +92,7 @@
     <section class="card congregation-detail" id="congregationDetail" aria-label="Selected congregation">
       <span class="eyebrow">CONGREGATION & SUGGESTED MEETING POINT</span><h2>Select a congregation</h2><p class="intro-copy">Choose a purple home icon or a congregation name below to review its address, suggestions and assignment.</p>
     </section>
-    <section class="card" id="serviceDaysCard"></section>
+    <section class="card" id="serviceDaysCard"></section><section class="card" id="participationCard"></section><section class="card"><details><summary>Start over with meeting-point assignments</summary><p>Download a backup, then clear all current congregation-to-meeting-point assignments. Congregations, contacts, addresses, attendance dates and counts, and service days stay saved. Existing daily hosting plans and travel routes are separate plans and are not reset.</p><button id="resetAllAssignments" class="btn danger" type="button" disabled>Back up and clear all assignments</button><p id="resetAssignmentStatus" role="status">Main login required.</p></details></section>
     <section class="card assignment-controls">
       <div class="card-heading">
         <div>
@@ -119,7 +120,7 @@
           </select>
           <small>Only approved locations can receive new assignments. Clicking an approved marker also selects it here.</small>
         </div>
-        <label class="travel-override"><input id="overrideTravelLimit" type="checkbox" disabled> Allow assignments over 1 hr 20 min to this meeting point</label><p class="intro-copy">The override applies to this meeting point for the current assignment. Travel warnings stay visible. Missing addresses or unavailable travel times still need to be resolved.</p>
+        <p class="intro-copy">Assign to any approved meeting point. Driving time is informational and does not block assignment.</p>
         <div class="button-row">
           <button class="btn primary" id="assignSelectedButton" type="button">Assign Selected</button>
           <button class="btn danger" id="unassignSelectedButton" type="button">Unassign Selected</button>
@@ -228,7 +229,8 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=station-parking-20261129-1"></script>
+<script type="module" src="app-v3.mjs?v=replan-20261130-1"></script>
 </body>
 </html>
+
 
