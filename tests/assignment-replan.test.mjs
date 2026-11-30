@@ -33,3 +33,17 @@ test('reset backs up before confirmation and deletes only the captured assignmen
 test('cancelled reset and concurrent edits never delete records',async()=>{
  for(const options of [{confirm:false},{changed:true}]){const f=resetFixture(options);await f.ctx.resetAllAssignments();assert.equal(f.deleted.length,0);}
 });
+
+test('Unassign all is visible in the main toolbar and uses the existing shared reset',()=>{
+ const html=fs.readFileSync(new URL('../assignments/index.html',import.meta.url),'utf8');
+ const toolbar=html.match(/<section class="toolbar">([\s\S]*?)<\/section>/)[1];
+ assert.match(toolbar,/<button [^>]*id="resetAllAssignments"[^>]*>Unassign all<\/button>/);
+ assert.equal(html.match(/id="resetAllAssignments"/g)?.length,1);
+ assert.match(source,/getElementById\('resetAllAssignments'\)\.addEventListener\('click',resetAllAssignments\)/);
+});
+test('the global reset requires the main account and fresh shared data',async()=>{
+ for(const access of [{isOwner:()=>false},{publicReady:false}]){
+  const f=resetFixture();Object.assign(f.ctx,access);await f.ctx.resetAllAssignments();
+  assert.deepEqual(f.events,[]);assert.deepEqual(f.deleted,[]);
+ }
+});

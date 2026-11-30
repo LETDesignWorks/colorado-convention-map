@@ -57,7 +57,10 @@
   <button class="btn outline" id="showAllHomes" type="button">Show all congregations</button>
   <button class="btn outline" id="showSelectedHomes" type="button">Show selected on map</button><a class="btn outline" href="#dailyHosting">Daily hosting plan</a><a class="btn outline" href="../activity-planning/#delegateCounts">Delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
   <button class="btn outline" id="exportAssignmentPdf" type="button" disabled>Print / Save PDF</button>
+  <button class="btn danger" id="resetAllAssignments" type="button" aria-describedby="resetAssignmentHelp" title="Unassign congregations from every meeting location using the main account" disabled>Unassign all</button>
+  <span class="sr-only" id="resetAssignmentHelp">Remove congregation assignments from every meeting location. The main account can download a backup and confirm.</span>
   <div class="stats" id="stats" aria-live="polite"></div>
+  <span id="resetAssignmentStatus" role="status"></span>
 </section>
 
 <section id="dailyHosting" aria-label="Daily field service hosting planner"></section>
@@ -92,7 +95,7 @@
     <section class="card congregation-detail" id="congregationDetail" aria-label="Selected congregation">
       <span class="eyebrow">CONGREGATION & SUGGESTED MEETING POINT</span><h2>Select a congregation</h2><p class="intro-copy">Choose a purple home icon or a congregation name below to review its address, suggestions and assignment.</p>
     </section>
-    <section class="card" id="serviceDaysCard"></section><section class="card" id="participationCard"></section><section class="card"><details><summary>Start over with meeting-point assignments</summary><p>Download a backup, then clear all current congregation-to-meeting-point assignments. Congregations, contacts, addresses, attendance dates and counts, and service days stay saved. Existing daily hosting plans and travel routes are separate plans and are not reset.</p><button id="resetAllAssignments" class="btn danger" type="button" disabled>Back up and clear all assignments</button><p id="resetAssignmentStatus" role="status">Main login required.</p></details></section>
+    <section class="card" id="serviceDaysCard"></section><section class="card" id="participationCard"></section>
     <section class="card assignment-controls">
       <div class="card-heading">
         <div>
