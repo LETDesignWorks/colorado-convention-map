@@ -15,3 +15,5 @@
 
 
 .overview-contacts{margin:.5rem 0 .8rem;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}.overview-contact-person{margin:.35rem 0}.overview-contact-links{display:flex;flex-wrap:wrap;gap:.2rem 1rem}.overview-contacts details{margin:.4rem 0}.overview-contacts summary{font-size:.9rem;cursor:pointer}.overview-contacts .territory-contact-link{font-size:.875rem;min-height:32px}.overview-contacts details .overview-contact-person{padding-left:.65rem;border-left:2px solid var(--line)}
+
+.overview-pairings{margin:12px 0;padding:12px;background:#f0f5f9;border-left:3px solid #477c99;border-radius:4px;overflow-wrap:anywhere;line-height:1.6}.overview-pairing+.overview-pairing{border-top:1px solid #cbd7e2;margin-top:12px;padding-top:12px}.overview-pairing button{margin-top:6px}
