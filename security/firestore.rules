@@ -98,7 +98,7 @@ service cloud.firestore {
     match /halls/{hallId} {
       allow read: if true;
       allow create: if isOwner() || (validHallRecord(hallId, request.resource.data, true) && canEdit(hallSection(request.resource.data)));
-      allow update: if isOwner() || (sameType() && validHallRecord(hallId, request.resource.data) && canEdit(hallSection(resource.data)));
+      allow update: if isOwner() || (sameType() && validHallRecord(hallId, request.resource.data, false) && canEdit(hallSection(resource.data)));
       allow delete: if isOwner() || canEdit(hallSection(resource.data));
     }
     match /reviews/{reviewId} {
