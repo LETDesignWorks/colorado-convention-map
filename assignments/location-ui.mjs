@@ -1,5 +1,6 @@
 import {validPoint,suggestionsFor,groupHomes,nearbyAddresses} from './location-model.mjs?v=daily-hosting-20261120-1';
 import {resolveAddressPin} from './address-pin.mjs?v=address-help-20261114-1';
+import {showLanguage} from './congregation-language.mjs';
 
 import {formatCoordinates,parseCoordinatePair,googleSearchUrl,findCensusAddress} from './address-tools.mjs?v=coordinates-20261114-1';
 
@@ -113,6 +114,14 @@ export function initCongregationLocations(ctx){
     $('congregationDestination').value=draftPoint;
     $('congregationDestination').disabled=savingAssignment;
     $('congregationDestination').addEventListener('change',()=>chooseDestination($('congregationDestination').value));
+    const languageField = document.createElement('div');
+    languageField.className = 'field';
+    $('congregationDetail').querySelector('h2').after(languageField);
+    showLanguage(languageField, c, {
+      editable: ctx.isAdmin() && ctx.isReady(),
+      save: ctx.saveLanguage,
+      notify: ctx.toast
+    });
     $('editSelectedAddress').addEventListener('click',()=>edit(c.id));
     $('congregationDetail').querySelectorAll('[data-suggestion]').forEach(b=>{b.disabled=savingAssignment;b.addEventListener('click',()=>chooseDestination(b.dataset.suggestion));});
     $('saveCongregationAssignment').addEventListener('click',async()=>{

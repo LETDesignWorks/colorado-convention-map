@@ -33,7 +33,7 @@ service cloud.firestore {
     }
     function hallSection(data) {
       let kind = data.get('recordType', '');
-      return kind in ['congregation-assignment', 'congregation-address', 'congregation-service-days', 'congregation-participation'] ? 'assignments'
+      return kind in ['congregation-assignment', 'congregation-address', 'congregation-service-days', 'congregation-participation', 'congregation-language'] ? 'assignments'
         : kind == 'smpw-location' ? 'smpw'
         : kind == 'south-dtc-rail-connection' ? 'rail'
         : kind == '' ? 'busAccess' : '';
@@ -63,7 +63,13 @@ service cloud.firestore {
     }
     function validHallRecord(id, data, creating) {
       let kind = data.get('recordType', '');
-      return kind == 'congregation-participation'
+      return kind == 'congregation-language'
+        ? data.keys().hasOnly(['recordType','congregationId','language','updatedAt','updatedByEmail'])
+          && data.congregationId is string && data.congregationId.matches('[A-Za-z0-9_-]{1,120}')
+          && id == 'congregation-language-' + data.congregationId.lower()
+          && data.language in ['English','Spanish','Amharic','Russian','Other','Unconfirmed']
+          && data.updatedAt == request.time && data.updatedByEmail == request.auth.token.email
+        : kind == 'congregation-participation'
         ? data.keys().hasOnly(['recordType','congregationId','congregationName','date','count','arrival','revision','updatedAt','updatedByEmail'])
           && data.congregationId is string && data.congregationId.matches('[-A-Za-z0-9_]{1,120}')
           && id == 'congregation-participation-' + data.congregationId.lower() + '-' + data.date

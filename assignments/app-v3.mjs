@@ -24,10 +24,11 @@ import {
   getFirestore, getDocsFromServer, getDocFromServer, collection, doc, onSnapshot, query, where, writeBatch, serverTimestamp, runTransaction
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import { HALLS, DTC_BOUNDARY, DTC } from '../bus-access/data.js?v=foxfield-congregations-20261111-1';
-import { CONGREGATIONS, CONGREGATION_SOURCE } from './congregations-data.mjs?v=homes-20261113-1';
+import { CONGREGATIONS as roster, CONGREGATION_SOURCE } from './congregations-data.mjs?v=homes-20261113-1';
+import { effectiveLanguage, languageOptions, languageType } from './congregation-language.mjs';
 import { HOME_POINTS } from './home-points.mjs?v=homes-20261113-1';
 import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, suggestionsFor, groupHomes, addressPayload, findAddress} from './location-model.mjs?v=daily-hosting-20261120-1';
-import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=replan-20261130-1';
+import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=language-20261130';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
 import {downloadAssignmentWorkbook} from './excel-export.mjs?v=assigned-travel-20261115-1';
@@ -73,6 +74,32 @@ function hostingData(){return {ready:publicReady,congregations:CONGREGATIONS.map
 let participationUi,participationSupported=false;const participationRecords=new Map();
 let reportDataLoaded=false, reportDataError='', excelExportBusy=false, pdfExportBusy=false;
 const addressProfiles = new Map();
+const languageProfiles = new Map();
+const rosterById = new Map(roster.map(c => [c.id, c]));
+const CONGREGATIONS = roster.map(c => ({
+  ...c,
+  get language() { return effectiveLanguage(c, languageProfiles.get(c.id)); }
+}));
+
+async function saveLanguage(id, language, previous) {
+  if (!publicReady || !isAdmin()) throw Error('Sign in with assignment edit access and wait for the directory to load.');
+  const source = rosterById.get(id);
+  if (!source || !languageOptions.includes(language)) throw Error('Choose a language from the list.');
+  const reference = doc(db, 'halls', 'congregation-language-' + id.toLowerCase());
+  const payload = {recordType: languageType, congregationId: id, language};
+  try {
+    await runTransaction(db, async transaction => {
+      const current = (await transaction.get(reference)).data();
+      const latest = effectiveLanguage(source, current);
+      if (latest === language) return;
+      if (latest !== previous) throw Error('Another editor changed the language. Review the current value and try again.');
+      transaction.set(reference, {...payload, updatedAt: serverTimestamp(), updatedByEmail: currentUser.email});
+    });
+  } catch (error) {
+    if (error.code === 'permission-denied') throw Error('Language edits need assignment edit access and the updated Firestore rules in Site Access.');
+    throw error;
+  }
+}
 
 const publicLocationData = new Map();
 const assignments = new Map();
@@ -835,14 +862,15 @@ function subscribeToPublicData() {
   assignmentsUnsubscribe = onSnapshot(collection(db, 'halls'), {includeMetadataChanges:true}, snapshot => {
     publicLocationData.clear();
     assignments.clear();
-    addressProfiles.clear();serviceDayProfiles.clear();participationRecords.clear();
+    addressProfiles.clear();serviceDayProfiles.clear();participationRecords.clear();languageProfiles.clear();
     publicReady=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites;
     reportDataLoaded=reportDataLoaded||publicReady||!snapshot.empty;
     reportDataError='';
 
     snapshot.forEach(item => {
       const data = item.data().recordType?item.data():withMeetingStatus(item.id,item.data());
-      if(data.recordType===PARTICIPATION_TYPE){participationRecords.set(item.id,data);}
+      if (data.recordType === languageType && rosterById.has(data.congregationId)) languageProfiles.set(data.congregationId, data);
+      else if(data.recordType===PARTICIPATION_TYPE){participationRecords.set(item.id,data);}
       else if(data.recordType===SERVICE_DAYS_TYPE&&data.congregationId){serviceDayProfiles.set(String(data.congregationId),data);}
       else if (data.recordType === 'congregation-assignment' && data.congregationId) {
         assignments.set(String(data.congregationId), { id: item.id, ...data });
@@ -939,7 +967,7 @@ mountTravelAreas(document.getElementById('travelAreasCard'),{map});
 participationUi=mountParticipation(document.getElementById('participationCard'),{save:saveParticipation,remove:removeParticipation,meetingName:id=>assignmentFor(id)?.meetingPointName||''});
 document.getElementById('resetAllAssignments').addEventListener('click',resetAllAssignments);
 parkingUi=mountNearbyParking({root:document.getElementById('nearbyParking'),map,toggle:document.getElementById('showNearbyParking')});
-locationUi=initCongregationLocations({map,congregations:CONGREGATIONS,source:CONGREGATION_SOURCE,getLocations:()=>locations,getAddressPoints:()=>[...locations,...HOME_POINTS],resolveHome,getProfile:id=>addressProfiles.get(id),getAssignment:assignmentFor,getStatuses:()=>publicLocationData,isReady:()=>publicReady,isApproved:approvedDestination,isAdmin,openLogin,refresh:renderAll,getVisible:()=>filteredCongregations({forMap:true}),mapSelect:selectFromMap,getSelected:()=>selectedCongregations,onCongregationSelected:id=>{selectionRevision++;serviceDayFocus=id;renderServiceDays();},getMeetingPoint:()=>selectedMeetingPointId,getFocusedMeetingPoint:()=>focusedMeetingPointId,clearMeetingFocus,driveState,canAssignTravel,travelOverrideEnabled,setTravelOverride,mapTravelState,loadDrives,saveAddress,saveAssignment,unassignCongregation,escapeHtml,toast,selectMeetingPoint});
+locationUi=initCongregationLocations({map,congregations:CONGREGATIONS,source:CONGREGATION_SOURCE,getLocations:()=>locations,getAddressPoints:()=>[...locations,...HOME_POINTS],resolveHome,saveLanguage,getProfile:id=>addressProfiles.get(id),getAssignment:assignmentFor,getStatuses:()=>publicLocationData,isReady:()=>publicReady,isApproved:approvedDestination,isAdmin,openLogin,refresh:renderAll,getVisible:()=>filteredCongregations({forMap:true}),mapSelect:selectFromMap,getSelected:()=>selectedCongregations,onCongregationSelected:id=>{selectionRevision++;serviceDayFocus=id;renderServiceDays();},getMeetingPoint:()=>selectedMeetingPointId,getFocusedMeetingPoint:()=>focusedMeetingPointId,clearMeetingFocus,driveState,canAssignTravel,travelOverrideEnabled,setTravelOverride,mapTravelState,loadDrives,saveAddress,saveAssignment,unassignCongregation,escapeHtml,toast,selectMeetingPoint});
 // Capture Escape before Leaflet consumes it while the map has keyboard focus.
 document.addEventListener('keydown',handleSelectionEscape,true);
 populateMeetingPointOptions();
