@@ -1,4 +1,4 @@
-const version = 'zoom-escape-20261115-1';
+const version = 'territory-menus-20261130-1';
 
 async function fetchText(path) {
   const response = await fetch(`${path}?v=${version}`, { cache: 'no-store' });
@@ -17,6 +17,7 @@ try {
   style.textContent = `${styles}\n${circleNavStyles}\n${savedWorkStyles}`;
   document.head.appendChild(style);
   document.body.innerHTML = template;
+  await import('./collapsible-menus.js?v=territory-menus-20261130-1');
   // Start independently: other optional tools must not delay this visible card.
   import('./territory-checkout-ui.js?v=ribbons-20261107-1')
     .then(module => module.initializeCheckoutSheet())
