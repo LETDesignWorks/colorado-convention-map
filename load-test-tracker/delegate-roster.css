@@ -1,0 +1,30 @@
+.show-delegate-roster > :not(#combined-delegates) { display: none !important; }
+#combined-delegates { box-sizing: border-box; max-width: 54rem; margin: 0 auto; padding: 1.5rem 2rem; background: white; color: #193c50; }
+#combined-delegates .roster-actions { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: 1.7rem; }
+#combined-delegates header { padding-bottom: .7rem; border-bottom: 2px solid #216963; }
+#combined-delegates h1 { margin: .3rem 0 0; font-size: 2rem; line-height: 1.1; }
+#combined-delegates h2 { margin: .35rem 0 .6rem; font-size: 1.12rem; }
+#combined-delegates .roster-date, #combined-delegates .group-count { margin: 0; font-size: .87rem; }
+#combined-delegates .roster-total { margin: 0; font-weight: 650; }
+#combined-delegates .roster-groups { columns: 2; column-gap: 2.1rem; margin-top: 1rem; }
+#combined-delegates .roster-group { break-inside: avoid; padding-bottom: .7rem; }
+#combined-delegates h3 { font-size: 1.1rem; margin: 0 0 .15rem; }
+#combined-delegates h4 { margin: .6rem 0 .1rem; font-size: .86rem; }
+#combined-delegates ul { padding: 0; list-style: none; margin: .3rem 0 0; }
+#combined-delegates li { border-bottom: 1px solid #d9e3e6; padding: .22rem 0; line-height: 1.24; break-inside: avoid; overflow-wrap: anywhere; }
+#combined-delegates .roster-check { display: inline-block; height: .7em; width: .7em; margin-right: .65em; border: 1px solid #61747c; }
+#combined-delegates .split-note { font-size: .82rem; }
+@media screen and (max-width: 42rem) {
+  #combined-delegates { padding: 1rem; }
+  #combined-delegates .roster-groups { columns: 1; }
+}
+@page delegateList { size: letter portrait; margin: .46in .55in; }
+@media print {
+  #combined-delegates { page: delegateList; max-width: none; margin: 0; padding: 0; color: black; font: 10.5pt/1.2 Arial, sans-serif; }
+  #combined-delegates .roster-actions { display: none; }
+  #combined-delegates h1 { font-size: 23pt; }
+  #combined-delegates h2 { font-size: 13pt; }
+  #combined-delegates .roster-date, #combined-delegates .group-count, #combined-delegates h4 { font-size: 9pt; }
+  #combined-delegates .roster-groups { columns: 2; column-gap: .34in; }
+  #combined-delegates li { padding: 1.65pt 0; }
+}
