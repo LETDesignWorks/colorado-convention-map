@@ -1,9 +1,9 @@
 import {checkoutRoster} from './territory-checkout-model.js?v=checkout-20261023-51';
 import { scanDuplicateAddresses, cleanDuplicateAddresses, duplicateSummary, duplicateReviewWorkspace } from './address-duplicates.js?v=territories-20261023-50';
 import { scanBoundaryDuplicateAddresses, cleanBoundaryDuplicateAddresses, duplicateBoundaryGeometry, suppressRemovedAddresses } from './boundary-address-duplicates.js?v=address-controls-20261202-1';
-import { withSessionTerritories } from './meeting-session-model.js?v=address-controls-20261202-1';
+import { withSessionTerritories } from './meeting-session-model.js?v=territory-delete-20261202-1';
 import { boundaryMembership, fillBoundaryMembership } from './territory-membership.js?v=territories-20261023-50';
-import { assembleMeetingSession, sessionContentStamp } from './meeting-session-model.js?v=address-controls-20261202-1';
+import { assembleMeetingSession, sessionContentStamp } from './meeting-session-model.js?v=territory-delete-20261202-1';
 import { collectSavedTerritories } from './saved-territories-model.js?v=territories-20261023-50';
 import { groupTerritoriesByName } from './backup-merge-model.js?v=territories-20261023-50';
 import { datedWorkName } from './library-management-model.js?v=territories-20261023-50';

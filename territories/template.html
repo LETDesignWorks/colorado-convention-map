@@ -35,6 +35,7 @@
           <div class="territory-edit-action-buttons">
             <button class="btn save" id="saveTerritoryBoundaryEditButton" type="button">Save Boundary &amp; Update Homes</button>
             <button class="btn outline" id="cancelTerritoryBoundaryEditButton" type="button">Cancel Edit</button>
+            <button class="btn danger admin-control" id="deleteEditingTerritoryButton" type="button">Delete Territory</button>
           </div>
         </div>
         <div class="map-legend">
@@ -97,7 +98,7 @@
         <span class="eyebrow">EDITING A SAVED TERRITORY</span>
         <h2 id="savedTerritoryEditName"></h2>
         <p class="section-copy">Edit the boundary, select homes, or adjust addresses with the planner tools. Save the updated territory and a new PDF when ready. The earlier saved PDF remains available.</p>
-        <div class="button-row"><button type="button" class="btn outline admin-control" id="editSavedTerritoryBoundaryButton">Edit Boundary</button><button type="button" class="btn outline admin-control" id="selectSavedTerritoryHomesButton">Select Homes</button></div>
+        <div class="button-row"><button type="button" class="btn outline admin-control" id="editSavedTerritoryBoundaryButton">Edit Boundary</button><button type="button" class="btn outline admin-control" id="selectSavedTerritoryHomesButton">Select Homes</button><button type="button" class="btn danger admin-control" id="deleteSavedTerritoryButton">Delete Territory</button></div>
         <button type="button" class="btn save full admin-control" id="saveEditedTerritoryPdfButton">Save Updated Territory &amp; PDF</button>
         <p id="savedTerritoryEditStatus" class="plan-save-message" role="status" aria-live="polite"></p>
       </section>

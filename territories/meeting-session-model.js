@@ -3,6 +3,9 @@ import { suppressRemovedAddresses } from './boundary-address-duplicates.js?v=add
 
 const id = value => String(value ?? '');
 const named = territory => nameKey(territory.name) || `ID:${id(territory.id)}`;
+const removalKeys = territory => [named(territory), `ID:${id(territory.id)}`];
+const isRemoved = (territory, removed) => removalKeys(territory).some(key => removed.has(key));
+const defaultVersion = group => group.versions.find(version => version.id === group.keptVersionId) || group.versions[0];
 function geometry(territory) {
   let value = territory.geometry || territory.geometryJson || null;
   if (typeof value === 'string') value = JSON.parse(value);
@@ -69,13 +72,13 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
   if (workspace.editing) throw new Error('Finish or cancel the boundary drawing before saving the session.');
   let result = clone(workspace);
   // A deliberate removal must also suppress matching copies from an older base.
-  const liveNamesAtStart = new Set(workspace.territories.map(named));
-  const removed = new Set((workspace.removedTerritoryNames || []).filter(name => !liveNamesAtStart.has(name)));
+  const liveKeysAtStart = new Set(workspace.territories.flatMap(removalKeys));
+  const removed = new Set((workspace.removedTerritoryNames || []).filter(key => !liveKeysAtStart.has(key)));
   if (base && id(base.hallId) !== id(workspace.hallId)) throw new Error('The saved base belongs to another meeting place.');
   // A full editable session already contains the base. Replaying it would undo
   // explicit duplicate removals (especially reviewed, different map pins).
   if (base && workspace.sessionScope !== 'meeting-place') {
-    const retainedBase = clone(suppressRemovedAddresses(base, workspace.addressDuplicateRemovals)), removedIds = new Set(retainedBase.territories.filter(t => removed.has(named(t))).map(t => id(t.id)));
+    const retainedBase = clone(suppressRemovedAddresses(base, workspace.addressDuplicateRemovals)), removedIds = new Set(retainedBase.territories.filter(t => isRemoved(t, removed)).map(t => id(t.id)));
     retainedBase.territories = retainedBase.territories.filter(t => !removedIds.has(id(t.id)));
     retainedBase.houses.forEach(h => { if (removedIds.has(id(h.territoryId))) h.territoryId = null; if (removedIds.has(id(h.avoidTerritoryId))) h.avoidTerritoryId = null; });
     result = checkedMerge(result, { ...retainedBase, id: base.id || 'session-base', label: 'Complete saved location' }, true);
@@ -90,10 +93,10 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
   const wanted = [];
   const dirty = new Set(workspace.dirtyTerritoryIds || workspace.territories.map(t => id(t.id)));
   for (const group of groups) {
-    const version = group.versions.find(v => v.id === group.keptVersionId) || group.versions[0];
+    const version = defaultVersion(group);
     if (!version) continue;
     if (id(version.hallId) !== id(workspace.hallId)) throw new Error('A saved library group belongs to another meeting place.');
-    if (removed.has(named(version.territory))) continue;
+    if (isRemoved(version.territory, removed)) continue;
     const existing = result.territories.find(t => named(t) === named(version.territory) || id(t.id) === id(version.territory.id));
     if (existing && !dirty.has(id(existing.id)) && !(selected && (named(existing) === named(selected.territory) || id(existing.id) === id(selected.territory.id)))) {
       result.territories = result.territories.filter(t => t !== existing);
@@ -120,7 +123,8 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
     const source = version === selected ? version : suppressRemovedAddresses(version, workspace.addressDuplicateRemovals);
     result = checkedMerge(result, sourceFromVersion(source, workspace));
   }
-  result.removedTerritoryNames = [...removed].filter(name => !result.territories.some(t => named(t) === name));
+  const retainedKeys = new Set(result.territories.flatMap(removalKeys));
+  result.removedTerritoryNames = [...removed].filter(key => !retainedKeys.has(key));
   result.sessionScope = 'meeting-place'; result.editId = null; result.editing = false;
   return result;
 }
@@ -154,7 +158,12 @@ export function workspaceTerritoryVersions(workspace, turf) {
 export function withSessionTerritories(groups, workspace, turf) {
   const removed = new Set(workspace.removedTerritoryNames || []);
   const dirty = new Set(workspace.dirtyTerritoryIds || workspace.territories.map(t => id(t.id)));
-  const output = groups.filter(g => !removed.has(g.nameBucket)).map(group => ({ ...group, versions: [...group.versions] }));
+  // A name group can include history from different territory IDs. Use the same
+  // kept/default version as saving so unrelated current territories stay visible.
+  const output = groups.filter(group => {
+    const version = defaultVersion(group);
+    return !removed.has(group.nameBucket) && version && !isRemoved(version.territory, removed);
+  }).map(group => ({ ...group, versions: [...group.versions] }));
   for (const version of workspaceTerritoryVersions(workspace, turf)) {
     const bucket = named(version.territory);
     const group = output.find(g => g.nameBucket === bucket || g.versions.some(v => id(v.territory.id) === id(version.territory.id)));

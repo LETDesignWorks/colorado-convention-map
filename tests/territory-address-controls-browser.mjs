@@ -79,7 +79,9 @@ window.seedAddressControlsTest = data => {
 window.addressControlsTestState = () => ({
   houses:structuredClone(houses),territories:structuredClone(territories),
   markers:[...houseMarkers.keys()].sort(),directory:[...els.houseList.querySelectorAll('[data-house-id]')].map(row=>row.dataset.houseId).sort(),
-  selected:[...selectedHouseIds],planId:currentPlanId,boundary:structuredClone(boundaryGeometry)
+  selected:[...selectedHouseIds],planId:currentPlanId,boundary:structuredClone(boundaryGeometry),
+  editingTerritory:activeTerritoryEditId,editLayerCount:territoryEditGroup?.getLayers().length || 0,
+  removedTerritoryNames:[...sessionRemovedNames]
 });
 `;
 const server = createServer(async (req,res) => {
@@ -191,6 +193,51 @@ try{
   assert.ok(state.houses.some(h=>h.id==='outside-copy'));assert.equal(state.houses.find(h=>h.id==='avoid').avoid,true);
   assert.equal(await page.locator('#toggleAutomaticAddressesButton').textContent(),'Show automatically loaded addresses','Visibility preference survives reload');
   assert.ok(!state.directory.includes('later-gis'));assert.ok(state.directory.includes('uploaded'));
+
+  // Exercise deletion through the actual saved-territory edit screen, including
+  // the retained older plan and the real complete-session save/reopen path.
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  await page.locator('#showAllSavedTerritories').click();
+  await page.locator('#savedTerritoriesList [data-saved-index]').filter({hasText:'Browser QA Territory'}).click();
+  await page.locator('#editSavedTerritory').click();
+  await page.locator('#deleteEditingTerritoryButton').waitFor({state:'visible'});
+  const beforeDelete=await readState();
+  assert.equal(beforeDelete.editingTerritory,'qa-1');assert.ok(beforeDelete.editLayerCount>0);
+  await page.locator('#deleteEditingTerritoryButton').scrollIntoViewIfNeeded();
+  await page.screenshot({path:resolve(output,'desktop-delete-territory.png')});
+  await page.setViewportSize({width:390,height:844});await waitRender();
+  await page.locator('#deleteEditingTerritoryButton').scrollIntoViewIfNeeded();
+  assert.ok(await page.locator('#deleteEditingTerritoryButton').evaluate(button=>{const bounds=button.getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Delete Territory fits the mobile viewport');
+  assert.ok(await page.locator('#deleteEditingTerritoryButton').evaluate(button=>{
+    const box=button.getBoundingClientRect(), toolbar=document.getElementById('territoryEditActions').getBoundingClientRect();
+    return box.top>=toolbar.top && box.bottom<=toolbar.bottom && button.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+  }),'The complete mobile Delete button is visible above map controls and attribution');
+  await page.screenshot({path:resolve(output,'mobile-delete-territory.png')});
+  acceptDialogs=false;await page.locator('#deleteEditingTerritoryButton').click();await waitRender();
+  state=await readState();
+  assert.deepEqual(state.houses,beforeDelete.houses,'Cancel preserves every address');
+  assert.deepEqual(state.territories,beforeDelete.territories,'Cancel retains the territory');
+  assert.equal(state.editingTerritory,'qa-1');assert.equal(state.editLayerCount,beforeDelete.editLayerCount);
+  acceptDialogs=true;await page.locator('#deleteEditingTerritoryButton').click();await waitRender();
+  state=await readState();
+  assert.equal(state.territories.length,0);assert.equal(state.editingTerritory,null);assert.equal(state.editLayerCount,0);
+  assert.equal(await page.locator('#territoryEditActions').isVisible(),false,'Deletion closes the boundary editor');
+  const released=beforeDelete.houses.map(h=>({...h,...(h.territoryId==='qa-1'?{territoryId:null}:{}),...(h.avoidTerritoryId==='qa-1'?{avoidTerritoryId:null}:{})}));
+  assert.deepEqual(state.houses,released,'Deletion retains all addresses and Do Not Visit flags');
+  assert.ok(state.removedTerritoryNames.includes('BROWSER QA TERRITORY'));
+  await page.waitForFunction(()=>!document.querySelector('#savedTerritoriesList [data-saved-index]'));
+  await page.locator('#saveChosenLocationSet').click();
+  await page.waitForFunction(()=>document.getElementById('savedLibrarySetStatus')?.textContent.includes('Complete session saved'));
+  assert.equal((await readState()).territories.length,0,'Saving cannot restore the historical territory');
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.waitForFunction(()=>__denverTerritoryPlannerAPI.getHouses().length>0,null,{timeout:15000});await waitRender();
+  state=await readState();assert.equal(state.territories.length,0,'Reopening keeps the territory deleted');
+  assert.deepEqual(state.houses,released,'Reopening retains all released addresses and protection flags');
+  assert.ok(state.removedTerritoryNames.includes('BROWSER QA TERRITORY'));
+  await page.locator('#showAllSavedTerritories').click();
+  await page.waitForFunction(()=>document.getElementById('savedTerritoriesStatus')?.textContent.includes('SAVE YOUR WORK'));
+  assert.equal(await page.locator('#savedTerritoriesList [data-saved-index]').count(),0,'Historical library versions stay out of the deleted session');
   }
 
   await page.setViewportSize({width:390,height:844});await waitRender();
@@ -200,7 +247,7 @@ try{
   assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
   await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
   assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
-  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
   await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
 }catch(error){
   await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});

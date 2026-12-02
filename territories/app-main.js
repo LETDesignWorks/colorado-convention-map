@@ -4,8 +4,8 @@ import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
 import { validateTrimmedBoundary } from './territory-trim-tools.js?v=territories-20261023-50';
 import { buildReviewedVersionPdf } from './pdf-address-review.js?v=ribbons-20261107-1';
-import { createMeetingSessionManager } from './meeting-session-service.js?v=address-controls-20261202-1';
-import { sessionContentStamp, territoryStamps, sessionChanges } from './meeting-session-model.js?v=address-controls-20261202-1';
+import { createMeetingSessionManager } from './meeting-session-service.js?v=territory-delete-20261202-1';
+import { sessionContentStamp, territoryStamps, sessionChanges } from './meeting-session-model.js?v=territory-delete-20261202-1';
 import { isAddressVisible, isUploadedAddress, initializeAddressVisibility } from './address-visibility.js?v=address-controls-20261202-1';
 import { editablePolygonFeatures, mountVertexRemoval } from './territory-vertex-tools.js?v=territories-20261023-50';
 import { createConfirmedRecordBuffer } from './planner-records-cache.js?v=territories-20261023-50';
@@ -21,7 +21,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import { makePdfArchive, readArchivePdf, readArchiveSnapshot, PDF_LAYOUT_VERSION } from './pdf-archive.js?v=ribbons-20261107-1';
 import { setupRecoveryImport } from './territory-recovery.js?v=territories-20261016-30';
-import { mountSavedTerritories } from './saved-territories-layer.js?v=access-20261114-1';
+import { mountSavedTerritories } from './saved-territories-layer.js?v=territory-delete-20261202-1';
 import { compareStreetAddresses, streetAddressInfo, drawStreetAddressColumns } from './street-addresses.js?v=territories-20261017-31';
 import { workKey, latestWork, currentWorkFor, readPlanAddresses, readPlanTerritories, mergeTerritoryWork } from './saved-work-model.js?v=territories-20261023-50';
 import { createBackupTools } from './backup-merge-service.js?v=territories-20261023-50';
@@ -116,7 +116,7 @@ const els = Object.fromEntries([
   'houseCountChip','sourceSelect','sourceDetail','residentialOnly','separateUnits','loadAddressesButton','addHouseButton',
   'importFile','clearHousesButton','gapFillButton','gapFillMessage','missingAddressInput','missingAddressMessage','addMissingAddressButton','avoidAddressInput','avoidAddressMessage','addAvoidAddressButton','addressProgress','addressMessage','territoryCountChip','targetSize','customTargetWrap',
   'customTarget','groupingMethod','autoGroupButton','drawTerritoryButton','selectAreaButton','clearSelectionButton','clearAllTerritoriesButton','excludeSelectionButton',
-  'markAvoidButton','restoreAvoidButton','selectionCount','assignTerritorySelect','assignSelectedButton','newTerritoryButton','territoryEditMessage','territoryBoundaryLiveCount','territoryBoundaryLiveLabel','territoryBoundaryLiveValue','territoryBoundaryLiveDetail','territoryEditActions','territoryEditActionLabel','saveTerritoryBoundaryEditButton','cancelTerritoryBoundaryEditButton','territoryList','houseSearch','houseList',
+  'markAvoidButton','restoreAvoidButton','selectionCount','assignTerritorySelect','assignSelectedButton','newTerritoryButton','territoryEditMessage','territoryBoundaryLiveCount','territoryBoundaryLiveLabel','territoryBoundaryLiveValue','territoryBoundaryLiveDetail','territoryEditActions','territoryEditActionLabel','saveTerritoryBoundaryEditButton','cancelTerritoryBoundaryEditButton','deleteEditingTerritoryButton','territoryList','houseSearch','houseList',
   'savePlanButton','pdfTerritorySelect','exportTerritoryPdfButton','exportGeoJsonButton','exportCsvButton','newPlanButton','savedBoundaries','savedPlans','loginModal',
   'loginForm','loginEmail','loginPassword','cancelLogin','resetPassword','toast'
 ].map(id => [id, document.getElementById(id)]));
@@ -2472,12 +2472,23 @@ function renameTerritory(id) {
 }
 function deleteTerritory(id) {
   const territory = territories.find(item => item.id === id);
-  if (!territory || !requireAdmin()) return;
-  if (!confirm(`Delete ${territory.name} and leave its houses unassigned?`)) return;
+  if (!territory || !requireAdmin()) return false;
+  if (!confirm(`Delete ${territory.name}?\n\nIts assigned addresses will become Unassigned. All addresses and Do Not Visit markings will be kept.\n\nSelect SAVE YOUR WORK afterward to save this deletion.`)) return false;
+  if (activeTerritoryEditId === id) cancelTerritoryBoundaryEdit(false);
+  // An opened library version may not have a saved baseline yet. Remember the
+  // explicit removal by name and ID so renamed historical copies stay removed.
+  const removedName = libraryNameKey(territory.name) || `ID:${String(id)}`;
+  const previousName = sessionBaseline.get(String(id))?.name;
+  sessionRemovedNames = [...new Set([...sessionRemovedNames, removedName, `ID:${String(id)}`, ...(previousName ? [previousName] : [])])];
   houses.forEach(house => { if (house.territoryId === id) house.territoryId = null; if (house.avoidTerritoryId === id) house.avoidTerritoryId = null; });
   territories = territories.filter(item => item.id !== id);
   if (focusedTerritoryId === id) focusedTerritoryId = null;
+  if (savedTerritoryEditId === id) savedTerritoryEditId = null;
   renderAllPlanningData();
+  const message = `${territory.name} deleted from this session. Addresses and Do Not Visit markings were kept. Select SAVE YOUR WORK to save this deletion.`;
+  setPlanSaveMessage(message, 'waiting');
+  toast(message);
+  return true;
 }
 function zoomTerritory(id) {
   focusedTerritoryId = id;
@@ -3611,10 +3622,12 @@ function wireEvents() {
   els.newTerritoryButton.addEventListener('click', newTerritoryFromSelected);
   els.saveTerritoryBoundaryEditButton?.addEventListener('click', saveActiveTerritoryBoundaryEdit);
   els.cancelTerritoryBoundaryEditButton?.addEventListener('click', () => cancelTerritoryBoundaryEdit(true));
+  els.deleteEditingTerritoryButton?.addEventListener('click', () => deleteTerritory(activeTerritoryEditId));
   els.houseSearch.addEventListener('input', renderHouseList);
   els.savePlanButton.addEventListener('click', () => saveNamedWork());
   document.getElementById('editSavedTerritoryBoundaryButton')?.addEventListener('click', () => editTerritoryBoundary(savedTerritoryEditId));
   document.getElementById('selectSavedTerritoryHomesButton')?.addEventListener('click', () => selectTerritoryHouses(savedTerritoryEditId));
+  document.getElementById('deleteSavedTerritoryButton')?.addEventListener('click', () => deleteTerritory(savedTerritoryEditId));
   // The current PDF renderer intercepts this data-territory-pdf button and saves
   // the plan plus a new archive. Keep the legacy renderer as a fallback.
   document.getElementById('saveEditedTerritoryPdfButton')?.addEventListener('click', () => exportTerritoryPdf(savedTerritoryEditId));

@@ -1,5 +1,5 @@
 import { createSavedPdfView } from './saved-pdf-view.js?v=territories-20261023-50';
-import { withSessionTerritories } from './meeting-session-model.js?v=territories-20261023-50';
+import { withSessionTerritories } from './meeting-session-model.js?v=territory-delete-20261202-1';
 import { datedWorkName, libraryChoice } from './library-management-model.js?v=territories-20261023-50';
 import { paintBeforeWork } from './planner-loading.js?v=territories-20261023-50';
 import { createSavedLayerLoader, savedGeometry } from './saved-territories-model.js?v=territories-20261023-50';
