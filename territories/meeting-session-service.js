@@ -1,16 +1,21 @@
 import {checkoutRoster} from './territory-checkout-model.js?v=checkout-20261023-51';
 import { scanDuplicateAddresses, cleanDuplicateAddresses, duplicateSummary, duplicateReviewWorkspace } from './address-duplicates.js?v=territories-20261023-50';
-import { withSessionTerritories } from './meeting-session-model.js?v=territories-20261023-50';
+import { scanBoundaryDuplicateAddresses, cleanBoundaryDuplicateAddresses, duplicateBoundaryGeometry, suppressRemovedAddresses } from './boundary-address-duplicates.js?v=address-controls-20261202-1';
+import { withSessionTerritories } from './meeting-session-model.js?v=address-controls-20261202-1';
 import { boundaryMembership, fillBoundaryMembership } from './territory-membership.js?v=territories-20261023-50';
-import { assembleMeetingSession, sessionContentStamp } from './meeting-session-model.js?v=territories-20261023-50';
+import { assembleMeetingSession, sessionContentStamp } from './meeting-session-model.js?v=address-controls-20261202-1';
 import { collectSavedTerritories } from './saved-territories-model.js?v=territories-20261023-50';
 import { groupTerritoriesByName } from './backup-merge-model.js?v=territories-20261023-50';
 import { datedWorkName } from './library-management-model.js?v=territories-20261023-50';
 
 export function createMeetingSessionManager(host) {
-  let busy = false, duplicateTicket = null, duplicateSequence = 0;
+  let busy = false, duplicateTicket = null, duplicateSequence = 0, boundaryUndo = null;
   function guard() {
     if (!host.isAdmin() || host.status() !== 'ready') throw new Error('Sign in and wait for saved records to finish loading. Your session has not been changed.');
+  }
+  function boundaryGuard() {
+    if (!host.isAdmin()) throw new Error('Sign in as an administrator to review or remove duplicate addresses.');
+    if (!host.capture().hallId) throw new Error('Select a meeting place first.');
   }
   async function prepare(selected = null) {
     guard();
@@ -73,8 +78,9 @@ export function createMeetingSessionManager(host) {
       const library=await collectSavedTerritories({records,hallId:workspace.hallId,readSnapshot:host.readSnapshot,isCurrent:current});
       if(!current()||!duplicateRecordsUnchanged(records)) throw new Error('The session or saved records changed while scanning. Scan again; nothing was changed.');
       if(library.issues.length) throw new Error('Some saved territories could not be read. Refresh the saved library before doing a complete duplicate scan.');
-      const groups=withSessionTerritories(groupTerritoriesByName(library.groups,records,workspace.hallId),workspace,host.turf);
-      const draft=duplicateReviewWorkspace(workspace,groups,{selected:version,base:host.readBase?.(workspace)||null});
+      const groups=withSessionTerritories(groupTerritoriesByName(library.groups,records,workspace.hallId),workspace,host.turf)
+        .map(group => ({ ...group, versions: group.versions.map(candidate => candidate.source === 'session' ? candidate : suppressRemovedAddresses(candidate, workspace.addressDuplicateRemovals)) }));
+      const draft=duplicateReviewWorkspace(workspace,groups,{selected:version,base:suppressRemovedAddresses(host.readBase?.(workspace)||null,workspace.addressDuplicateRemovals)});
       const territoryId=version ? String(version.territory.id) : null;
       const report=scanDuplicateAddresses(draft.houses,draft.territories,territoryId);
       const token=++duplicateSequence;
@@ -82,22 +88,54 @@ export function createMeetingSessionManager(host) {
       return {token,report,territories:draft.territories};
     });
   }
+  async function reviewBoundaryDuplicates({ territoryId = null } = {}) {
+    return run(async () => {
+      boundaryGuard(); const workspace = host.capture();
+      if (workspace.editing) throw new Error('Finish or cancel the current boundary edit before reviewing duplicate addresses.');
+      const territory = territoryId == null ? null : workspace.territories.find(item => String(item.id) === String(territoryId));
+      if (territoryId != null && !territory) throw new Error('The selected territory is no longer in the current session. Choose its boundary again.');
+      const geometry = duplicateBoundaryGeometry(territory ? territory.geometry || territory.geometryJson : workspace.boundary);
+      const report = scanBoundaryDuplicateAddresses(workspace, geometry, host.turf), token = ++duplicateSequence;
+      duplicateTicket = { token, kind: 'boundary', draft: workspace, stamp: sessionContentStamp(workspace), geometry, territoryId: null };
+      return { token, report, territories: workspace.territories, kind: 'boundary', boundaryLabel: territory?.name || 'Meeting-place boundary', scope: report.scope };
+    });
+  }
+  function duplicateTicketCurrent(ticket) {
+    return ticket.stamp === sessionContentStamp(host.capture()) && (ticket.kind === 'boundary' || duplicateRecordsUnchanged(ticket.records));
+  }
   async function repairDuplicates(token, decisions = {}) {
     return run(async () => {
-      guard(); const ticket=duplicateTicket;
+      const ticket=duplicateTicket;
       if(!ticket||ticket.token!==token) throw new Error('Scan the addresses again before applying cleanup.');
-      if(ticket.stamp!==sessionContentStamp(host.capture())||!duplicateRecordsUnchanged(ticket.records)) throw new Error('The session or saved records changed after the preview. Scan again so no edits are overwritten.');
-      const cleaned=cleanDuplicateAddresses(ticket.draft,{territoryId:ticket.territoryId,decisions});
+      if (ticket.kind === 'boundary') boundaryGuard(); else guard();
+      if(!duplicateTicketCurrent(ticket)) throw new Error('The session or saved records changed after the preview. Scan again so no edits are overwritten.');
+      const cleaned=ticket.kind === 'boundary' ? cleanBoundaryDuplicateAddresses(ticket.draft,ticket.geometry,host.turf,decisions) : cleanDuplicateAddresses(ticket.draft,{territoryId:ticket.territoryId,decisions});
       if(!cleaned.removed) { host.message?.('No duplicate groups were selected for cleanup. Nothing was changed.'); return null; }
       const chosenGroups=cleaned.report.groups.filter(g=>!decisions[g.key]?.separate && (g.safe || decisions[g.key]));
       const names=chosenGroups.map(g=>{const keep=g.entries.find(e=>e.index===Number(decisions[g.key]?.keepIndex??g.preferredIndex));return `${g.label} (${g.entries.length} copies) -> KEEP ${keep?.house.address || g.label}`;});
       const manual=chosenGroups.some(g=>!g.safe);
       const detail=`\n\n${names.slice(0,20).join('\n')}${names.length>20?`\n...and ${names.length-20} more reviewed groups`:''}${manual?'\n\nSome map positions or source details differ. Confirm these are the same homes. The KEEP address and its map position will be used; avoid/excluded restrictions are retained.':''}`;
-      if(!await host.confirm(`Remove ${cleaned.removed} repeated address record(s) from the reviewed meeting-place session, using the address locations and territory choices shown? Avoid/excluded status and separate units are preserved. This changes the editable session only; earlier saved plans and PDFs stay unchanged. Select SAVE YOUR WORK afterward.${detail}`)) return null;
-      if(ticket.stamp!==sessionContentStamp(host.capture())||!duplicateRecordsUnchanged(ticket.records)) throw new Error('The session changed during confirmation. Scan again.');
+      if(!await host.confirm(`Remove ${cleaned.removed} repeated address record(s) ${ticket.kind === 'boundary' ? 'inside the selected boundary' : 'from the reviewed meeting-place session'}, using the address locations and territory choices shown? Avoid/excluded status and separate units are preserved. This changes the editable session only; earlier saved plans and PDFs stay unchanged. Select SAVE YOUR WORK afterward.${detail}`)) return null;
+      if(!host.isAdmin() || !duplicateTicketCurrent(ticket)) throw new Error('The session changed during confirmation. Scan again.');
+      const before = ticket.kind === 'boundary' ? JSON.parse(JSON.stringify(ticket.draft)) : null;
       host.apply(cleaned.draft,ticket.stamp,null); duplicateTicket=null;
+      boundaryUndo = before ? { before, stamp: sessionContentStamp(host.capture()), removed: cleaned.removed } : null;
       host.message?.(`Removed ${cleaned.removed} repeated address record(s). ${duplicateSummary(cleaned.remaining)} Select SAVE YOUR WORK to retain the cleaned complete session.`);
-      return {removed:cleaned.removed,remaining:cleaned.remaining};
+      return {removed:cleaned.removed,remaining:cleaned.remaining,undoAvailable:Boolean(boundaryUndo)};
+    });
+  }
+  function canUndoBoundaryDuplicateCleanup() {
+    return Boolean(boundaryUndo && host.isAdmin() && boundaryUndo.stamp === sessionContentStamp(host.capture()));
+  }
+  async function undoBoundaryDuplicateCleanup() {
+    return run(async () => {
+      boundaryGuard();
+      if (!boundaryUndo) throw new Error('There is no boundary duplicate cleanup to undo.');
+      if (!canUndoBoundaryDuplicateCleanup()) throw new Error('The session has changed since cleanup. Undo is unavailable so your newer edits are kept.');
+      const undo = boundaryUndo;
+      host.apply(undo.before, undo.stamp, null); boundaryUndo = null; duplicateTicket = null;
+      host.message?.(`Restored ${undo.removed} address record(s) from the last boundary cleanup. Select SAVE YOUR WORK to retain this session.`);
+      return { restored: undo.removed };
     });
   }
 
@@ -181,6 +219,6 @@ ${review.conflicts.slice(0, 8).map(h => h.address).join('\n')}`) : false;
       return filled;
     });
   }
-  return { registerSnapshot, save, edit, keep, prepare, checkAddresses, reviewDuplicates, repairDuplicates, isBusy: () => busy };
+  return { registerSnapshot, save, edit, keep, prepare, checkAddresses, reviewDuplicates, reviewBoundaryDuplicates, repairDuplicates, canUndoBoundaryDuplicateCleanup, undoBoundaryDuplicateCleanup, isBusy: () => busy };
 
 }

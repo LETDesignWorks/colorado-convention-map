@@ -4,8 +4,9 @@ import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
 import { validateTrimmedBoundary } from './territory-trim-tools.js?v=territories-20261023-50';
 import { buildReviewedVersionPdf } from './pdf-address-review.js?v=ribbons-20261107-1';
-import { createMeetingSessionManager } from './meeting-session-service.js?v=checkout-20261023-51';
-import { sessionContentStamp, territoryStamps, sessionChanges } from './meeting-session-model.js?v=territories-20261023-50';
+import { createMeetingSessionManager } from './meeting-session-service.js?v=address-controls-20261202-1';
+import { sessionContentStamp, territoryStamps, sessionChanges } from './meeting-session-model.js?v=address-controls-20261202-1';
+import { isAddressVisible, isUploadedAddress, initializeAddressVisibility } from './address-visibility.js?v=address-controls-20261202-1';
 import { editablePolygonFeatures, mountVertexRemoval } from './territory-vertex-tools.js?v=territories-20261023-50';
 import { createConfirmedRecordBuffer } from './planner-records-cache.js?v=territories-20261023-50';
 import { datedWorkName, createLibraryManager, libraryChoice } from './library-management-model.js?v=territories-20261023-50';
@@ -89,6 +90,7 @@ let boundaryPreservesAddresses = false;
 let houses = [];
 // Remains complete when uploads clear currentPlanId; reset only on replacement.
 let meetingSessionScope = '';
+let sessionAddressDuplicateRemovals = [];
 let territories = [];
 let selectedHouseIds = new Set();
 let focusedTerritoryId = null;
@@ -908,7 +910,7 @@ conflicts += 1;
     addHouseRecord({
       id: uniqueId('manual'), address: clean(address) || 'Manual map point', baseAddress: clean(address) || 'Manual map point',
       unit: '', lat: candidate.lat, lng: candidate.lng, source: 'Manual map point', residential: true,
-      classification: 'Manual', included: true, territoryId: null
+      classification: 'Manual', manualGap: true, included: true, territoryId: null
     });
     renderAllPlanningData();
     toast('Manual address point added.');
@@ -988,6 +990,7 @@ function clearAddressesAndTerritoriesForBoundaryChange() {
     houses = [];
     territories = [];
     meetingSessionScope = '';
+    sessionAddressDuplicateRemovals = [];
     selectedHouseIds.clear();
     currentPlanId = null;
     renderAllPlanningData();
@@ -1481,7 +1484,7 @@ async function loadAddresses() {
   els.loadAddressesButton.disabled = true;
   els.addressMessage.textContent = `Loading ${source.label} records inside the boundary…`;
   const retainedAvoids = houses.filter(house => house.avoid).map(house => ({ ...house }));
-  const retainedManualGaps = houses.filter(house => (house.manualGap || house.bulkImported || (Array.isArray(house.bulkBatchIds) && house.bulkBatchIds.length)) && !house.avoid).map(house => ({ ...house, territoryId: null }));
+  const retainedManualGaps = houses.filter(house => (house.manualGap || /^manual\b/i.test(house.source || '') || isUploadedAddress(house)) && !house.avoid).map(house => ({ ...house, territoryId: null }));
   try {
   let result;
   let fallbackUsed = false;
@@ -1504,6 +1507,7 @@ async function loadAddresses() {
   if (!result) throw primaryError || new Error(`${source.label} returned no data.`);
   const refreshedAddresses = dedupeAddressRecords(result.parsed);
   meetingSessionScope = '';
+  sessionAddressDuplicateRemovals = [];
   houses = mergeAvoidAddresses(refreshedAddresses, retainedAvoids).map(item => ({ ...item, id: String(item.id || uniqueId('address')) }));
   for (const manual of retainedManualGaps) {
     const existing = houses.find(item => addressRecordsMatch(item, manual));
@@ -1525,7 +1529,8 @@ async function loadAddresses() {
     existing.bulkBatchNames = existingNames;
     existing.bulkBatchId = existingIds[0] || '';
     existing.bulkBatchName = existingNames[0] || '';
-    existing.bulkImported = Boolean(existing.bulkImported || manual.bulkImported);
+    existing.bulkImported = Boolean(isUploadedAddress(existing) || isUploadedAddress(manual));
+    existing.manualGap = Boolean(existing.manualGap || manual.manualGap || /^manual\b/i.test(manual.source || ''));
     existing.bulkOriginalAddress = existing.bulkOriginalAddress || manual.bulkOriginalAddress || '';
   }
   territories = [];
@@ -1569,7 +1574,7 @@ function mergeBulkWorksetMetadata(target, incoming) {
   target.bulkBatchNames = [...pairs.values()];
   target.bulkBatchId = target.bulkBatchIds[0] || '';
   target.bulkBatchName = target.bulkBatchNames[0] || '';
-  target.bulkImported = Boolean(target.bulkImported || incoming?.bulkImported || target.bulkBatchIds.length);
+  target.bulkImported = Boolean(isUploadedAddress(target) || isUploadedAddress(incoming) || target.bulkBatchIds.length);
   target.bulkOriginalAddress = target.bulkOriginalAddress || incoming?.bulkOriginalAddress || '';
   target.bulkSourceRow = target.bulkSourceRow ?? incoming?.bulkSourceRow ?? null;
 }
@@ -1588,7 +1593,7 @@ function mergeHouseRecordData(target, incoming) {
   target.classification = target.classification || incoming.classification || '';
   target.residential = target.residential !== false || incoming.residential !== false;
   target.unitCount = Math.max(Number(target.unitCount) || 1, Number(incoming.unitCount) || 1);
-  target.manualGap = Boolean(target.manualGap || incoming.manualGap);
+  target.manualGap = Boolean(target.manualGap || incoming.manualGap || /^manual\b/i.test(incoming.source || ''));
   target.supplemental = Boolean(target.supplemental || incoming.supplemental);
   target.rawId = target.rawId ?? incoming.rawId ?? null;
   target.avoidSource = target.avoidSource || incoming.avoidSource || '';
@@ -1784,6 +1789,7 @@ function clearHouses() {
   houses = [];
   territories = [];
   meetingSessionScope = '';
+  sessionAddressDuplicateRemovals = [];
   selectedHouseIds.clear();
   currentPlanId = null;
   renderAllPlanningData();
@@ -1823,7 +1829,7 @@ function importedRecord(properties, geometry, index) {
   return {
     id: uniqueId('import'), address: unit && !address.includes(unit) ? `${address} Unit ${unit}` : address,
     baseAddress: address, unit, lat, lng, source: 'Imported CSV / GeoJSON', residential: true,
-    classification: clean(properties.classification || properties.type || 'Imported'), included: true, territoryId: null
+    classification: clean(properties.classification || properties.type || 'Imported'), bulkImported: true, included: true, territoryId: null
   };
 }
 async function importAddressFile(file) {
@@ -1874,12 +1880,7 @@ function houseStyle(house) {
   };
 }
 function mapHouseIsUploaded(house) {
-  if (!house) return false;
-  if (house.bulkImported || house.bulkBatchId) return true;
-  if (Array.isArray(house.bulkBatchIds) && house.bulkBatchIds.some(Boolean)) return true;
-  const source = `${house.source || ''} ${house.classification || ''}`.toLowerCase();
-  return source.includes('bulk address workset') || source.includes('imported address workset') ||
-    source.includes('prepared address list') || source.includes('imported csv') || source.includes('imported geojson');
+  return isUploadedAddress(house);
 }
 function evenlySampleHouses(items, count) {
   if (count <= 0 || !items.length) return [];
@@ -1913,7 +1914,7 @@ function visibleMapHouses() {
       ? [territoryMapGeometries.get(focusedId)].filter(Boolean)
       : [...territoryMapGeometries.values()];
   // Avoid records remain in the directory, but only appear on a map that contains them.
-  return houses.filter(house => validMapCoordinates(house) &&
+  return houses.filter(house => isAddressVisible(house) && validMapCoordinates(house) &&
     (!house.avoid || geometries.some(geometry => houseInsideTerritoryGeometry(house, geometry))));
 }
 function renderHouseMarkers() {
@@ -2137,7 +2138,9 @@ function renderAllPlanningData() {
   emitPlannerDataChange();
 }
 function toggleHouseSelection(id) {
-  focusMapPoint(houses.find(house => house.id === id), 17);
+  const house = houses.find(house => house.id === id);
+  if (!house || !isAddressVisible(house)) return;
+  focusMapPoint(house, 17);
   if (selectedHouseIds.has(id)) selectedHouseIds.delete(id); else selectedHouseIds.add(id);
   renderHouseMarkers();
   renderHouseList();
@@ -2155,7 +2158,7 @@ function selectHousesWithin(feature) {
   selectedHouseIds.clear();
   focusedTerritoryId = null;
   for (const house of houses) {
-    if (!house.included || house.avoid) continue;
+    if (!house.included || house.avoid || !isAddressVisible(house)) continue;
     try { if (turf.booleanPointInPolygon(pointFeature(house), feature)) selectedHouseIds.add(house.id); } catch { /* ignore */ }
   }
   renderHouseMarkers();
@@ -2180,7 +2183,7 @@ function selectTerritoryHouses(territoryId) {
   focusedTerritoryId = territoryId;
   const geometry = territoryMapGeometries.get(territoryId) || territoryGeometry(territory);
   const insideAvoidIds = new Set(avoidHousesInsideGeometry(geometry).map(house => house.id));
-  selectedHouseIds = new Set(houses.filter(house => (house.included && !house.avoid && house.territoryId === territoryId) || insideAvoidIds.has(house.id)).map(house => house.id));
+  selectedHouseIds = new Set(houses.filter(house => isAddressVisible(house) && ((house.included && !house.avoid && house.territoryId === territoryId) || insideAvoidIds.has(house.id))).map(house => house.id));
   renderHouseMarkers();
   renderHouseList();
   updateSelectionUi();
@@ -2507,12 +2510,14 @@ function renderHouseList() {
   const query = clean(els.houseSearch.value).toLowerCase();
   const territoryById = new Map(territories.map(item => [item.id, item]));
   const filtered = houses.filter(house => {
+    if (!isAddressVisible(house)) return false;
     const territory = territoryById.get(house.avoid ? house.avoidTerritoryId : house.territoryId);
     return !query || `${house.address} ${territory?.name || ''} ${house.source || ''} ${house.avoid ? 'avoid do not visit' : ''}`.toLowerCase().includes(query);
   }).sort(compareStreetAddresses);
   const shown = filtered.slice(0, HOUSE_LIST_LIMIT);
   if (!shown.length) {
-    els.houseList.innerHTML = `<div class="empty">${houses.length ? 'No addresses match this search.' : 'No addresses loaded.'}</div>`;
+    const hiddenNote = houses.some(house => !isAddressVisible(house)) ? ' Use Show automatically loaded addresses above the map to include hidden records.' : '';
+    els.houseList.innerHTML = `<div class="empty">${houses.length ? `No visible addresses match this search.${hiddenNote}` : 'No addresses loaded.'}</div>`;
     return;
   }
   let previousStreet = null;
@@ -2633,8 +2638,8 @@ function serializeHouse(house) {
     classification: house.classification || '', unitCount: Number(house.unitCount) || 1, included: house.included !== false,
     avoid: Boolean(house.avoid), avoidSource: house.avoidSource || '', territoryId: house.avoid ? null : house.territoryId || null,
     avoidTerritoryId: house.avoid ? house.avoidTerritoryId || null : null,
-    manualGap: Boolean(house.manualGap), supplemental: Boolean(house.supplemental), rawId: house.rawId ?? null,
-    bulkImported: Boolean(house.bulkImported), bulkBatchIds: Array.isArray(house.bulkBatchIds) ? house.bulkBatchIds.map(String) : [],
+    manualGap: Boolean(house.manualGap || /^manual\b/i.test(house.source || '')), supplemental: Boolean(house.supplemental), rawId: house.rawId ?? null,
+    bulkImported: isUploadedAddress(house), bulkBatchIds: Array.isArray(house.bulkBatchIds) ? house.bulkBatchIds.map(String) : [],
     bulkBatchNames: Array.isArray(house.bulkBatchNames) ? house.bulkBatchNames.map(clean) : [],
     bulkBatchId: house.bulkBatchId || '', bulkBatchName: house.bulkBatchName || '',
     bulkOriginalAddress: house.bulkOriginalAddress || '', bulkSourceRow: house.bulkSourceRow ?? null
@@ -2711,6 +2716,7 @@ async function persistPlan(options = {}) {
       recordType: 'territory-plan', saveKind: saveAsWork ? 'work' : 'backup',
       savedWorkKey: key, savedWorkSchemaVersion: 1,
       sessionScope: meetingSessionScope, sessionRemovedTerritoryNames: [...sessionRemovedNames],
+      addressDuplicateRemovals: [...sessionAddressDuplicateRemovals],
       previousWorkId: saveAsWork ? latest?.id || null : null,
       sourcePlanId: currentPlanId || null,
       mergedFromRecordIds: [...new Set([...(reviewRecords.get(currentPlanId)?.mergedFromRecordIds || []), ...(Array.isArray(options.mergeSourceIds) ? options.mergeSourceIds.map(String) : [])])],
@@ -2844,6 +2850,7 @@ function loadPlanRecord(id, { focus = true } = {}) {
   restoreHallAndCongregation(plan.hallId, plan.congregation);
   currentPlanId = plan.pdfArchive ? null : plan.id;
   meetingSessionScope = plan.sessionScope === 'meeting-place' ? 'meeting-place' : '';
+  sessionAddressDuplicateRemovals = Array.isArray(plan.addressDuplicateRemovals) ? plan.addressDuplicateRemovals.filter(value => typeof value === 'string') : [];
   const currentSavedWork = currentWorkFor(savedPlans(), plan.hallId, plan.congregation);
   activeSavedWorkKey = currentSavedWork?.id === plan.id ? workKey(plan.hallId, plan.congregation) : '';
   currentBoundaryId = null;
@@ -3514,6 +3521,7 @@ async function exportTerritoryPdf(territoryId = els.pdfTerritorySelect?.value) {
 
 function clearPlanWorkspace(resetSelection = true) {
   sessionBaseline = new Map(); sessionRemovedNames = []; meetingSessionScope = '';
+  sessionAddressDuplicateRemovals = [];
   workspaceGeneration += 1;
   savedTerritoryEditId = null;
   updateSavedTerritoryEditUi();
@@ -3688,6 +3696,7 @@ async function initialize() {
 function backupWorkspaceSnapshot() {
   return { hallId: selectedHall?.id || '', hallName: selectedHall?.name || '', congregation: selectedCongregation,
     currentPlanId, sessionScope: meetingSessionScope, generation: workspaceGeneration, editId: savedTerritoryEditId,
+    addressDuplicateRemovals: [...sessionAddressDuplicateRemovals],
     editing: Boolean(activeTerritoryEditId || drawMode || manualHouseMode),
     houses: JSON.parse(JSON.stringify(houses)), territories: JSON.parse(JSON.stringify(territories)),
     boundary: boundaryGeometry ? JSON.parse(JSON.stringify(boundaryGeometry)) : null };
@@ -3801,6 +3810,7 @@ async function saveLibrarySnapshot(snapshot, options = {}) {
     savedWorkKey: workKey(hall.id, snapshot.congregation), libraryKept: Boolean(options.libraryKept),
     sessionScope: options.sessionScope || '',
     sessionRemovedTerritoryNames: snapshot.removedTerritoryNames || [],
+    addressDuplicateRemovals: [...(snapshot.addressDuplicateRemovals || [])],
     keptFromVersion: options.fromVersion || '', sourceVersionIds: options.sourceVersionIds || [],
     planName: options.name || datedWorkName(hall.name), hallId: hall.id, hallName: hall.name,
     hallLabel: markerLabel(hall), hallAddress: hall.address || '', congregation: snapshot.congregation,
@@ -3891,6 +3901,7 @@ let sessionRemovedNames = [];
 function sessionWorkspace() {
   const value = { hallId: selectedHall?.id || '', hallName: selectedHall?.name || '', congregation: selectedCongregation,
     currentPlanId, sessionScope: meetingSessionScope, generation: workspaceGeneration, editId: savedTerritoryEditId,
+    addressDuplicateRemovals: [...sessionAddressDuplicateRemovals],
     editing: Boolean(activeTerritoryEditId || drawMode || manualHouseMode), houses, territories, boundary: boundaryGeometry };
   const changes = sessionChanges(value, sessionBaseline);
   changes.removedTerritoryNames = [...new Set([...sessionRemovedNames, ...changes.removedTerritoryNames])];
@@ -3914,6 +3925,7 @@ function applyMeetingSession(draft, expectedStamp, planId = null) {
   workspaceGeneration += 1;
   sessionRemovedNames = [...(draft.removedTerritoryNames || [])];
   meetingSessionScope = draft.sessionScope === 'meeting-place' ? 'meeting-place' : '';
+  sessionAddressDuplicateRemovals = [...(draft.addressDuplicateRemovals || [])];
   if (planId) { currentPlanId = planId; activeSavedWorkKey = workKey(selectedHall.id, selectedCongregation); els.planName.value = reviewRecords.get(planId)?.planName || ''; }
   boundaryGroup.clearLayers();
   if (boundaryGeometry) L.geoJSON(boundaryGeometry, { style: { color: '#0b5b9f', weight: 2, dashArray: '9 7', fillOpacity: .06 } }).addTo(boundaryGroup);
@@ -4000,5 +4012,12 @@ globalThis.__denverTerritoryPlannerAPI = Object.freeze({
   refresh: emitPlannerDataChange
 });
 
+initializeAddressVisibility(globalThis.__denverTerritoryPlannerAPI, {
+  onChange() {
+    const visibleIds = new Set(houses.filter(isAddressVisible).map(house => house.id));
+    selectedHouseIds = new Set([...selectedHouseIds].filter(id => visibleIds.has(id)));
+    renderAllPlanningData();
+  }
+});
 initialize();
 

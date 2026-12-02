@@ -30,6 +30,12 @@ Run `node tests/activity-planning.mjs` for route timing, cost, capacity, persist
 
 ## Planning note
 
+### Address visibility and boundary duplicate check
+
+In Territories, use the controls immediately above the map to hide or show automatically loaded assessor/GIS addresses. Uploaded and manually added addresses remain visible, along with relevant avoid warnings. This is a display preference remembered by the browser; grouping, saved work, and PDF exports still use the complete address set.
+
+**Scan addresses in boundary** checks all loaded addresses inside the selected meeting-place or territory boundary, including hidden and unassigned rows. Review the suggested copies, select the address and map location to keep when needed, and choose **Remove confirmed duplicates**. Separate units and restrictive avoid/excluded flags are retained. Addresses outside the chosen boundary are unchanged. **Undo last duplicate cleanup** is available until the next workspace edit; **SAVE YOUR WORK** retains the cleaned set. Explicit removal history prevents older saved copies from reappearing during a later complete-session save.
+
 ### Edit a saved territory or PDF
 
 In Territories, choose a meeting place and show all saved territories. Select an outline or list entry, choose the saved version, and click **Edit this territory**. The saved PDF list also has an **Edit territory** button. Opening an edit asks before replacing an existing workspace and creates a separate editable plan with the same territory ID. Use **Edit Boundary** or the address tools, then **Save Updated Territory & PDF**. This applies any open boundary handles, saves the revised plan, and retains a new PDF snapshot; earlier PDFs and the original full plan remain available. Incomplete snapshots cannot replace current work.

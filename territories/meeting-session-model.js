@@ -1,4 +1,5 @@
 import { previewBackupMerge, nameKey, clone, stable } from './backup-merge-model.js?v=territories-20261023-50';
+import { suppressRemovedAddresses } from './boundary-address-duplicates.js?v=address-controls-20261202-1';
 
 const id = value => String(value ?? '');
 const named = territory => nameKey(territory.name) || `ID:${id(territory.id)}`;
@@ -9,7 +10,7 @@ function geometry(territory) {
 }
 export function sessionContentStamp(workspace) {
   return stable([workspace.hallId, workspace.congregation, workspace.generation,
-    workspace.editId, workspace.editing, workspace.sessionScope, workspace.houses, workspace.territories, workspace.boundary]);
+    workspace.editId, workspace.editing, workspace.sessionScope, workspace.houses, workspace.territories, workspace.boundary, workspace.addressDuplicateRemovals || []]);
 }
 
 export function territoryStamps(workspace) {
@@ -74,7 +75,7 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
   // A full editable session already contains the base. Replaying it would undo
   // explicit duplicate removals (especially reviewed, different map pins).
   if (base && workspace.sessionScope !== 'meeting-place') {
-    const retainedBase = clone(base), removedIds = new Set(retainedBase.territories.filter(t => removed.has(named(t))).map(t => id(t.id)));
+    const retainedBase = clone(suppressRemovedAddresses(base, workspace.addressDuplicateRemovals)), removedIds = new Set(retainedBase.territories.filter(t => removed.has(named(t))).map(t => id(t.id)));
     retainedBase.territories = retainedBase.territories.filter(t => !removedIds.has(id(t.id)));
     retainedBase.houses.forEach(h => { if (removedIds.has(id(h.territoryId))) h.territoryId = null; if (removedIds.has(id(h.avoidTerritoryId))) h.avoidTerritoryId = null; });
     result = checkedMerge(result, { ...retainedBase, id: base.id || 'session-base', label: 'Complete saved location' }, true);
@@ -113,7 +114,12 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
     });
     wanted.push(selected);
   }
-  for (const version of wanted) result = checkedMerge(result, sourceFromVersion(version, workspace));
+  for (const version of wanted) {
+    // An explicit historical selection remains available. Ordinary saves must
+    // not replay rows deliberately removed from the current address boundary.
+    const source = version === selected ? version : suppressRemovedAddresses(version, workspace.addressDuplicateRemovals);
+    result = checkedMerge(result, sourceFromVersion(source, workspace));
+  }
   result.removedTerritoryNames = [...removed].filter(name => !result.territories.some(t => named(t) === name));
   result.sessionScope = 'meeting-place'; result.editId = null; result.editing = false;
   return result;

@@ -1,4 +1,4 @@
-const version = 'territory-menus-20261130-1';
+const version = 'address-controls-20261202-1';
 
 async function fetchText(path) {
   const response = await fetch(`${path}?v=${version}`, { cache: 'no-store' });
@@ -29,8 +29,8 @@ try {
       document.getElementById('savedTerritoriesCard')?.before(notice);
     });
   await import('../assets/branding.js?v=navigation-20261115-2');
-  await import('./app-main.js?v=zoom-escape-20261115-1');
-  await import('./address-duplicates-ui.js?v=access-20261114-1');
+  await import('./app-main.js?v=address-controls-20261202-1');
+  await import('./address-duplicates-ui.js?v=address-controls-20261202-1');
   await import('./directions.js?v=zoom-escape-20261115-1');
   await import('./bulk-addresses.js?v=access-20261114-1');
   await import('./avoid-address-upload.js?v=access-20261114-1');

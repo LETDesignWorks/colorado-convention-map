@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {workKey} from '../territories/saved-work-model.js';
 import {chooseMeetingPlan, latestMeetingBoundary, createMeetingBoundaryFlow, homeFingerprint, mappedHome, outsideHomes} from '../territories/meeting-place-model.js';
+import {createAddressVisibilityController, isUploadedAddress} from '../territories/address-visibility.js';
 
 const planner = fs.readFileSync(new URL('../territories/app-main.js', import.meta.url), 'utf8');
 const directions = fs.readFileSync(new URL('../territories/directions.js', import.meta.url), 'utf8');
@@ -16,8 +17,10 @@ function actualFunction(source, name) {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture({defer = false} = {}) {
+function fixture({defer = false, hideAutomatic = false} = {}) {
   const views = [], mapEvents = new Map(), paintQueue = [], notices = [], created = [];
+  const visibility = createAddressVisibilityController();
+  visibility.setHidden(hideAutomatic);
   let zoom = 10, clears = 0, confirmation = true;
   const map = {
     setView(point, nextZoom) { zoom = nextZoom; views.push({point: Array.from(point), zoom}); return this; },
@@ -38,6 +41,7 @@ function fixture({defer = false} = {}) {
     houseGroup: null, hallGroup: null, hallMarkers: new Map(), houseMarkers: new Map(),
     selectedHall: null, selectedCongregation: '', boundaryGeometry: null, houses: [], territories: [],
     selectedHouseIds: new Set(), hallSelectionSequence: 0, manualHouseMode: false, drawMode: null,
+    activeTerritoryEditId: null, focusedTerritoryId: null, territoryMapGeometries: new Map(),
     hallLocations: [{id: 'a', name: 'Meeting A', lat: 39.5, lng: -105}, {id: 'b', name: 'Meeting B', lat: 40, lng: -104.5}],
     els: {hallSelect: {value: ''}, hallDetail: {}, houseSearch: {value: ''}, houseList: list, addHouseButton: {}},
     L: {canvas: () => ({}), map: () => map, tileLayer: group, featureGroup: group, marker,
@@ -51,7 +55,13 @@ function fixture({defer = false} = {}) {
     paintBeforeWork: () => defer ? new Promise(resolve => paintQueue.push(resolve)) : Promise.resolve(),
     confirm: () => confirmation,
     clearPlanWorkspace() { clears++; context.houses = []; context.territories = []; context.boundaryGeometry = null; },
-    visibleMapHouses: () => context.houses, houseStyle: () => ({}), mapHouseIsUploaded: () => false,
+    isAddressVisible: visibility.isVisible, houseStyle: () => ({}), mapHouseIsUploaded: isUploadedAddress,
+    combinedGeometryFromFeatureGroup: () => null,
+    houseInsideTerritoryGeometry: (house, geometry) => geometry.ids.includes(house.id),
+    territoryGeometry: territory => territory.geometry,
+    avoidHousesInsideGeometry: geometry => context.houses.filter(house => house.avoid && geometry.ids.includes(house.id)),
+    turf: {booleanPointInPolygon: (house, geometry) => geometry.ids.includes(house.id)},
+    pointFeature: house => house,
     updateMapHouseDisplayNotice() {}, updateSelectionUi() {},
     HOUSE_LIST_LIMIT: 350, TERRITORY_COLORS: ['blue'], clean: value => String(value ?? '').trim(),
     compareStreetAddresses: (a, b) => a.address.localeCompare(b.address),
@@ -60,11 +70,12 @@ function fixture({defer = false} = {}) {
     renderAllPlanningData() {}, toast: (...args) => notices.push(args), clearTimeout, setTimeout
   });
   for (const name of ['validMapCoordinates', 'focusMapPoint', 'initMap', 'selectHall', 'renderHallMarkers',
-    'selectHallWithFeedback', 'evenlySampleHouses', 'renderHouseMarkers', 'renderHouseList', 'toggleHouseSelection']) {
+    'selectHallWithFeedback', 'evenlySampleHouses', 'visibleMapHouses', 'renderHouseMarkers', 'renderHouseList',
+    'toggleHouseSelection', 'selectHousesWithin', 'selectTerritoryHouses']) {
     vm.runInContext(actualFunction(planner, name), context);
   }
   context.initMap(); views.length = 0;
-  return {context, views, mapEvents, paintQueue, landmarks, list, created,
+  return {context, views, mapEvents, paintQueue, landmarks, list, created, visibility,
     clears: () => clears, confirm: value => { confirmation = value; }};
 }
 
@@ -105,6 +116,47 @@ test('address marker and directory row clicks focus the address while toggling s
   f.context.map.setView([0, 0], 19); f.list.rows[0].click();
   assert.equal(f.context.selectedHouseIds.has('home'), false);
   assert.deepEqual(f.views.at(-1), {point: [39.61, -105.02], zoom: 19});
+});
+
+test('hidden automatic addresses cannot crowd uploaded/manual or avoid points out of the map or directory', () => {
+  const f = fixture({hideAutomatic: true});
+  const automatic = Array.from({length: 1500}, (_, index) => ({id: `gis-${index}`, address: `${index} Same Street`, lat: 39.61, lng: -105.02, source: 'Douglas County Address Points', included: true, territoryId: 'territory'}));
+  f.context.houses = [...automatic,
+    {id: 'uploaded', address: '1600 Same Street', lat: 39.61, lng: -105.02, source: 'Imported CSV / GeoJSON', included: true},
+    {id: 'manual', address: '1700 Same Street', lat: 39.61, lng: -105.02, source: 'Manual map point', included: true},
+    {id: 'avoid', address: '1800 Same Street', lat: 39.61, lng: -105.02, source: 'Denver Assessor Parcels', included: false, avoid: true}
+  ];
+  f.context.territoryMapGeometries.set('territory', {ids: ['avoid']});
+  const before = JSON.stringify(f.context.houses);
+  f.context.renderHouseMarkers();
+  f.context.els.houseSearch.value = 'Same Street'; f.context.renderHouseList();
+  assert.deepEqual([...f.context.houseMarkers.keys()].sort(), ['avoid', 'manual', 'uploaded']);
+  assert.deepEqual(f.list.rows.map(row => row.dataset.houseId).sort(), ['avoid', 'manual', 'uploaded']);
+  f.visibility.setHidden(false); f.context.renderHouseMarkers(); f.context.renderHouseList();
+  assert.equal(f.context.houseMarkers.size, 850, 'Revealing a dense official layer restores the normal sampling quota');
+  assert.ok([...f.context.houseMarkers.keys()].some(id => id.startsWith('gis-')));
+  assert.ok(f.list.rows.some(row => row.dataset.houseId.startsWith('gis-')));
+  assert.equal(JSON.stringify(f.context.houses), before, 'Visibility changes preserve all addresses and assignments');
+});
+
+test('hidden addresses cannot be selected through stale clicks, area selection or territory selection', () => {
+  const f = fixture({hideAutomatic: true});
+  f.context.houses = [
+    {id: 'gis', address: '100 Same Street', lat: 39.61, lng: -105.02, source: 'Douglas County Address Points', included: true, territoryId: 'territory'},
+    {id: 'uploaded', address: '200 Same Street', lat: 39.61, lng: -105.02, source: 'Imported CSV / GeoJSON', included: true, territoryId: 'territory'},
+    {id: 'avoid', address: '300 Same Street', lat: 39.61, lng: -105.02, source: 'Denver Assessor Parcels', included: false, avoid: true}
+  ];
+  const geometry = {ids: ['gis', 'uploaded', 'avoid']};
+  f.context.territories = [{id: 'territory', geometry}];
+  f.context.territoryMapGeometries.set('territory', geometry);
+  f.context.toggleHouseSelection('gis');
+  assert.equal(f.context.selectedHouseIds.size, 0); assert.equal(f.views.length, 0);
+  f.context.selectHousesWithin(geometry);
+  assert.deepEqual([...f.context.selectedHouseIds], ['uploaded']);
+  f.context.selectTerritoryHouses('territory');
+  assert.deepEqual([...f.context.selectedHouseIds], ['uploaded', 'avoid']);
+  f.visibility.setHidden(false); f.context.selectHousesWithin(geometry);
+  assert.deepEqual([...f.context.selectedHouseIds], ['gis', 'uploaded']);
 });
 
 test('CCC and DTC references focus individually without changing the active meeting place', () => {

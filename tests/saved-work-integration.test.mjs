@@ -3,10 +3,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../territories/saved-work-model.js';
+import { isUploadedAddress, isAutomaticAddress } from '../territories/address-visibility.js';
 const root = new URL('../', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8');
 const main = read('territories/app-main.js');
 const section = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
+function actualFunction(source, name) {
+  const start = new RegExp(`(?:async )?function ${name}\\(`).exec(source)?.index;
+  assert.notEqual(start, undefined, `Missing production function ${name}`);
+  const end = source.indexOf('\n}', start);
+  assert.ok(end > start, `Missing function end for ${name}`);
+  return source.slice(start, end + 2);
+}
 const persist = section(main, 'async function persistPlan(options = {}) {', '\nfunction subscribeReviews()');
 const copy = value => JSON.parse(JSON.stringify(value));
 const house = (id, territory = null, props = {}) => ({ id, address: `${id} Example St`, lat: 39.5, lng: -104.9, included: true, avoid: false, territoryId: territory, ...props });
@@ -26,7 +34,7 @@ function harness(options = {}) {
     territories: [{ id: 't1', name: 'One', houseIds: ['1'] }, { id: 't2', name: 'Two', houseIds: ['2'] }],
     boundaryGeometry: null, boundaryPreservesAddresses: true, currentPlanId: options.existing ? base.id : 'legacy-plan',
     activeSavedWorkKey: options.existing ? model.workKey('21', 'Test Congregation') : '',
-    meetingSessionScope: '', sessionRemovedNames: [],
+    meetingSessionScope: '', sessionRemovedNames: [], sessionAddressDuplicateRemovals: [],
     savedTerritoryEditId: null, workspaceGeneration: 1, savedRecordsStatus: 'ready', currentUser: { email: 'test@example.invalid' },
     db: {}, reviewRecords: new Map([...stored].map(([k, v]) => [k, copy(v)])), FIRESTORE_HOUSE_CHUNK_SIZE: 2,
     els: Object.fromEntries(['planName', 'territoryPrefix', 'boundaryName', 'groupingMethod', 'residentialOnly', 'separateUnits', 'savePlanButton'].map(id => [id, { value: '', checked: true, disabled: false, textContent: '' }])),
@@ -34,7 +42,7 @@ function harness(options = {}) {
     setPlanSaveMessage: text => messages.push(text), toast: text => messages.push(text), dedupeHouseRecords: () => 0,
     renderAllPlanningData() {}, renderSavedRecords() {}, updateSummary() {}, emitPlannerDataChange() {},
     clean: value => String(value ?? '').trim(), markerLabel: () => '21', currentSourceKey: () => 'manual', targetSizeValue: () => 30,
-    serializeHouse: copy, encodeGeometry: shape => shape ? JSON.stringify(shape) : '',
+    isUploadedAddress, encodeGeometry: shape => shape ? JSON.stringify(shape) : '',
     decodeGeometry: (json, fallback) => json ? JSON.parse(json) : (fallback || null),
     savedPlans: () => [...context.reviewRecords.values()].filter(record => record.recordType === 'territory-plan'),
     confirm: text => { confirmations.push(text); return options.confirm !== false; },
@@ -52,7 +60,7 @@ function harness(options = {}) {
       } };
     }
   };
-  vm.createContext(context); vm.runInContext(persist, context);
+  vm.createContext(context); vm.runInContext(actualFunction(main, 'serializeHouse'), context); vm.runInContext(persist, context);
   return { context, stored, messages, confirmations, save: opts => context.persistPlan(opts), oldHouses };
 }
 test('complete save publishes all addresses and all territories', async () => {
@@ -153,8 +161,9 @@ test('save controls call complete-work saves and modified modules bypass old cac
   assert.match(main, /savePlanButton[\s\S]*saveNamedWork/);
   assert.match(read('territories/hall-address-sets.js'), /saveYourWork: true/);
   const bootstrap = read('territories/bootstrap.js');
-  for (const name of ['hall-address-sets', 'territory-workflow-ui', 'saved-work-ui']) assert.ok(bootstrap.includes(`${name}.js?v=${name === 'app-main' ? 'checkout-20261023-51' : 'territories-20261023-50'}`));
-  for (const name of ['app-main', 'address-source-merge', 'bulk-addresses', 'assessor-full-boundary', 'assessor-one-click', 'meeting-place-ui']) assert.ok(bootstrap.includes(`${name}.js?v=${name === 'app-main' ? 'checkout-20261023-51' : 'territories-20261023-50'}`));
+  for (const name of ['hall-address-sets', 'territory-workflow-ui', 'saved-work-ui', 'app-main', 'address-source-merge', 'bulk-addresses', 'assessor-full-boundary', 'assessor-one-click', 'meeting-place-ui']) {
+    assert.match(bootstrap, new RegExp(`import\\(['"]\\./${name}\\.js\\?v=[^'"\\s]+['"]\\)`), `${name} remains loaded through a versioned module URL`);
+  }
 });
 
 
@@ -186,8 +195,45 @@ test('a complete current session never rereads its older base when upload resets
  assert.equal(ctx.readSessionBase({sessionScope:'meeting-place',currentPlanId:null,hallId:'21',congregation:'Test'}),null);
 });
 test('load, capture and apply paths retain the complete-session marker; resets clear it',()=>{
- assert.match(section(main,'function loadPlanRecord(id) {','\nfunction updateSavedTerritoryEditUi'),/meetingSessionScope = plan.sessionScope/);
+ assert.match(actualFunction(main,'loadPlanRecord'),/meetingSessionScope = plan.sessionScope/);
  assert.match(section(main,'function sessionWorkspace() {','\nfunction captureMeetingSession'),/sessionScope: meetingSessionScope/);
  assert.match(section(main,'function applyMeetingSession(draft','\nconst meetingSessionManager'),/meetingSessionScope = draft.sessionScope/);
  assert.match(section(main,'function clearPlanWorkspace(','\nfunction '),/meetingSessionScope = ''/);
+});
+
+test('save and reopen preserve uploaded/manual origins and confirmed duplicate removals', async () => {
+  const h = harness();
+  h.context.houses = [
+    house('official', null, { source: 'Douglas County Address Points' }),
+    house('csv', 't1', { source: 'Imported CSV / GeoJSON' }),
+    house('manual', null, { source: 'Manual map point' }),
+    house('matched-upload', 't2', { source: 'Colorado Public Address Composite', bulkBatchIds: ['workset-1'], bulkBatchNames: ['Uploaded file'] }),
+    house('avoid', null, { source: 'Denver Assessor Parcels', avoid: true, included: false, avoidSource: 'DO NOT CALL' })
+  ];
+  h.context.sessionAddressDuplicateRemovals = ['old-gis-duplicate'];
+  const id = await h.save({ saveYourWork: true });
+  const record = h.stored.get(id);
+  assert.deepEqual(record.addressDuplicateRemovals, ['old-gis-duplicate']);
+  const saved = model.readPlanAddresses({ ...record, id }, h.stored);
+  assert.equal(saved.length, 5, 'Display choices never filter saved records');
+  assert.equal(saved.find(home => home.id === 'csv').bulkImported, true);
+  assert.equal(saved.find(home => home.id === 'manual').manualGap, true);
+  assert.equal(saved.find(home => home.id === 'matched-upload').bulkImported, true);
+
+  Object.assign(h.context, {
+    currentBoundaryId: null, selectedHouseIds: new Set(), ASSESSOR_SOURCES: {},
+    initialPrefix: () => 'T', decodeTerritories: plan => model.readPlanTerritories(plan),
+    clearPlanWorkspace() { h.context.houses = []; h.context.territories = []; h.context.boundaryGeometry = null; h.context.sessionAddressDuplicateRemovals = []; },
+    restoreHallAndCongregation() {}, recalculateTerritoryHouseIds() {}, rememberMeetingSessionBaseline() {}, updateBoundaryUi() {},
+    document: { getElementById: () => null }
+  });
+  for (const key of ['sourceSelect', 'targetSize', 'customTarget', 'customTargetWrap']) h.context.els[key] = {};
+  vm.runInContext(actualFunction(main, 'decodeHouseChunk'), h.context);
+  vm.runInContext(actualFunction(main, 'loadPlanRecord'), h.context);
+  assert.equal(h.context.loadPlanRecord(id, { focus: false }), true);
+  assert.deepEqual(copy(h.context.sessionAddressDuplicateRemovals), ['old-gis-duplicate']);
+  assert.equal(h.context.houses.length, 5);
+  assert.deepEqual(Array.from(h.context.houses.filter(isAutomaticAddress), home => home.id), ['official', 'avoid']);
+  assert.equal(h.context.houses.find(home => home.id === 'avoid').avoidSource, 'DO NOT CALL');
+  assert.equal(h.context.houses.find(home => home.id === 'csv').territoryId, 't1');
 });

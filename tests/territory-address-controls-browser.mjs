@@ -1,0 +1,208 @@
+// Full-bootstrap browser regression with a completely isolated Firebase store.
+// No requests to live Firebase, assessor/GIS, or geocoding services are allowed.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { resolve, extname, sep } from 'node:path';
+import { createRequire } from 'node:module';
+
+let chromium;
+try { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+catch {
+  if (!process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES) throw Error('Install Playwright or set CODEX_PRIMARY_RUNTIME_NODE_MODULES.');
+  ({ chromium } = createRequire(resolve(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright/package.json'))('playwright'));
+}
+const root = resolve(import.meta.dirname, '..');
+const visibilityOnly = process.env.ADDRESS_CONTROLS_VISIBILITY_ONLY === '1';
+const depsRoot = resolve(process.env.ADDRESS_CONTROLS_QA_DEPS || resolve(root,'node_modules'));
+const browserAssets = new Map([
+  ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js','leaflet/dist/leaflet.js'],
+  ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','leaflet/dist/leaflet.css'],
+  ['https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js','leaflet-draw/dist/leaflet.draw.js'],
+  ['https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css','leaflet-draw/dist/leaflet.draw.css'],
+  ['https://unpkg.com/@turf/turf@7.2.0/turf.min.js','@turf/turf/turf.min.js'],
+  ['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js','jspdf/dist/jspdf.umd.min.js']
+]);
+const output = resolve(process.env.ADDRESS_CONTROLS_QA_OUTPUT || resolve(root, 'tmp/address-controls-browser'));
+await mkdir(output, { recursive: true });
+const storeModule = `
+const key = 'isolated-territory-address-controls-test';
+const hall = {name:'Browser QA Meeting',address:'1 Example Plaza',lat:39.581,lng:-104.939,congregations:['Browser QA Congregation'],markerLabel:'QA',customLocation:true};
+let store = new Map(JSON.parse(localStorage.getItem(key) || 'null') || [['halls/qa-meeting',hall]]), listeners = [];
+const clone = value => value == null ? value : structuredClone(value);
+const documentSnapshot = ref => ({id:ref.id,metadata:{fromCache:false,hasPendingWrites:false},exists:()=>store.has(ref.path),data:()=>clone(store.get(ref.path))});
+function snapshot(ref, previous = new Map()) {
+  if (ref.path) return documentSnapshot(ref);
+  const entries = [...store].filter(([path,data]) => path.startsWith(ref.name+'/') && (!ref.filters || ref.filters.every(f => f.op === 'in' ? f.value.includes(data[f.field]) : data[f.field] === f.value)));
+  const now = new Map(entries.map(([path,data]) => [path,JSON.stringify(data)]));
+  const docs = entries.map(([path]) => documentSnapshot({path,id:path.split('/').at(-1)}));
+  const changes = entries.filter(([path,data]) => previous.get(path) !== JSON.stringify(data)).map(([path]) => ({type:previous.has(path)?'modified':'added',doc:documentSnapshot({path,id:path.split('/').at(-1)})}));
+  for (const [path,data] of previous) if (!now.has(path)) changes.push({type:'removed',doc:{id:path.split('/').at(-1),data:()=>JSON.parse(data)}});
+  return {docs,metadata:{fromCache:false,hasPendingWrites:false},forEach:callback=>docs.forEach(callback),docChanges:()=>changes,_now:now};
+}
+function emit(listener,initial=false) {const next=snapshot(listener.ref,listener.previous);listener.previous=next._now;if(!initial&&next.docChanges&&!next.docChanges().length)return;listener.callback(next);}
+function notify() {localStorage.setItem(key,JSON.stringify([...store])); for(const listener of [...listeners]) emit(listener);}
+const user = {uid:'jPTl6zfkjaTbbCJMI7A7xXE2BN93',email:'browser-qa@example.invalid',emailVerified:true};
+export const initializeApp = () => ({}), getAuth = () => ({app:{},currentUser:user}), getFirestore = () => ({}), browserLocalPersistence = {};
+export const getApp = () => ({}), getApps = () => [{}];
+export const setPersistence = async () => {}, signInWithEmailAndPassword = async () => {}, signOut = async () => {}, sendPasswordResetEmail = async () => {};
+export const onAuthStateChanged = (_auth,callback) => {queueMicrotask(()=>callback(user)); return ()=>{};};
+export const onIdTokenChanged = onAuthStateChanged;
+export const collection = (_db,name) => ({name});
+export const doc = (...args) => {const name=args.length===1 ? args[0].name : args[1], id=args.length===1 ? crypto.randomUUID() : args[2]; return {id,path:name+'/'+id};};
+export const where = (field,op,value) => ({field,op,value}), query = (ref,...filters) => ({...ref,filters});
+export const onSnapshot = (ref,...args) => {const callback=args.find(arg=>typeof arg==='function'); const listener={ref,callback,previous:new Map()};listeners.push(listener);queueMicrotask(()=>emit(listener,true));return ()=>{listeners=listeners.filter(item=>item!==listener)};};
+export const serverTimestamp = () => new Date().toISOString();
+export const getDoc = async ref => documentSnapshot(ref), getDocFromServer = getDoc;
+export const getDocsFromServer = async ref => snapshot(ref);
+export const writeBatch = () => {const operations=[]; return {set(ref,data,options){operations.push({ref,data:clone(data),options});},delete(ref){operations.push({ref,remove:true});},async commit(){
+  for(const op of operations) {if(op.remove)store.delete(op.ref.path);else store.set(op.ref.path,op.options?.merge?{...store.get(op.ref.path),...op.data}:op.data);}notify();
+}}};
+export const setDoc = async (ref,data,options) => {const batch=writeBatch();batch.set(ref,data,options);await batch.commit();};
+export const deleteDoc = async ref => {store.delete(ref.path);notify();};
+export const runTransaction = async (_db,callback) => {const batch=writeBatch();const value=await callback({...batch,get:getDoc});await batch.commit();return value;};
+window.__addressControlsIsolatedStore = {read:()=>clone([...store])};
+`;
+const testHooks = `
+window.seedAddressControlsTest = data => {
+  clearPlanWorkspace(false);
+  restoreHallAndCongregation('qa-meeting','Browser QA Congregation');
+  houses=structuredClone(data.houses); territories=structuredClone(data.territories);
+  boundaryGeometry=structuredClone(data.geometry); boundaryPreservesAddresses=true;
+  currentPlanId=null; meetingSessionScope='meeting-place'; els.planName.value='Address Controls Browser QA';
+  boundaryGroup.clearLayers();
+  if(boundaryGeometry)L.geoJSON(boundaryGeometry).addTo(boundaryGroup);
+  recalculateTerritoryHouseIds(); rememberMeetingSessionBaseline();
+  globalThis.__denverMeetingPlaceFlow?.reset();
+  updateBoundaryUi(); renderAllPlanningData(); map.setView([39.5815,-104.939],16,{animate:false});
+};
+window.addressControlsTestState = () => ({
+  houses:structuredClone(houses),territories:structuredClone(territories),
+  markers:[...houseMarkers.keys()].sort(),directory:[...els.houseList.querySelectorAll('[data-house-id]')].map(row=>row.dataset.houseId).sort(),
+  selected:[...selectedHouseIds],planId:currentPlanId,boundary:structuredClone(boundaryGeometry)
+});
+`;
+const server = createServer(async (req,res) => {
+  try {
+    let pathname = new URL(req.url,'http://localhost').pathname;
+    if(pathname === '/__firebase-isolated.mjs'){res.setHeader('Content-Type','text/javascript');res.end(storeModule);return;}
+    if(pathname.endsWith('/'))pathname += 'index.html';
+    const path = resolve(root,'.'+pathname);
+    if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
+    let content = await readFile(path);
+    if(pathname === '/territories/app-main.js')content=content.toString()+testHooks;
+    res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'})[extname(path)]||'text/plain');
+    res.end(content);
+  }catch{res.writeHead(404).end();}
+});
+await new Promise(done=>server.listen(0,'127.0.0.1',done));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']});
+const context = await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true});
+const page = await context.newPage();
+const pageErrors=[], blockedServices=[], dialogs=[];
+page.on('pageerror',error=>pageErrors.push(error.message));
+let acceptDialogs = true;
+page.on('dialog',async dialog=>{dialogs.push(dialog.message());if(acceptDialogs)await dialog.accept(dialog.type()==='prompt'?'Address Controls Browser QA':undefined);else await dialog.dismiss();});
+await page.route('**/*',async route=>{
+  const request=route.request(), url=new URL(request.url());
+  if(url.origin===baseUrl)return route.continue();
+  if(url.origin==='https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/'))return route.fulfill({contentType:'text/javascript',body:`export * from '${baseUrl}/__firebase-isolated.mjs';`});
+  const asset=browserAssets.get(url.href);
+  if(asset)return route.fulfill({contentType:asset.endsWith('.css')?'text/css':'text/javascript',body:await readFile(resolve(depsRoot,asset))});
+  if(request.resourceType()==='image')return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2O70AAAAASUVORK5CYII=','base64')});
+  blockedServices.push(url.origin+url.pathname);
+  return route.abort('blockedbyclient');
+});
+const geometry={type:'Polygon',coordinates:[[[-104.942,39.579],[-104.936,39.579],[-104.936,39.584],[-104.942,39.584],[-104.942,39.579]]]};
+const home=(id,address,lat,lng,extra={})=>({id,address,baseAddress:address,lat,lng,included:true,avoid:false,territoryId:'qa-1',unit:'',unitCount:1,...extra});
+const homes=[
+  home('uploaded','100 Example Street, Example City, CO 80000',39.5800,-104.9400,{source:'Bulk address workset — Browser QA',bulkImported:true,bulkBatchIds:['qa-upload'],bulkBatchNames:['Browser QA'],bulkBatchId:'qa-upload',bulkBatchName:'Browser QA'}),
+  home('automatic-copy','100 Example St, Example City, CO 80000',39.58001,-104.94001,{source:'County GIS address point'}),
+  home('manual','102 Example St, Example City, CO 80000',39.5804,-104.9395,{source:'Manual missing address — Example geocoder',manualGap:true}),
+  home('unknown','104 Example St, Example City, CO 80000',39.5808,-104.9390,{source:''}),
+  home('avoid','106 Example St, Example City, CO 80000',39.5812,-104.9385,{source:'County GIS address point',avoid:true,included:false,territoryId:null,avoidTerritoryId:'qa-1'}),
+  home('unit-1','108 Example St Apt 1, Example City, CO 80000',39.5815,-104.9380,{source:'Imported CSV / GeoJSON',unit:'1'}),
+  home('unit-2','108 Example St Apt 2, Example City, CO 80000',39.5815,-104.9380,{source:'Imported CSV / GeoJSON',unit:'2'}),
+  home('automatic-unique','110 Example St, Example City, CO 80000',39.5818,-104.9375,{source:'Colorado Public Parcel Situs Address'}),
+  home('outside-copy','100 Example St, Example City, CO 80000',39.5900,-104.9400,{source:'County GIS address point',territoryId:null})
+];
+const fixture={houses:homes,geometry,territories:[{id:'qa-1',name:'Browser QA Territory',geometry,manualBoundary:true,colorIndex:0,houseIds:homes.filter(h=>h.territoryId==='qa-1').map(h=>h.id)}]};
+const readState=()=>page.evaluate(()=>addressControlsTestState());
+const waitRender=()=>page.waitForTimeout(180);
+async function ready(){
+  await page.waitForFunction(only=>window.__denverTerritoryPlannerAPI?.isAdmin() && window.seedAddressControlsTest && (only || window.__denverDuplicateReview?.scanBoundary) && document.getElementById('toggleAutomaticAddressesButton') && document.getElementById('hallAddressSaveButton') && __denverTerritoryPlannerAPI.getSavedRecordsStatus()==='ready',visibilityOnly,{timeout:45000});
+}
+async function scan(){
+  await page.locator('#scanBoundaryAddressesButton').click();
+  await page.waitForFunction(()=>document.querySelector('#duplicateScanResults [data-duplicate-group]'));
+}
+async function remove(){
+  await page.locator('#applyDuplicateCleanup').click();
+  await page.waitForFunction(()=>!__denverTerritoryPlannerAPI.getHouses().some(h=>h.id==='automatic-copy'));
+  await waitRender();
+}
+try{
+  await page.goto(baseUrl+'/territories/?hall=qa-meeting',{waitUntil:'domcontentloaded'});await ready();
+  await page.evaluate(data=>seedAddressControlsTest(data),fixture);await waitRender();
+  assert.equal(await page.locator('#toggleAutomaticAddressesButton').isVisible(),true,'The control stays above the map without expanding menus');
+  assert.equal(await page.evaluate(()=>Boolean(document.getElementById('addressVisibilityToolbar').compareDocumentPosition(document.querySelector('.map-card')) & Node.DOCUMENT_POSITION_FOLLOWING)),true);
+  const original=await readState();
+  assert.ok(original.markers.includes('automatic-copy'));
+  await page.locator('#toggleAutomaticAddressesButton').click();await waitRender();
+  let state=await readState();
+  for(const id of ['uploaded','manual','unknown','avoid','unit-1','unit-2'])assert.ok(state.markers.includes(id),`${id} stays visible`);
+  for(const id of ['automatic-copy','automatic-unique','outside-copy']){assert.ok(!state.markers.includes(id),`${id} marker is hidden`);assert.ok(!state.directory.includes(id),`${id} directory row is hidden`);}
+  assert.deepEqual(state.houses,original.houses,'Hiding does not mutate any address or assignment');
+  await page.evaluate(()=>{const map=__denverTerritoryPlannerAPI.getMap();map.setZoom(17,{animate:false});map.panBy([50,20],{animate:false});});await waitRender();
+  state=await readState();assert.ok(!state.markers.includes('automatic-copy'),'Pan and zoom cannot bring hidden automatic markers back');
+  await page.evaluate(()=>{__denverTerritoryPlannerAPI.getHouses().push({id:'later-gis',address:'112 Example St, Example City, CO 80000',lat:39.582,lng:-104.938,source:'County assessor',included:true,avoid:false,territoryId:null});__denverTerritoryPlannerAPI.render();});await waitRender();
+  state=await readState();assert.ok(state.houses.some(h=>h.id==='later-gis'));assert.ok(!state.markers.includes('later-gis'));assert.ok(!state.directory.includes('later-gis'));
+  await page.locator('#toggleAutomaticAddressesButton').click();await waitRender();state=await readState();assert.ok(state.markers.includes('automatic-copy'));assert.ok(state.markers.includes('later-gis'));assert.ok(state.directory.includes('later-gis'));
+  await page.locator('#toggleAutomaticAddressesButton').click();await waitRender();
+  if(!visibilityOnly){
+  await scan();
+  assert.equal(await page.locator('#applyDuplicateCleanup').isVisible(),true,'Scanning expands the review despite minimized menus');
+  assert.equal(await page.locator('#duplicateScanResults [data-duplicate-group]').count(),1);
+  assert.equal(await page.locator('[data-dup-keep]').first().inputValue(),'0','Uploaded copy is the default keeper');
+  assert.equal((await readState()).houses.length,10,'Scanning is read-only');
+  acceptDialogs=false;await page.locator('#applyDuplicateCleanup').click();await waitRender();assert.equal((await readState()).houses.length,10,'Cancel retains every address');acceptDialogs=true;
+  await remove();state=await readState();assert.equal(state.houses.length,9);assert.ok(state.houses.some(h=>h.id==='outside-copy'),'An outside copy is not removed');assert.ok(state.houses.some(h=>h.id==='unit-1')&&state.houses.some(h=>h.id==='unit-2'));
+  assert.equal(state.houses.find(h=>h.id==='avoid').avoid,true);
+  assert.ok(state.territories[0].houseIds.includes('uploaded'));assert.ok(!state.territories[0].houseIds.includes('automatic-copy'));
+  await page.locator('#undoBoundaryDuplicateCleanup').click();await waitRender();assert.ok((await readState()).houses.some(h=>h.id==='automatic-copy'),'Undo restores the removed copy');
+
+  await scan();await remove();
+  await page.evaluate(()=>{__denverTerritoryPlannerAPI.getHouses().find(h=>h.id==='manual').address='102 Corrected Example St, Example City, CO 80000';__denverTerritoryPlannerAPI.render();});await waitRender();
+  // API guard is checked directly because the UI may proactively disable stale undo.
+  const undoError=await page.evaluate(async()=>{try{await __denverTerritoryPlannerAPI.meetingSessionManager.undoBoundaryDuplicateCleanup();return '';}catch(error){return error.message;}});
+  assert.match(undoError,/changed|cannot|again|undo/i);assert.equal((await readState()).houses.length,9);
+
+  await page.screenshot({path:resolve(output,'desktop-cleanup.png'),fullPage:true});
+  const saved=await page.evaluate(()=>__denverTerritoryPlannerAPI.meetingSessionManager.save('Address Controls Browser QA'));
+  assert.ok(saved,'Complete work saves in the isolated store');
+  const beforeReload=await readState();
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.waitForFunction(()=>__denverTerritoryPlannerAPI.getHouses().length>0,null,{timeout:15000});await waitRender();
+  state=await readState();
+  assert.equal(state.houses.length,beforeReload.houses.length,'Reload preserves cleaned address count');
+  assert.ok(!state.houses.some(h=>h.id==='automatic-copy'),'Removed copy does not return after save/reopen');
+  assert.ok(state.houses.some(h=>h.id==='outside-copy'));assert.equal(state.houses.find(h=>h.id==='avoid').avoid,true);
+  assert.equal(await page.locator('#toggleAutomaticAddressesButton').textContent(),'Show automatically loaded addresses','Visibility preference survives reload');
+  assert.ok(!state.directory.includes('later-gis'));assert.ok(state.directory.includes('uploaded'));
+  }
+
+  await page.setViewportSize({width:390,height:844});await waitRender();
+  await page.locator('#addressVisibilityToolbar').scrollIntoViewIfNeeded();
+  assert.equal(await page.locator('#toggleAutomaticAddressesButton').isVisible(),true);
+  assert.equal(await page.locator('#scanBoundaryAddressesButton').isVisible(),true);
+  assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
+  await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
+  assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
+  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
+}catch(error){
+  await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});
+  console.error(JSON.stringify({pageErrors,blockedServices,body:(await page.locator('body').innerText()).slice(-7000)},null,2));throw error;
+}finally{await browser.close();await new Promise(done=>server.close(done));}
