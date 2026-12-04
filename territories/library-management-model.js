@@ -1,5 +1,6 @@
 import { nameKey, savedTime, nameChoiceMatchesCongregation } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
-import { mergeTerritoryWork } from './saved-work-model.js?v=congregation-workspaces-20261204-1';
+import { mergeTerritoryWork } from './saved-work-model.js?v=uploaded-grouping-20261204-1';
+import { territoryAllowsHouse, enforceTerritoryAddressSources } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
 const copy = value => JSON.parse(JSON.stringify(value));
 function versionHomes(version) {
   const seen = new Set(), target = String(version.territory.id);
@@ -8,7 +9,7 @@ function versionHomes(version) {
     if (!id || seen.has(id)) throw new Error('This version has missing or repeated address IDs. Review its addresses first.');
     seen.add(id); home.id = id;
     if (home.avoid) { home.included = false; home.territoryId = null; home.avoidTerritoryId = target; }
-    else if (home.included !== false) home.territoryId = target;
+    else if (home.included !== false) home.territoryId = territoryAllowsHouse(version.territory, home) ? target : null;
     return home;
   });
 }
@@ -92,8 +93,8 @@ export function createLibraryManager(host) {
     try {
       const old = libraryChoice(host.records(), version.hallId, version.territory.name, owner(version));
       if (old?.versionId === version.id) return old;
-      const snapshot = { hallId: version.hallId, congregation: owner(version),
-        houses: versionHomes(version), territories: [{ ...copy(version.territory), congregation: owner(version) }], boundary: copy(version.territory.geometry || null) };
+      const snapshot = enforceTerritoryAddressSources({ hallId: version.hallId, congregation: owner(version),
+        houses: versionHomes(version), territories: [{ ...copy(version.territory), congregation: owner(version) }], boundary: copy(version.territory.geometry || null) });
       const id = await host.saveSnapshot(snapshot, { kind: 'backup', libraryKept: true,
         name: `${datedWorkName(host.hall().name)} — KEEP ${version.territory.name}`, fromVersion: version.id });
       guard(version.hallId, owner(version));

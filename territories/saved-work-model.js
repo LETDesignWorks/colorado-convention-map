@@ -1,4 +1,6 @@
 // Independent saved-work snapshots. No network, database writes, or UI state.
+import { enforceTerritoryAddressSources } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+
 const clean = value => String(value ?? '').trim();
 const clone = value => JSON.parse(JSON.stringify(value));
 export function workKey(hallId, congregation) {
@@ -41,7 +43,7 @@ export function readPlanAddresses(plan, records) {
     return value;
   });
   if (Number.isFinite(plan.houseCount) && houses.length !== plan.houseCount) throw new Error('The saved address count does not match. Refresh saved records and retry.');
-  return clone(houses);
+  return enforceTerritoryAddressSources({ houses: clone(houses), territories: readPlanTerritories(plan) }).houses;
 }
 export function readPlanTerritories(plan) {
   const value = plan.territoriesJson ? JSON.parse(plan.territoriesJson) : (plan.territories || []);
@@ -89,5 +91,5 @@ export function mergeTerritoryWork(baseHouses, baseTerritories, incomingHouses, 
     territory.houseIds = houses.filter(house => !house.avoid && house.included !== false && String(house.territoryId || '') === String(territory.id)).map(house => String(house.id));
   }
   // Homes removed from the edited territory remain available as unassigned homes.
-  return { houses, territories };
+  return enforceTerritoryAddressSources({ houses, territories });
 }

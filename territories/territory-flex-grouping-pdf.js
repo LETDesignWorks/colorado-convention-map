@@ -1,3 +1,4 @@
+import { territoryAllowsHouse } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
 import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
 import { scopePdfAddresses, duplicatePdfIssues, addPdfReviewPages, stampPdfReview } from './pdf-boundary-scope.js?v=ribbons-20261107-1';
@@ -8,21 +9,18 @@ import { compareStreetAddresses, drawStreetAddressColumns } from './street-addre
 import { layoutStreetCallouts, drawStreetCallouts } from './pdf-street-callouts.js?v=territories-20261017-31';
 import { loadNearbyCoffee, drawNearbyCoffeePage } from './nearby-coffee.js?v=ribbons-20261107-1';
 
-const FLEX_VERSION = 'territories-20261017-33';
-const FLEX_METHOD = 'nearby-flex';
+const FLEX_VERSION = 'uploaded-grouping-20261204-1';
 const LOGO_URL = new URL('../assets/denver-2027-territory-logo.png', import.meta.url).href;
 const ROUND_LOGO_URL = LOGO_URL;
 const TILE_SIZE = 256;
 const CLEAN_STREET_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 const OSM_FALLBACK_TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const CLEAN_STREET_ATTRIBUTION = 'Esri, HERE, Garmin, USGS, © OpenStreetMap contributors, GIS User Community';
-const EARTH_MILES_PER_DEGREE = 69.0;
 
 let planner = null;
 let plannerMap = null;
 let lastGroupingBatchId = '';
 let pdfBusy = false;
-let groupingBusy = false;
 let leftoverSearch = '';
 
 const clean = value => String(value ?? '').trim();
@@ -102,29 +100,14 @@ function injectStyles() {
   document.head.appendChild(style);
 }
 function ensureFlexibleOptions() {
-  const main = document.getElementById('groupingMethod');
-  if (main) {
-    if (!main.querySelector(`option[value="${FLEX_METHOD}"]`)) {
-      main.insertAdjacentHTML('afterbegin', `<option value="${FLEX_METHOD}">Nearby neighborhoods — flexible size (recommended)</option>`);
-      const note = document.createElement('small');
-      note.className = 'territory-flex-note';
-      note.textContent = 'The selected target is treated as a minimum. Nearby homes stay together, so a territory may exceed 40 homes when splitting the neighborhood would be awkward. A local cluster smaller than the minimum remains Unassigned and is listed below for manual review.';
-      main.insertAdjacentElement('afterend', note);
-      main.addEventListener('change', () => { main.dataset.flexUserChanged = 'true'; });
-    }
-    if (main.dataset.flexUserChanged !== 'true' && (!main.value || main.value === 'radius')) main.value = FLEX_METHOD;
-  }
-  const bulk = document.getElementById('bulkMethod');
-  if (bulk) {
-    if (!bulk.querySelector(`option[value="${FLEX_METHOD}"]`)) {
-      bulk.insertAdjacentHTML('afterbegin', `<option value="${FLEX_METHOD}">Nearby neighborhoods — flexible size (recommended)</option>`);
-      const note = document.createElement('small');
-      note.className = 'territory-flex-note';
-      note.textContent = 'Uses the selected number as a minimum and permits larger territories to keep nearby homes together. Any isolated group below the minimum stays Unassigned and appears in the review list.';
-      bulk.insertAdjacentElement('afterend', note);
-      bulk.addEventListener('change', () => { bulk.dataset.flexUserChanged = 'true'; });
-    }
-    if (bulk.dataset.flexUserChanged !== 'true' && (!bulk.value || bulk.value === 'radius')) bulk.value = FLEX_METHOD;
+  // Older saved plans used a separate minimum-size grouping handler. Both
+  // creation buttons now share the same uploaded-address and proximity rules.
+  for (const id of ['groupingMethod', 'bulkMethod']) {
+    const select = document.getElementById(id);
+    if (!select) continue;
+    const legacy = !select.value || select.value === 'radius' || select.value === 'nearby-flex';
+    select.querySelector('option[value="nearby-flex"]')?.remove();
+    if (legacy) select.value = 'compact';
   }
 }
 function injectLeftoverCard() { return; // Panel retired; no address records are removed.
@@ -198,275 +181,6 @@ function downloadLeftovers() {
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 900);
-}
-
-function projectPoint(item, meanLat) {
-  return {
-    item,
-    x: Number(item.lng) * Math.cos(meanLat * Math.PI / 180) * EARTH_MILES_PER_DEGREE,
-    y: Number(item.lat) * EARTH_MILES_PER_DEGREE
-  };
-}
-function squaredDistance(a, b) {
-  const dx = a.x - b.x, dy = a.y - b.y;
-  return (dx * dx) + (dy * dy);
-}
-function pointDistance(a, b) { return Math.sqrt(squaredDistance(a, b)); }
-function centroid(points) {
-  if (!points.length) return { x: 0, y: 0 };
-  return { x: points.reduce((sum, point) => sum + point.x, 0) / points.length, y: points.reduce((sum, point) => sum + point.y, 0) / points.length };
-}
-function percentile(values, ratio) {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const index = Math.max(0, Math.min(sorted.length - 1, Math.round((sorted.length - 1) * ratio)));
-  return sorted[index];
-}
-function adaptiveLinkRadius(points) {
-  if (points.length < 2) return 0.2;
-  const sampleStep = Math.max(1, Math.ceil(points.length / 1200));
-  const nearest = [];
-  for (let index = 0; index < points.length; index += sampleStep) {
-    let best = Number.POSITIVE_INFINITY;
-    for (let other = 0; other < points.length; other += 1) {
-      if (index === other) continue;
-      const distance = pointDistance(points[index], points[other]);
-      if (distance < best) best = distance;
-    }
-    if (Number.isFinite(best)) nearest.push(best);
-  }
-  const neighborhoodDistance = percentile(nearest, 0.78);
-  return Math.max(0.12, Math.min(0.55, neighborhoodDistance * 5.25 || 0.22));
-}
-function connectedComponents(points, radius) {
-  const parent = points.map((_, index) => index);
-  const rank = points.map(() => 0);
-  const find = index => {
-    let value = index;
-    while (parent[value] !== value) { parent[value] = parent[parent[value]]; value = parent[value]; }
-    return value;
-  };
-  const union = (a, b) => {
-    let rootA = find(a), rootB = find(b);
-    if (rootA === rootB) return;
-    if (rank[rootA] < rank[rootB]) [rootA, rootB] = [rootB, rootA];
-    parent[rootB] = rootA;
-    if (rank[rootA] === rank[rootB]) rank[rootA] += 1;
-  };
-  const cells = new Map();
-  const key = (x, y) => `${x}:${y}`;
-  for (let index = 0; index < points.length; index += 1) {
-    const point = points[index];
-    const cellX = Math.floor(point.x / radius), cellY = Math.floor(point.y / radius);
-    for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) {
-      const candidates = cells.get(key(cellX + dx, cellY + dy)) || [];
-      for (const candidate of candidates) if (pointDistance(point, points[candidate]) <= radius) union(index, candidate);
-    }
-    const cellKey = key(cellX, cellY);
-    if (!cells.has(cellKey)) cells.set(cellKey, []);
-    cells.get(cellKey).push(index);
-  }
-  const groups = new Map();
-  points.forEach((point, index) => {
-    const root = find(index);
-    if (!groups.has(root)) groups.set(root, []);
-    groups.get(root).push(point);
-  });
-  return [...groups.values()];
-}
-function componentCenter(component) { return centroid(component); }
-function mergeNearbySmallComponents(components, target, radius) {
-  const maximum = (target * 2) - 1;
-  const mergeLimit = Math.max(0.75, radius * 4.25);
-  const working = components.map(component => [...component]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    let best = null;
-    for (let first = 0; first < working.length; first += 1) {
-      if (working[first].length >= target) continue;
-      const centerA = componentCenter(working[first]);
-      for (let second = first + 1; second < working.length; second += 1) {
-        if (working[second].length >= target || working[first].length + working[second].length > maximum) continue;
-        const distance = pointDistance(centerA, componentCenter(working[second]));
-        if (distance > mergeLimit) continue;
-        if (!best || distance < best.distance) best = { first, second, distance };
-      }
-    }
-    if (best) {
-      working[best.first].push(...working[best.second]);
-      working.splice(best.second, 1);
-      changed = true;
-    }
-  }
-  return working;
-}
-function capacities(total, count) {
-  const base = Math.floor(total / count), remainder = total % count;
-  return Array.from({ length: count }, (_, index) => base + (index < remainder ? 1 : 0));
-}
-function seedCenters(points, count) {
-  const overall = centroid(points);
-  let first = points[0];
-  for (const point of points) if (squaredDistance(point, overall) > squaredDistance(first, overall)) first = point;
-  const centers = [{ x: first.x, y: first.y }];
-  while (centers.length < count) {
-    let selected = points[0], selectedDistance = -1;
-    for (const point of points) {
-      const distance = Math.min(...centers.map(center => squaredDistance(point, center)));
-      if (distance > selectedDistance) { selected = point; selectedDistance = distance; }
-    }
-    centers.push({ x: selected.x, y: selected.y });
-  }
-  return centers;
-}
-function balancedClusters(points, count) {
-  if (count <= 1) return [[...points]];
-  const sizes = capacities(points.length, count);
-  let centers = seedCenters(points, count);
-  let clusters = [];
-  for (let iteration = 0; iteration < 8; iteration += 1) {
-    clusters = centers.map(() => []);
-    const remaining = [...sizes];
-    const ranked = points.map(point => {
-      const distances = centers.map((center, index) => ({ index, distance: squaredDistance(point, center) })).sort((a, b) => a.distance - b.distance);
-      return { point, distances, regret: distances.length > 1 ? distances[1].distance - distances[0].distance : Number.POSITIVE_INFINITY };
-    }).sort((a, b) => b.regret - a.regret);
-    for (const entry of ranked) {
-      const choice = entry.distances.find(candidate => remaining[candidate.index] > 0) || entry.distances[0];
-      clusters[choice.index].push(entry.point);
-      remaining[choice.index] -= 1;
-    }
-    const nextCenters = clusters.map((cluster, index) => cluster.length ? centroid(cluster) : centers[index]);
-    const movement = nextCenters.reduce((sum, center, index) => sum + squaredDistance(center, centers[index]), 0);
-    centers = nextCenters;
-    if (movement < 0.0000001) break;
-  }
-  return clusters.filter(cluster => cluster.length);
-}
-async function flexibleNeighborhoodGroups(items, target, status) {
-  const valid = items.filter(validCoordinates);
-  if (!valid.length) return { groups: [], leftovers: [], linkRadius: 0 };
-  const meanLat = valid.reduce((sum, item) => sum + Number(item.lat), 0) / valid.length;
-  const points = valid.map(item => projectPoint(item, meanLat));
-  status.textContent = `Finding nearby neighborhood clusters for ${valid.length.toLocaleString()} homes…`;
-  await sleepFrame();
-  const linkRadius = adaptiveLinkRadius(points);
-  let components = connectedComponents(points, linkRadius);
-  components = mergeNearbySmallComponents(components, target, linkRadius);
-  status.textContent = `Building territories with a minimum of ${target} nearby homes…`;
-  await sleepFrame();
-  const groups = [], small = [];
-  for (const component of components) {
-    if (component.length < target) { small.push(component); continue; }
-    const count = Math.max(1, Math.floor(component.length / target));
-    groups.push(...balancedClusters(component, count));
-  }
-  const maximum = (target * 2) - 1;
-  const absorbLimit = Math.max(0.95, linkRadius * 5.25);
-  const leftovers = [];
-  for (const component of small.sort((a, b) => b.length - a.length)) {
-    const center = componentCenter(component);
-    let bestIndex = -1, bestDistance = Number.POSITIVE_INFINITY;
-    groups.forEach((group, index) => {
-      if (group.length + component.length > maximum) return;
-      const distance = pointDistance(center, componentCenter(group));
-      if (distance < bestDistance) { bestDistance = distance; bestIndex = index; }
-    });
-    if (bestIndex >= 0 && bestDistance <= absorbLimit) groups[bestIndex].push(...component);
-    else leftovers.push(...component);
-  }
-  groups.sort((a, b) => {
-    const centerA = componentCenter(a), centerB = componentCenter(b);
-    return centerB.y - centerA.y || centerA.x - centerB.x;
-  });
-  return { groups: groups.map(group => group.map(point => point.item)), leftovers: leftovers.map(point => point.item), linkRadius };
-}
-function groupingTarget(main) {
-  if (main) {
-    const select = document.getElementById('targetSize');
-    return select?.value === 'custom' ? Math.max(1, Math.min(200, Number(document.getElementById('customTarget')?.value) || 40)) : Math.max(1, Number(select?.value) || 40);
-  }
-  return Math.max(1, Math.min(200, Number(document.getElementById('bulkTarget')?.value) || 40));
-}
-function nextTerritoryName(prefix, used, start) {
-  let number = start;
-  let name = `${prefix}-${String(number).padStart(2, '0')}`;
-  while (used.has(name.toUpperCase())) { number += 1; name = `${prefix}-${String(number).padStart(2, '0')}`; }
-  used.add(name.toUpperCase());
-  return { name, next: number + 1 };
-}
-async function buildFlexibleTerritories({ main }) {
-  if (groupingBusy || !planner?.requireAdmin?.()) return;
-  const target = groupingTarget(main);
-  const allHouses = planner.getHouses();
-  let scope = [];
-  let batchId = '';
-  let batchName = '';
-  if (main) {
-    scope = allHouses.filter(house => house.included !== false && !house.avoid);
-  } else {
-    batchId = clean(document.getElementById('bulkBatch')?.value);
-    if (!batchId) return toast('Select an imported address workset first.', true);
-    scope = allHouses.filter(house => houseBatchIds(house).includes(batchId) && house.included !== false && !house.avoid);
-    batchName = clean(document.getElementById('bulkBatch')?.selectedOptions?.[0]?.textContent).replace(/\s+—\s+\d[\d,]*\s*$/, '') || 'Imported addresses';
-  }
-  const invalid = scope.filter(house => !validCoordinates(house));
-  if (invalid.length) return toast(`${invalid.length.toLocaleString()} address location${invalid.length === 1 ? ' needs' : 's need'} repair before automatic grouping. Select Repair Mapped Locations.`, true);
-  if (!scope.length) return toast('Load or upload mapped addresses first.', true);
-  const territories = planner.getTerritories();
-  if (main) {
-    if (territories.length && !confirm(`Replace all existing territories with nearby flexible groups using ${target} homes as the minimum?`)) return;
-  } else if (!confirm(`Create nearby flexible territories from ${scope.length.toLocaleString()} homes in “${batchName}” using ${target} homes as the minimum? Existing territories from this workset will be replaced.`)) return;
-  groupingBusy = true;
-  const status = statusPill('Preparing nearby neighborhood groups…');
-  try {
-    const result = await flexibleNeighborhoodGroups(scope, target, status);
-    if (!result.groups.length && result.leftovers.length) {
-      lastGroupingBatchId = batchId;
-      scope.forEach(house => { house.territoryId = null; });
-      renderLeftovers();
-      return toast(`No nearby local group reached the ${target}-home minimum. ${result.leftovers.length} homes remain Unassigned for manual review.`, true);
-    }
-    if (main) {
-      territories.splice(0, territories.length);
-      scope.forEach(house => { house.territoryId = null; });
-    } else {
-      const removed = new Set(territories.filter(territory => String(territory.bulkBatchId || '') === batchId).map(territory => String(territory.id)));
-      allHouses.forEach(house => { if (removed.has(String(house.territoryId)) || houseBatchIds(house).includes(batchId)) house.territoryId = null; });
-      for (let index = territories.length - 1; index >= 0; index -= 1) if (removed.has(String(territories[index].id))) territories.splice(index, 1);
-    }
-    const prefix = clean((main ? document.getElementById('territoryPrefix') : document.getElementById('bulkPrefix'))?.value || document.getElementById('territoryPrefix')?.value).toUpperCase() || hallPrefix();
-    const used = new Set(territories.map(territory => clean(territory.name).toUpperCase()));
-    let sequence = 1;
-    result.groups.forEach(group => {
-      const next = nextTerritoryName(prefix, used, sequence);
-      sequence = next.next;
-      const territory = {
-        id: planner.uniqueId('territory'), name: next.name,
-        colorIndex: territories.length % planner.getTerritoryColors().length,
-        houseIds: group.map(house => house.id), geometry: null, manualBoundary: false,
-        ...(batchId ? { bulkBatchId: batchId, bulkBatchName: batchName } : {})
-      };
-      territories.push(territory);
-      group.forEach(house => { house.territoryId = territory.id; });
-    });
-    result.leftovers.forEach(house => { house.territoryId = null; });
-    lastGroupingBatchId = batchId;
-    planner.recalculateTerritoryHouseIds();
-    planner.render();
-    renderLeftovers();
-    const sizes = result.groups.map(group => group.length);
-    const smallest = Math.min(...sizes), largest = Math.max(...sizes);
-    status.textContent = `${result.groups.length} territories created; sizes ${smallest}–${largest}. ${result.leftovers.length} unassigned.`;
-    toast(`${result.groups.length} nearby territories created. Each completed territory has at least ${target} homes and may be larger to preserve local grouping. ${result.leftovers.length ? `${result.leftovers.length} homes remain Unassigned and are listed for review.` : 'Every home was assigned.'}`);
-  } catch (error) {
-    console.error(error);
-    toast(`Automatic territory grouping failed: ${error?.message || 'Unknown error'}`, true);
-  } finally {
-    groupingBusy = false;
-    hideStatus(status, 1300);
-  }
 }
 
 function geometryRings(geometry) {
@@ -785,7 +499,8 @@ function triggerDownload(blob, filename) {
 // Render only the supplied snapshot. Rebuilding an archive must never load,
 // overwrite, or save the user's currently edited plan.
 export async function buildTerritoryPdf(sourceSnapshot, status = {}, { ribbonAssets } = {}) {
-  const reviewed = preparePdfAddressSnapshot(sourceSnapshot);
+  const scopedSource = { ...sourceSnapshot, houses: sourceSnapshot.houses?.filter(house => territoryAllowsHouse(sourceSnapshot.territory, house)) };
+  const reviewed = preparePdfAddressSnapshot(scopedSource);
   if (reviewed.unresolved && !sourceSnapshot.pdfReviewCopy) throw Object.assign(new Error(`${reviewed.unresolved} possible duplicate address group(s) need review before printing. Use Address duplicate check or Create review PDF. No saved data was changed.`), { code: 'PDF_REVIEW_REQUIRED' });
   const snapshot = reviewed.snapshot;
   const { territory, hall, congregation } = snapshot;
@@ -854,7 +569,7 @@ async function generateTerritoryPdf(territoryId, button) {
   const currentTerritory = planner.getTerritories().find(item => String(item.id) === String(territoryId));
   if (!currentTerritory) return toast('Choose a territory to print.', true);
   const territory = JSON.parse(JSON.stringify(currentTerritory));
-  const assigned = planner.getHouses().filter(house => house.included !== false && !house.avoid && String(house.territoryId) === String(territory.id));
+  const assigned = planner.getHouses().filter(house => house.included !== false && !house.avoid && String(house.territoryId) === String(territory.id) && territoryAllowsHouse(territory, house));
   const invalid = assigned.filter(house => !validCoordinates(house));
   if (invalid.length) return toast(`${invalid.length.toLocaleString()} address location${invalid.length === 1 ? ' needs' : 's need'} repair before this PDF can be created.`, true);
   const mappedAssigned = assigned.filter(validCoordinates);
@@ -920,14 +635,7 @@ function captureActions(event) {
     void generateTerritoryPdf(territoryId, pdfButton);
     return;
   }
-  const mainButton = target.closest('#autoGroupButton');
-  if (mainButton && document.getElementById('groupingMethod')?.value === FLEX_METHOD) {
-    event.preventDefault(); event.stopImmediatePropagation(); void buildFlexibleTerritories({ main: true }); return;
-  }
-  const bulkButton = target.closest('#bulkGroup');
-  if (bulkButton && document.getElementById('bulkMethod')?.value === FLEX_METHOD) {
-    event.preventDefault(); event.stopImmediatePropagation(); void buildFlexibleTerritories({ main: false });
-  }
+
 }
 window.addEventListener('click', captureActions, true);
 

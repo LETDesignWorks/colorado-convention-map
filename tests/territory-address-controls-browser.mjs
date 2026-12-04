@@ -355,6 +355,98 @@ try{
   await page.locator('#congregationSelect').selectOption('Third QA Congregation');await waitRender();
   state=await readState();assert.equal(state.congregation,'Third QA Congregation');assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);
   promptAnswer='Address Controls Browser QA';
+
+  // Uploaded-only grouping: use two separate neighborhoods with other source
+  // rows directly inside their future territory bounds. Everything is fake.
+  await page.evaluate(()=>__addressControlsIsolatedStore.reset());
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.locator('#congregationSelect').selectOption(firstCongregation);
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  const uploadTag=(batchId='group-upload-a')=>({territoryId:null,source:'Bulk address workset — Grouping QA',bulkImported:true,bulkBatchId:batchId,bulkBatchIds:[batchId],bulkBatchName:batchId,bulkBatchNames:[batchId]});
+  const groupingHomes=[
+    ...Array.from({length:4},(_,i)=>home(`near-a-${i}`,`${200+i*2} Near Example St, Example City, CO 80000`,39.5800+(i%2)*.0007,-104.9400+Math.floor(i/2)*.0007,uploadTag())),
+    ...Array.from({length:4},(_,i)=>home(`near-b-${i}`,`${300+i*2} Far Example St, Example City, CO 80000`,39.6200+(i%2)*.0007,-104.9400+Math.floor(i/2)*.0007,uploadTag())),
+    home('other-upload-1','400 Adjacent Example St, Example City, CO 80000',39.5803,-104.9396,uploadTag('group-upload-b')),
+    home('other-upload-2','402 Adjacent Example St, Example City, CO 80000',39.5806,-104.9398,{...uploadTag('group-upload-b'),source:'County GIS address point'}),
+    home('nearby-gis-a','500 Nearby Example St, Example City, CO 80000',39.5802,-104.9398,{territoryId:null,source:'County GIS address point'}),
+    home('nearby-gis-b','502 Nearby Example St, Example City, CO 80000',39.6202,-104.9398,{territoryId:null,source:'County assessor'}),
+    home('nearby-manual','504 Nearby Example St, Example City, CO 80000',39.5804,-104.9397,{territoryId:null,source:'Manual missing address',manualGap:true}),
+    home('upload-avoid','506 Nearby Example St, Example City, CO 80000',39.5805,-104.9396,{...uploadTag(),avoid:true,included:false}),
+    home('upload-excluded','508 Nearby Example St, Example City, CO 80000',39.5801,-104.9399,{...uploadTag(),included:false})
+  ];
+  const groupingGeometry={type:'Polygon',coordinates:[[[-104.942,39.579],[-104.936,39.579],[-104.936,39.623],[-104.942,39.623],[-104.942,39.579]]]};
+  const groupingFixture={congregation:firstCongregation,houses:groupingHomes,geometry:groupingGeometry,territories:[]};
+  const uploadedIds=groupingHomes.filter(h=>h.bulkImported && h.included && !h.avoid).map(h=>h.id).sort();
+  const batchIds=groupingHomes.filter(h=>h.bulkBatchId==='group-upload-a' && h.included && !h.avoid).map(h=>h.id).sort();
+  const assignedIds=s=>s.territories.flatMap(t=>t.houseIds).sort();
+  const assertNearbyGroups=s=>{
+    for(const territory of s.territories){
+      const members=s.houses.filter(h=>territory.houseIds.includes(h.id));
+      assert.ok(members.length<=6,'The desired maximum is respected');
+      assert.ok(Math.max(...members.map(h=>h.lat))-Math.min(...members.map(h=>h.lat))<.01,'A territory never joins the separated neighborhoods to fill its target');
+    }
+  };
+  await page.evaluate(data=>seedAddressControlsTest(data),groupingFixture);await waitRender();
+  assert.equal(await page.locator('#automaticGroupingSource').inputValue(),'uploaded','Automatic grouping starts with uploaded addresses only');
+  assert.equal(await page.locator('#groupingMethod').inputValue(),'compact','Close groups are the default method');
+  assert.equal(await page.locator('#bulkMethod').inputValue(),'compact','Prepared worksets use the same close-group default');
+  await page.locator('#targetSize').selectOption('custom');await page.locator('#customTarget').fill('6');
+  await page.locator('#autoGroupButton').click();await waitRender();
+  state=await readState();
+  assert.deepEqual(assignedIds(state),uploadedIds,'Only uploaded, included, non-avoid homes are grouped, exactly once');
+  assert.equal(state.houses.length,groupingHomes.length,'Grouping retains background, excluded and avoid records');
+  assert.ok(state.territories.every(t=>t.addressSource==='uploaded'));
+  assertNearbyGroups(state);
+  for(const id of ['nearby-gis-a','nearby-gis-b','nearby-manual','upload-avoid','upload-excluded'])assert.equal(state.houses.find(h=>h.id===id).territoryId,null);
+  assert.equal(state.houses.find(h=>h.id==='upload-avoid').avoid,true);
+  const groupedPlan=await page.evaluate(()=>__denverTerritoryPlannerAPI.meetingSessionManager.save('Uploaded proximity groups'));
+  assert.ok(groupedPlan);state=await readState();assert.deepEqual(assignedIds(state),uploadedIds,'Saving cannot fill the uploaded territory with nearby GIS/manual homes');
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.locator('#congregationSelect').selectOption(firstCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,groupedPlan);await waitRender();
+  state=await readState();assert.deepEqual(assignedIds(state),uploadedIds,'Uploaded-only membership survives reopening');
+  assert.ok(state.territories.every(t=>t.addressSource==='uploaded'));assertNearbyGroups(state);
+  assert.equal(state.houses.length,groupingHomes.length);assert.equal(state.houses.find(h=>h.id==='upload-avoid').avoid,true);
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  assert.equal(await page.locator('#automaticGroupingSource').inputValue(),'uploaded');
+  await page.locator('#autoGroupButton').scrollIntoViewIfNeeded();
+  await page.screenshot({path:resolve(output,'uploaded-proximity-groups.png'),fullPage:true});
+
+  // A workset excludes other uploads as well as automatic/manual records.
+  await page.evaluate(()=>__addressControlsIsolatedStore.reset());
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.locator('#congregationSelect').selectOption(firstCongregation);
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  await page.evaluate(data=>seedAddressControlsTest(data),groupingFixture);await waitRender();
+  await page.locator('#bulkBatch').selectOption('group-upload-a');
+  await page.locator('#bulkTarget').fill('6');
+  await page.locator('#bulkGroup').click();await waitRender();
+  state=await readState();assert.deepEqual(assignedIds(state),batchIds,'Workset grouping includes only that uploaded list');
+  assert.ok(state.territories.every(t=>t.addressSource==='uploaded' && t.bulkBatchId==='group-upload-a'));assertNearbyGroups(state);
+  assert.equal(state.houses.length,groupingHomes.length);
+  const batchPlan=await page.evaluate(()=>__denverTerritoryPlannerAPI.meetingSessionManager.save('One uploaded workset'));
+  assert.ok(batchPlan);assert.deepEqual(assignedIds(await readState()),batchIds,'Saving does not add a nearby second workset');
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');await page.locator('#congregationSelect').selectOption(firstCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,batchPlan);await waitRender();
+  state=await readState();assert.deepEqual(assignedIds(state),batchIds);assert.ok(state.territories.every(t=>t.addressSource==='uploaded' && t.bulkBatchId==='group-upload-a'));
+
+  // Loading and a new selection default back to uploaded-only. All sources
+  // are included only after an explicit user selection of the all option.
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  await page.locator('#automaticGroupingSource').selectOption('all');
+  await page.locator('#targetSize').selectOption('custom');await page.locator('#customTarget').fill('6');
+  await page.locator('#autoGroupButton').click();await waitRender();
+  state=await readState();
+  assert.deepEqual(assignedIds(state),groupingHomes.filter(h=>h.included && !h.avoid).map(h=>h.id).sort(),'All included sources require the explicit all option');
+  assert.equal(state.houses.find(h=>h.id==='upload-avoid').territoryId,null);assert.equal(state.houses.find(h=>h.id==='upload-excluded').territoryId,null);
+  await page.evaluate(data=>seedAddressControlsTest(data),{...groupingFixture,houses:groupingHomes.filter(h=>['nearby-gis-a','nearby-gis-b','nearby-manual'].includes(h.id))});await waitRender();
+  assert.equal(await page.locator('#automaticGroupingSource').inputValue(),'uploaded','Replacing a workspace resets the safe source selection');
+  await page.locator('#autoGroupButton').click();await waitRender();
+  assert.equal((await readState()).territories.length,0,'No uploaded homes does not silently fall back to assessor or manual sources');
   }
 
   await page.setViewportSize({width:390,height:844});await waitRender();
@@ -364,7 +456,7 @@ try{
   assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
   await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
   assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
-  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
   await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
 }catch(error){
   await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});

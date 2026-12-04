@@ -1,15 +1,17 @@
+import { groupNearbyHomes } from './proximity-grouping.js?v=uploaded-grouping-20261204-1';
+import { territoryAllowsHouse, enforceTerritoryAddressSources } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
 import {addLandmarkReferences} from '../assets/landmark-markers.mjs?v=landmark-size-20261115-1';
 import {canEdit, canView, isOwner, observeSiteAccess} from '../assets/site-access.mjs?v=access-20261114-1';
 import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
 import { validateTrimmedBoundary } from './territory-trim-tools.js?v=territories-20261023-50';
 import { buildReviewedVersionPdf } from './pdf-address-review.js?v=ribbons-20261107-1';
-import { createMeetingSessionManager } from './meeting-session-service.js?v=congregation-workspaces-20261204-1';
-import { sessionContentStamp, territoryStamps, sessionChanges, congregationKey } from './meeting-session-model.js?v=congregation-workspaces-20261204-1';
-import { isAddressVisible, isUploadedAddress, initializeAddressVisibility } from './address-visibility.js?v=address-controls-20261202-1';
+import { createMeetingSessionManager } from './meeting-session-service.js?v=uploaded-grouping-20261204-1';
+import { sessionContentStamp, territoryStamps, sessionChanges, congregationKey } from './meeting-session-model.js?v=uploaded-grouping-20261204-1';
+import { isAddressVisible, isUploadedAddress, initializeAddressVisibility } from './address-visibility.js?v=uploaded-grouping-20261204-1';
 import { editablePolygonFeatures, mountVertexRemoval } from './territory-vertex-tools.js?v=territories-20261023-50';
 import { createConfirmedRecordBuffer } from './planner-records-cache.js?v=territories-20261023-50';
-import { datedWorkName, createLibraryManager, libraryChoice } from './library-management-model.js?v=congregation-workspaces-20261204-1';
+import { datedWorkName, createLibraryManager, libraryChoice } from './library-management-model.js?v=uploaded-grouping-20261204-1';
 import { startLoading, stopLoading, paintBeforeWork } from './planner-loading.js?v=territories-20261023-50';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
 import {
@@ -21,9 +23,9 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import { makePdfArchive, readArchivePdf, readArchiveSnapshot, PDF_LAYOUT_VERSION } from './pdf-archive.js?v=ribbons-20261107-1';
 import { setupRecoveryImport } from './territory-recovery.js?v=territories-20261016-30';
-import { mountSavedTerritories } from './saved-territories-layer.js?v=congregation-workspaces-20261204-1';
+import { mountSavedTerritories } from './saved-territories-layer.js?v=uploaded-grouping-20261204-1';
 import { compareStreetAddresses, streetAddressInfo, drawStreetAddressColumns } from './street-addresses.js?v=territories-20261017-31';
-import { workKey, latestWork, currentWorkFor, readPlanAddresses, readPlanTerritories, mergeTerritoryWork } from './saved-work-model.js?v=congregation-workspaces-20261204-1';
+import { workKey, latestWork, currentWorkFor, readPlanAddresses, readPlanTerritories, mergeTerritoryWork } from './saved-work-model.js?v=uploaded-grouping-20261204-1';
 import { createBackupTools } from './backup-merge-service.js?v=congregation-workspaces-20261204-1';
 import { workspaceStamp as mergeWorkspaceStamp, stable as mergeStable, deletionProblem as backupDeletionProblem, nameKey as libraryNameKey } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
 import { HALLS } from './halls.js?v=location17-eastlake-20261204-1';
@@ -115,7 +117,7 @@ const els = Object.fromEntries([
   'editBoundaryButton','viewBoundaryButton','clearBoundaryButton','boundaryName','saveBoundaryButton','boundaryMessage',
   'houseCountChip','sourceSelect','sourceDetail','residentialOnly','separateUnits','loadAddressesButton','addHouseButton',
   'importFile','clearHousesButton','gapFillButton','gapFillMessage','missingAddressInput','missingAddressMessage','addMissingAddressButton','avoidAddressInput','avoidAddressMessage','addAvoidAddressButton','addressProgress','addressMessage','territoryCountChip','targetSize','customTargetWrap',
-  'customTarget','groupingMethod','autoGroupButton','drawTerritoryButton','selectAreaButton','clearSelectionButton','clearAllTerritoriesButton','excludeSelectionButton',
+  'customTarget','groupingMethod','automaticGroupingSource','automaticGroupingSourceSummary','autoGroupButton','drawTerritoryButton','selectAreaButton','clearSelectionButton','clearAllTerritoriesButton','excludeSelectionButton',
   'markAvoidButton','restoreAvoidButton','selectionCount','assignTerritorySelect','assignSelectedButton','newTerritoryButton','territoryEditMessage','territoryBoundaryLiveCount','territoryBoundaryLiveLabel','territoryBoundaryLiveValue','territoryBoundaryLiveDetail','territoryEditActions','territoryEditActionLabel','saveTerritoryBoundaryEditButton','cancelTerritoryBoundaryEditButton','deleteEditingTerritoryButton','territoryList','houseSearch','houseList',
   'savePlanButton','pdfTerritorySelect','exportTerritoryPdfButton','exportGeoJsonButton','exportCsvButton','newPlanButton','savedBoundaries','savedPlans','loginModal',
   'loginForm','loginEmail','loginPassword','cancelLogin','resetPassword','toast'
@@ -525,7 +527,7 @@ function applyTerritoryBoundaryAssignments(territoryId, value) {
   const geometry = geometryObject(value);
   if (!territory || !geometry) return null;
 
-  const insideIds = new Set(includedAddressesInsideGeometry(geometry).map(house => house.id));
+  const insideIds = new Set(includedAddressesInsideGeometry(geometry).filter(house => territoryAllowsHouse(territory, house)).map(house => house.id));
   let added = 0;
   let moved = 0;
   let removed = 0;
@@ -689,7 +691,7 @@ function updateLiveTerritoryBoundaryCount({ mode, geometry = null, territoryId =
 
   const territory = mode === 'edit' ? territories.find(item => item.id === territoryId) : null;
   const territoryName = territory?.name || pendingTerritoryName || nextTerritoryName();
-  const eligibleTotal = houses.filter(house => house.included && !house.avoid).length;
+  const eligibleTotal = houses.filter(house => house.included && !house.avoid && territoryAllowsHouse(territory, house)).length;
   els.territoryBoundaryLiveLabel.textContent = mode === 'edit' ? `Editing ${territoryName}` : `Drawing ${territoryName}`;
 
   if (!geometry) {
@@ -709,7 +711,7 @@ function updateLiveTerritoryBoundaryCount({ mode, geometry = null, territoryId =
     return;
   }
 
-  const inside = includedAddressesInsideGeometry(geometry);
+  const inside = includedAddressesInsideGeometry(geometry).filter(house => territoryAllowsHouse(territory, house));
   const count = inside.length;
   els.territoryBoundaryLiveValue.textContent = `${count.toLocaleString()} address${count === 1 ? '' : 'es'} inside`;
 
@@ -780,7 +782,8 @@ function hideTerritoryEditActions() {
 function confirmBoundaryEditUpdate(territoryId, geometry) {
   try { validateTrimmedBoundary(geometry, turf); }
   catch (error) { toast(error.message, true); return false; }
-  const inside = new Set(includedAddressesInsideGeometry(geometry).map(h => h.id));
+  const territory = territories.find(item => String(item.id) === String(territoryId));
+  const inside = new Set(includedAddressesInsideGeometry(geometry).filter(h => territoryAllowsHouse(territory, h)).map(h => h.id));
   const moving = houses.filter(h => h.included && !h.avoid && inside.has(h.id) && h.territoryId && h.territoryId !== territoryId).length;
   const outside = houses.filter(h => h.included && !h.avoid && h.territoryId === territoryId && !inside.has(h.id)).length;
   if (!moving && !outside) return true;
@@ -1915,6 +1918,7 @@ async function importAddressFile(file) {
     const filtered = records.filter(validMapCoordinates);
     let added = 0;
     for (const record of filtered) if (addHouseRecord(record)) added += 1;
+    if (filtered.length && els.automaticGroupingSource) els.automaticGroupingSource.value = 'uploaded';
     renderAllPlanningData();
     els.addressMessage.textContent = `${added.toLocaleString()} imported address points added. Outside addresses will prompt a boundary review.`;
     toast(`${added.toLocaleString()} imported points added.`);
@@ -2127,7 +2131,7 @@ async function syncTerritoryHomesToBoundary(id) {
   if (!territory) return;
   const geometry = territoryGeometry(territory);
   if (!geometry) { toast('This territory does not have a usable boundary.', true); return; }
-  const insideIds = new Set(includedAddressesInsideGeometry(geometry).map(house => house.id));
+  const insideIds = new Set(includedAddressesInsideGeometry(geometry).filter(house => territoryAllowsHouse(territory, house)).map(house => house.id));
   const movingFromOther = houses.filter(house => insideIds.has(house.id) && house.territoryId && house.territoryId !== territory.id).length;
   const removing = houses.filter(house => house.territoryId === territory.id && !insideIds.has(house.id)).length;
   const message = `Update ${territory.name} to contain exactly the ${insideIds.size} included addresses inside its saved boundary?` +
@@ -2158,7 +2162,7 @@ function territoryGeometry(territory) {
   }
   // Only assigned visitable homes define an automatic outline; an old avoid assignment
   // must not expand the territory to include an otherwise outside address.
-  const points = houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id && validMapCoordinates(house)).map(pointFeature);
+  const points = houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id && territoryAllowsHouse(territory, house) && validMapCoordinates(house)).map(pointFeature);
   if (!points.length) return null;
   try {
     if (points.length === 1) return turf.buffer(points[0], .045, { units: 'kilometers', steps: 16 });
@@ -2277,190 +2281,59 @@ function includeExcludeSelected() {
   toast(`${selected.length} selected address${selected.length === 1 ? '' : 'es'} ${shouldInclude ? 'included' : 'excluded'}.`);
 }
 
-function compactGroups(items, target) {
-  const remaining = [...items].sort((a, b) => b.lat - a.lat || a.lng - b.lng);
-  const groups = [];
-  while (remaining.length) {
-    const group = [remaining.shift()];
-    while (remaining.length && group.length < target) {
-      const center = {
-        lat: group.reduce((sum, item) => sum + item.lat, 0) / group.length,
-        lng: group.reduce((sum, item) => sum + item.lng, 0) / group.length
-      };
-      let nearestIndex = 0;
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      remaining.forEach((item, index) => {
-        const distance = distanceMiles(center, item);
-        if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index; }
-      });
-      group.push(remaining.splice(nearestIndex, 1)[0]);
-    }
-    groups.push(group);
-  }
-  return groups;
-}
-function medianValue(values) {
-  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
-  if (!sorted.length) return 0;
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
-function streetSequenceInfo(item) {
-  const address = clean(item.address || item.baseAddress || '');
-  const parsed = splitStreetSort(address) || {};
-  const fallbackNumber = Number(address.match(/^\s*(\d+)/)?.[1]) || 0;
-  const parsedNumber = Number(parsed.number);
-  const number = Number.isFinite(parsedNumber) && parsedNumber > 0 ? parsedNumber : fallbackNumber;
-  const street = clean(parsed.street || address.replace(/^\s*\d+[A-Za-z]?\s+/, ''));
-  const streetKey = street.toUpperCase().replace(/\s+/g, ' ') || `UNNAMED-${Number(item.lat).toFixed(4)}-${Number(item.lng).toFixed(4)}`;
-  return { street, streetKey, number };
-}
-function streetSequenceRuns(items) {
-  const byStreet = new Map();
-  for (const item of items) {
-    const info = streetSequenceInfo(item);
-    if (!byStreet.has(info.streetKey)) byStreet.set(info.streetKey, []);
-    byStreet.get(info.streetKey).push({ item, info });
-  }
-  const runs = [];
-  for (const entries of byStreet.values()) {
-    entries.sort((a, b) => a.info.number - b.info.number || a.item.address.localeCompare(b.item.address) || b.item.lat - a.item.lat || a.item.lng - b.item.lng);
-    const numberGaps = [];
-    for (let index = 1; index < entries.length; index += 1) {
-      const previous = entries[index - 1].info.number;
-      const current = entries[index].info.number;
-      if (previous > 0 && current > previous) numberGaps.push(current - previous);
-    }
-    const typicalGap = medianValue(numberGaps) || 10;
-    let run = [];
-    for (const entry of entries) {
-      const previous = run[run.length - 1];
-      if (previous) {
-        const mapGap = distanceMiles(previous.item, entry.item);
-        const numberGap = previous.info.number > 0 && entry.info.number > 0 ? Math.abs(entry.info.number - previous.info.number) : 0;
-        const numberBreak = numberGap > Math.max(120, typicalGap * 8);
-        const mapBreak = mapGap > 0.45;
-        if (numberBreak || mapBreak) {
-          runs.push(run.map(value => value.item));
-          run = [];
-        }
-      }
-      run.push(entry);
-    }
-    if (run.length) runs.push(run.map(value => value.item));
-  }
-  return runs;
-}
-function balancedStreetChunks(run, target) {
-  const maximumSize = Math.max(target, Math.round(target * 1.25));
-  const chunkCount = Math.max(1, Math.ceil(run.length / maximumSize));
-  const baseSize = Math.floor(run.length / chunkCount);
-  const remainder = run.length % chunkCount;
-  const chunks = [];
-  let cursor = 0;
-  for (let index = 0; index < chunkCount; index += 1) {
-    const size = baseSize + (index < remainder ? 1 : 0);
-    chunks.push(run.slice(cursor, cursor + size));
-    cursor += size;
-  }
-  return chunks.filter(chunk => chunk.length);
-}
-function sequenceGroupCenter(group) {
-  return {
-    lat: group.reduce((sum, item) => sum + Number(item.lat), 0) / group.length,
-    lng: group.reduce((sum, item) => sum + Number(item.lng), 0) / group.length
-  };
-}
-function endpointDistance(group, candidate) {
-  if (!group.length || !candidate.length) return Number.POSITIVE_INFINITY;
-  const groupEnds = [group[0], group[group.length - 1]];
-  const candidateEnds = [candidate[0], candidate[candidate.length - 1]];
-  let best = Number.POSITIVE_INFINITY;
-  for (const a of groupEnds) for (const b of candidateEnds) best = Math.min(best, distanceMiles(a, b));
-  return best;
-}
-function orientChunkToward(chunk, anchor) {
-  if (!anchor || chunk.length < 2) return [...chunk];
-  return distanceMiles(anchor, chunk[0]) <= distanceMiles(anchor, chunk[chunk.length - 1]) ? [...chunk] : [...chunk].reverse();
-}
-function orderTerritoryGroups(groups) {
-  const remaining = groups.map(group => [...group]);
-  const ordered = [];
-  let previous = null;
-  while (remaining.length) {
-    let chosenIndex = 0;
-    if (!previous) {
-      remaining.forEach((group, index) => {
-        const center = sequenceGroupCenter(group);
-        const chosenCenter = sequenceGroupCenter(remaining[chosenIndex]);
-        if (center.lat > chosenCenter.lat || (center.lat === chosenCenter.lat && center.lng < chosenCenter.lng)) chosenIndex = index;
-      });
-    } else {
-      let bestDistance = Number.POSITIVE_INFINITY;
-      remaining.forEach((group, index) => {
-        const distance = endpointDistance(previous, group);
-        if (distance < bestDistance) { bestDistance = distance; chosenIndex = index; }
-      });
-    }
-    let chosen = remaining.splice(chosenIndex, 1)[0];
-    if (previous?.length) chosen = orientChunkToward(chosen, previous[previous.length - 1]);
-    ordered.push(chosen);
-    previous = chosen;
-  }
-  return ordered;
-}
-function streetGroups(items, target) {
-  const minimumStandalone = Math.max(4, Math.floor(target * 0.60));
-  const maximumSize = Math.max(target, Math.round(target * 1.25));
-  const chunks = streetSequenceRuns(items).flatMap(run => balancedStreetChunks(run, target));
-  const groups = chunks.filter(chunk => chunk.length >= minimumStandalone).map(chunk => [...chunk]);
-  const loose = chunks.filter(chunk => chunk.length < minimumStandalone).map(chunk => [...chunk]);
-
-  loose.sort((a, b) => {
-    const aa = sequenceGroupCenter(a), bb = sequenceGroupCenter(b);
-    return bb.lat - aa.lat || aa.lng - bb.lng;
-  });
-  while (loose.length) {
-    let group = loose.shift();
-    while (group.length < target && loose.length) {
-      let nearestIndex = -1;
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      loose.forEach((candidate, index) => {
-        if (group.length + candidate.length > maximumSize) return;
-        const distance = endpointDistance(group, candidate);
-        if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index; }
-      });
-      if (nearestIndex < 0) break;
-      const candidate = loose.splice(nearestIndex, 1)[0];
-      group.push(...orientChunkToward(candidate, group[group.length - 1]));
-    }
-    groups.push(group);
-  }
-  return orderTerritoryGroups(groups);
-}
 function nextTerritoryName(index = territories.length) {
   const prefix = clean(els.territoryPrefix.value).toUpperCase() || initialPrefix(selectedCongregation);
   return `${prefix}-${String(index + 1).padStart(2, '0')}`;
 }
+function rememberRemovedTerritories(items) {
+  const removed = new Set(sessionRemovedNames);
+  for (const territory of items) {
+    const id = String(territory.id);
+    removed.add(`ID:${id}`);
+    const name = libraryNameKey(territory.name), previous = sessionBaseline.get(id)?.name;
+    if (name) removed.add(name);
+    if (previous) removed.add(previous);
+  }
+  sessionRemovedNames = [...removed];
+}
+function updateAutomaticGroupingSource() {
+  const note = els.automaticGroupingSourceSummary;
+  if (!note) return;
+  const uploadedOnly = els.automaticGroupingSource?.value !== 'all';
+  const included = houses.filter(house => house.included !== false && !house.avoid);
+  const selected = uploadedOnly ? included.filter(isUploadedAddress) : included;
+  const mapped = selected.filter(validMapCoordinates).length;
+  const other = included.length - selected.length;
+  note.textContent = uploadedOnly
+    ? `${mapped.toLocaleString()} mapped uploaded addresses will be grouped.${other ? ` ${other.toLocaleString()} other loaded addresses will stay outside these territories.` : ''} Avoid and excluded addresses are not counted.`
+    : `${mapped.toLocaleString()} mapped included addresses will be grouped, including uploaded and automatically loaded homes. Avoid and excluded addresses are not counted.`;
+}
 function automaticGrouping() {
   if (!requireAdmin()) return;
-  const misplaced = houses.filter(house => house.included && !house.avoid && !validMapCoordinates(house));
+  if (activeTerritoryEditId || drawMode) { toast('Finish or cancel the current boundary edit before creating automatic territories.', true); return; }
+  const uploadedOnly = els.automaticGroupingSource?.value !== 'all';
+  const eligible = houses.filter(house => house.included !== false && !house.avoid && (!uploadedOnly || isUploadedAddress(house)));
+  const misplaced = eligible.filter(house => !validMapCoordinates(house));
   if (misplaced.length) { toast(`${misplaced.length.toLocaleString()} address location${misplaced.length === 1 ? ' needs' : 's need'} repair before territories can be grouped. Use Repair Mapped Locations in Pre-Done Address Lists.`, true); return; }
-  const included = houses.filter(house => house.included && !house.avoid && validMapCoordinates(house));
-  if (!included.length) { toast('Load or add included addresses first.', true); return; }
-  if (territories.length && !confirm('Replace the existing territory groups with new automatic groups?')) return;
+  if (!eligible.length) { toast(uploadedOnly ? 'Upload and map an included address list first. Uploaded addresses only will not substitute assessor or other loaded homes.' : 'Load or add included addresses first.', true); return; }
+  const scopeLabel = uploadedOnly ? 'uploaded addresses only' : 'all included addresses';
+  if (territories.length && !confirm(`Replace the existing territory groups using ${scopeLabel}? Addresses outside this selection will remain loaded and unassigned.`)) return;
   const target = targetSizeValue();
-  const groups = els.groupingMethod.value === 'street' ? streetGroups(included, target) : compactGroups(included, target);
+  let groups;
+  try { groups = groupNearbyHomes(eligible, target, { method: els.groupingMethod.value === 'street' ? 'street' : 'compact' }); }
+  catch (error) { toast(`Territories could not be grouped: ${friendlyError(error)}`, true); return; }
+  rememberRemovedTerritories(territories);
   territories = groups.map((group, index) => ({
     id: uniqueId('territory'), name: nextTerritoryName(index), congregation: selectedCongregation, colorIndex: index % TERRITORY_COLORS.length,
-    houseIds: group.map(house => house.id)
+    houseIds: group.map(house => house.id), ...(uploadedOnly ? { addressSource: 'uploaded' } : {})
   }));
   const assignment = new Map();
   territories.forEach(territory => territory.houseIds.forEach(id => assignment.set(id, territory.id)));
-  houses.forEach(house => { if (house.avoid) { house.territoryId = null; house.avoidTerritoryId = null; } else house.territoryId = house.included ? assignment.get(house.id) || null : null; });
+  houses.forEach(house => { if (house.avoid) { house.territoryId = null; house.avoidTerritoryId = null; } else house.territoryId = house.included !== false ? assignment.get(house.id) || null : null; });
+  recalculateTerritoryHouseIds();
   clearSelection();
   renderAllPlanningData();
-  toast(`${territories.length} territories created using a target of ${target} houses. Sequential mode keeps each street in contiguous house-number blocks and combines only short nearby runs.`);
+  toast(`${territories.length} nearby territories created from ${eligible.length.toLocaleString()} ${scopeLabel}, up to ${target} homes each. Smaller groups keep separated neighborhoods together. Select SAVE YOUR WORK to retain them.`);
 }
 function clearAllTerritories() {
   if (!requireAdmin()) return;
@@ -2488,7 +2361,8 @@ function clearAllTerritories() {
 }
 
 function recalculateTerritoryHouseIds() {
-  for (const territory of territories) territory.houseIds = houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id).map(house => house.id);
+  enforceTerritoryAddressSources({ houses, territories });
+  for (const territory of territories) territory.houseIds = houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id && territoryAllowsHouse(territory, house)).map(house => house.id);
   territories = territories.filter(territory => territory.houseIds.length || territory.geometry);
 }
 function updateAssignmentSelector() {
@@ -2507,10 +2381,15 @@ function updateAssignmentSelector() {
 function assignSelected() {
   if (!requireAdmin() || !selectedHouseIds.size) return;
   const territoryId = els.assignTerritorySelect.value || null;
-  for (const house of houses) if (selectedHouseIds.has(house.id) && house.included && !house.avoid) house.territoryId = territoryId;
+  const territory = territories.find(item => item.id === territoryId);
+  let skipped = 0;
+  for (const house of houses) if (selectedHouseIds.has(house.id) && house.included && !house.avoid) {
+    if (territoryId && !territoryAllowsHouse(territory, house)) { skipped += 1; continue; }
+    house.territoryId = territoryId;
+  }
   recalculateTerritoryHouseIds();
   renderAllPlanningData();
-  toast(territoryId ? 'Selected houses assigned to the chosen territory.' : 'Selected houses moved to Unassigned.');
+  toast(skipped ? `${skipped} selected homes were left unchanged because this territory only uses its uploaded address list.` : territoryId ? 'Selected houses assigned to the chosen territory.' : 'Selected houses moved to Unassigned.');
 }
 function newTerritoryFromSelected() {
   if (!requireAdmin() || !selectedHouseIds.size) return;
@@ -2612,6 +2491,7 @@ function renderHouseList() {
 function updateSummary() {
   updateSavedTerritoryEditUi();
   updateCongregationWorkspaceUi();
+  updateAutomaticGroupingSource();
   const includedCount = houses.filter(house => house.included && !house.avoid).length;
   const avoidCount = houses.filter(house => house.avoid).length;
   els.summaryHall.textContent = selectedHall ? `${markerLabel(selectedHall)} — ${selectedHall.name}` : '—';
@@ -2775,6 +2655,7 @@ async function persistPlan(options = {}) {
       savedHouses = combined.houses.map(serializeHouse); savedTerritories = combined.territories;
     } catch (error) { return unavailable(`Your saved work was not changed: ${friendlyError(error)}`); }
   }
+  enforceTerritoryAddressSources({ houses: savedHouses, territories: savedTerritories });
   const savedBoundary = base ? decodeGeometry(base.boundaryJson, base.boundary) : boundaryGeometry;
   const addressOnlyMode = !savedBoundary && savedHouses.length > 0;
   const preserves = base ? Boolean(base.boundaryPreservesAddresses || base.addressSetMode || base.addressOnlyMode) : Boolean(boundaryPreservesAddresses);
@@ -2813,7 +2694,7 @@ async function persistPlan(options = {}) {
       avoidHouseCount: savedHouses.filter(house => house.avoid).length,
       territoriesJson: JSON.stringify(savedTerritories.map(item => ({ id: item.id, name: item.name, colorIndex: item.colorIndex || 0,
         houseIds: [...(item.houseIds || [])], geometryJson: encodeGeometry(decodeGeometry(item.geometryJson, item.geometry)),
-        congregation: item.congregation || congregation, manualBoundary: Boolean(item.geometryJson || item.geometry), bulkBatchId: item.bulkBatchId || '', bulkBatchName: item.bulkBatchName || '' }))),
+        congregation: item.congregation || congregation, manualBoundary: Boolean(item.geometryJson || item.geometry), bulkBatchId: item.bulkBatchId || '', bulkBatchName: item.bulkBatchName || '', ...(item.addressSource === 'uploaded' ? { addressSource: 'uploaded' } : {}) }))),
       territoryCount: savedTerritories.length, chunkIds, chunkCount: chunkIds.length,
       updatedByEmail: currentUser.email, createdAt: serverTimestamp(), updatedAt: serverTimestamp()
     };
@@ -2938,7 +2819,7 @@ function loadPlanRecord(id, { focus = true } = {}) {
   els.territoryPrefix.value = plan.territoryPrefix || initialPrefix(plan.congregation || 'T');
   els.boundaryName.value = plan.boundaryName || '';
   els.sourceSelect.value = plan.sourceKey && ASSESSOR_SOURCES[plan.sourceKey] ? plan.sourceKey : 'auto';
-  els.groupingMethod.value = plan.groupingMethod || 'street';
+  els.groupingMethod.value = plan.groupingMethod === 'street' ? 'street' : 'compact';
   els.residentialOnly.checked = plan.residentialOnly !== false;
   els.separateUnits.checked = Boolean(plan.separateUnits);
   const target = Number(plan.targetSize) || 30;
@@ -2960,7 +2841,7 @@ function loadPlanRecord(id, { focus = true } = {}) {
   const savedTerritoriesForPlan = decodeTerritories(plan);
   territories = savedTerritoriesForPlan.map((item, index) => {
     const geometry = decodeGeometry(item.geometryJson, item.geometry);
-    return { id: String(item.id || uniqueId('territory')), name: item.name || nextTerritoryName(index), colorIndex: Number(item.colorIndex) || index, houseIds: [...(item.houseIds || [])], geometry, manualBoundary: Boolean(geometry), bulkBatchId: item.bulkBatchId || '', bulkBatchName: item.bulkBatchName || '', congregation: item.congregation || plan.congregation };
+    return { id: String(item.id || uniqueId('territory')), name: item.name || nextTerritoryName(index), colorIndex: Number(item.colorIndex) || index, houseIds: [...(item.houseIds || [])], geometry, manualBoundary: Boolean(geometry), bulkBatchId: item.bulkBatchId || '', bulkBatchName: item.bulkBatchName || '', ...(item.addressSource === 'uploaded' ? { addressSource: 'uploaded' } : {}), congregation: item.congregation || plan.congregation };
   });
   recalculateTerritoryHouseIds();
   sessionRemovedNames = [...(plan.sessionRemovedTerritoryNames || [])];
@@ -3074,7 +2955,7 @@ async function archiveParts(record, kind) {
   return parts;
 }
 async function renderSavedTerritoryPdf(snapshot, status) {
-  const renderer = await import('./territory-flex-grouping-pdf.js?v=ribbons-20261107-1');
+  const renderer = await import('./territory-flex-grouping-pdf.js?v=uploaded-grouping-20261204-1');
   return renderer.buildTerritoryPdf(snapshot, status);
 }
 function refreshSavedPdfRecord(id, progress = () => {}) {
@@ -3152,7 +3033,7 @@ async function restoreRecoveryPackage(data, progress = () => {}) {
       sourceKey: 'manual', targetSize: 40, groupingMethod: 'street', residentialOnly: true, separateUnits: false,
       houseCount: plan.houses.length, includedHouseCount: plan.houses.filter(h => !h.avoid).length, avoidHouseCount: plan.houses.filter(h => h.avoid).length,
       territoriesJson: JSON.stringify(plan.territories.map(t => ({ id: t.id, name: t.name, colorIndex: t.colorIndex || 0,
-        houseIds: t.houseIds, geometryJson: encodeGeometry(t.geometry), manualBoundary: Boolean(t.geometry) }))),
+        houseIds: t.houseIds, geometryJson: encodeGeometry(t.geometry), manualBoundary: Boolean(t.geometry), congregation: t.congregation || plan.congregation, bulkBatchId: t.bulkBatchId || '', bulkBatchName: t.bulkBatchName || '', ...(t.addressSource === 'uploaded' ? { addressSource: 'uploaded' } : {}) }))),
       territoryCount: plan.territories.length, chunkIds, chunkCount: chunks.length,
       recoveryId: data.recoveryId, recoveryNotes: plan.recoveryNotes || '', sourcePdfNames: data.originals.map(item => item.filename),
       updatedByEmail: currentUser.email, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
@@ -3230,7 +3111,7 @@ function planGeoJson() {
   if (boundaryGeometry) features.push(turf.feature(boundaryGeometry, { recordType: 'congregation-boundary', name: clean(els.boundaryName.value), hall: selectedHall?.name, congregation: selectedCongregation }));
   for (const territory of territories) {
     const geometry = territoryGeometry(territory);
-    if (geometry) features.push(turf.feature(geometry.geometry, { recordType: 'territory', territoryId: territory.id, territoryName: territory.name, houseCount: territory.houseIds.length, bulkBatchId: territory.bulkBatchId || '', bulkBatchName: territory.bulkBatchName || '' }));
+    if (geometry) features.push(turf.feature(geometry.geometry, { recordType: 'territory', territoryId: territory.id, territoryName: territory.name, houseCount: territory.houseIds.length, bulkBatchId: territory.bulkBatchId || '', bulkBatchName: territory.bulkBatchName || '', ...(territory.addressSource === 'uploaded' ? { addressSource: 'uploaded' } : {}) }));
   }
   const territoryById = new Map(territories.map(item => [item.id, item.name]));
   for (const house of houses) features.push(turf.point([house.lng, house.lat], {
@@ -3273,7 +3154,7 @@ function hexRgb(hex) {
   return [parseInt(normalized.slice(0, 2), 16), parseInt(normalized.slice(2, 4), 16), parseInt(normalized.slice(4, 6), 16)];
 }
 function territoryHousesSorted(territory) {
-  return houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id && validMapCoordinates(house) &&
+  return houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id && territoryAllowsHouse(territory, house) && validMapCoordinates(house) &&
     (!territory.geometry || houseInsideTerritoryGeometry(house, territory.geometry))).sort(compareStreetAddresses);
 }
 function avoidHousesInsideGeometry(geometry) {
@@ -3550,7 +3431,7 @@ async function exportTerritoryPdf(territoryId = els.pdfTerritorySelect?.value) {
   if (!requireAdmin()) return;
   const territory = territories.find(item => item.id === territoryId);
   if (!territory) { toast('Choose a territory to print.', true); return; }
-  const assignedTerritoryHouses = houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id);
+  const assignedTerritoryHouses = houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id && territoryAllowsHouse(territory, house));
   const misplacedTerritoryHouses = assignedTerritoryHouses.filter(house => !validMapCoordinates(house));
   if (misplacedTerritoryHouses.length) { toast(`${misplacedTerritoryHouses.length.toLocaleString()} address location${misplacedTerritoryHouses.length === 1 ? ' needs' : 's need'} repair before this PDF can be created. Use Repair Mapped Locations in Pre-Done Address Lists.`, true); return; }
   const territoryHouses = territoryHousesSorted(territory);
@@ -3600,6 +3481,8 @@ async function exportTerritoryPdf(territoryId = els.pdfTerritorySelect?.value) {
 }
 
 function clearPlanWorkspace(resetSelection = true) {
+  if (els.automaticGroupingSource) els.automaticGroupingSource.value = 'uploaded';
+  if (els.groupingMethod) els.groupingMethod.value = 'compact';
   sessionBaseline = new Map(); sessionRemovedNames = []; meetingSessionScope = 'congregation';
   sessionAddressDuplicateRemovals = [];
   workspaceGeneration += 1;
@@ -3667,6 +3550,7 @@ function wireEvents() {
   els.importFile.addEventListener('change', () => importAddressFile(els.importFile.files?.[0]));
   els.clearHousesButton.addEventListener('click', clearHouses);
   els.autoGroupButton.addEventListener('click', automaticGrouping);
+  els.automaticGroupingSource?.addEventListener('change', updateAutomaticGroupingSource);
   els.drawTerritoryButton.addEventListener('click', drawManualTerritoryBoundary);
   els.selectAreaButton.addEventListener('click', selectArea);
   els.clearSelectionButton.addEventListener('click', () => clearSelection(true));
@@ -3805,7 +3689,7 @@ function backupComparableTerritory(item) {
   return { id: String(item.id), name: item.name, colorIndex: item.colorIndex || 0,
     houseIds: [...(item.houseIds || [])].map(String).sort(),
     geometry: decodeGeometry(item.geometryJson, item.geometry),
-    bulkBatchId: item.bulkBatchId || '', bulkBatchName: item.bulkBatchName || '' };
+    bulkBatchId: item.bulkBatchId || '', bulkBatchName: item.bulkBatchName || '', ...(item.addressSource === 'uploaded' ? { addressSource: 'uploaded' } : {}) };
 }
 async function verifyMergedBackup(id, expected) {
   const response = await getDocFromServer(doc(db, 'reviews', id));
@@ -3875,6 +3759,7 @@ async function saveLibrarySnapshot(snapshot, options = {}) {
   if (options.sessionScope && snapshot.territories.length > 400) throw new Error('This session has more than 400 territories. Divide it before saving.');
   const savedHouses = snapshot.houses.map(house => serializeHouse(snapshot.sessionScope === 'congregation' ? { ...house, congregation: house.congregation || snapshot.congregation } : house));
   const savedTerritories = JSON.parse(JSON.stringify(snapshot.territories)).map(territory => ({ ...territory, congregation: territory.congregation || snapshot.congregation }));
+  enforceTerritoryAddressSources({ houses: savedHouses, territories: savedTerritories });
   const ref = doc(collection(db, 'reviews')), id = ref.id;
   const chunks = [];
   for (let start = 0; start < savedHouses.length; start += FIRESTORE_HOUSE_CHUNK_SIZE) chunks.push(savedHouses.slice(start, start + FIRESTORE_HOUSE_CHUNK_SIZE));
@@ -3890,7 +3775,7 @@ async function saveLibrarySnapshot(snapshot, options = {}) {
     addressSetMode: true, addressOnlyMode: !snapshot.boundary, boundaryPreservesAddresses: true,
     boundaryJson: encodeGeometry(snapshot.boundary), boundaryName: `${hall.name} — ${snapshot.congregation}`,
     territoryPrefix: clean(els.territoryPrefix.value), sourceKey: 'manual', targetSize: targetSizeValue(),
-    residentialOnly: true, separateUnits: true, groupingMethod: 'street',
+    residentialOnly: true, separateUnits: true, groupingMethod: !options.addCongregation && els.groupingMethod?.value === 'street' ? 'street' : 'compact',
     territoriesJson: JSON.stringify(savedTerritories.map(t => ({ ...t, geometry: null,
       geometryJson: encodeGeometry(decodeGeometry(t.geometryJson, t.geometry)) }))),
     houseCount: savedHouses.length, territoryCount: savedTerritories.length,
@@ -3931,7 +3816,7 @@ async function libraryVersionPdf(version, progress, options = {}) {
     allowReviewCopy: Boolean(options.allowReviewCopy),
     readPdf: async record => readArchivePdf(record, await archiveParts(record, 'pdf')),
     buildPdf: async (snapshot, progress) => {
-      const { buildTerritoryPdf } = await import('./territory-flex-grouping-pdf.js?v=ribbons-20261107-1');
+      const { buildTerritoryPdf } = await import('./territory-flex-grouping-pdf.js?v=uploaded-grouping-20261204-1');
       return buildTerritoryPdf(snapshot, progress);
     }
   });
@@ -4064,6 +3949,7 @@ globalThis.__denverTerritoryPlannerAPI = Object.freeze({
   dedupeHouses: dedupeHouseRecords,
   pointInsideBoundary,
   recalculateTerritoryHouseIds,
+  rememberRemovedTerritories,
   render: renderAllPlanningData,
   savePlan,
   saveYourWork: saveNamedWork,

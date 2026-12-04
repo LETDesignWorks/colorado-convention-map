@@ -91,7 +91,7 @@ export function initializeAddressVisibility(api, { onChange } = {}) {
       <button id="scanBoundaryAddressesButton" type="button" class="btn primary">Scan addresses in boundary</button>
     </div>
     <p id="addressVisibilityStatus" class="address-visibility-status" role="status" aria-live="polite"></p>
-    <small id="addressVisibilityNote" class="address-visibility-note">Hiding only changes the map and address directory. Grouping, saved addresses, and PDFs still include hidden addresses. Avoid warnings remain available.</small>`;
+    <small id="addressVisibilityNote" class="address-visibility-note">Hiding only changes the map and address directory. Automatic grouping uses the Addresses to use selection and defaults to uploaded addresses only. Saved records are kept, and avoid warnings remain available.</small>`;
   mapCard.before(toolbar);
 
   const toggle = document.getElementById('toggleAutomaticAddressesButton');

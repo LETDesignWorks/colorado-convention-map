@@ -1,4 +1,6 @@
 // Saved data only. This module has no access to the editable workspace or writes.
+import { territoryAllowsHouse, territoryUsesUploadedAddresses } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+
 const text = value => String(value ?? '').trim();
 const copy = value => JSON.parse(JSON.stringify(value));
 
@@ -49,11 +51,13 @@ function assignedHouses(territory, houses) {
 }
 function makeVersion(record, territory, houses, index, source, error = '') {
   const isPdf = source !== 'plan';
+  const members = houses.filter(house => territoryAllowsHouse(territory, house));
   return {
     key: identity(record.hallId, territory, record.id, index),
     id: JSON.stringify([source, record.id, index]), source, recordId: record.id, hallId: text(record.hallId),
-    territory: { ...copy(territory), geometry: error ? null : geometry(territory) },
-    houses: copy(houses), error, congregation: text(territory.congregation || record.congregation),
+    territory: { ...copy(territory), geometry: error ? null : geometry(territory),
+      ...(territoryUsesUploadedAddresses(territory) ? { houseIds: members.filter(house => !house.avoid && house.included !== false).map(house => text(house.id)) } : {}) },
+    houses: copy(members), error, congregation: text(territory.congregation || record.congregation),
     planId: isPdf ? text(record.planId) : record.id,
     sourceName: isPdf ? record.filename || 'Saved PDF' : record.planName || 'Saved plan',
     time: savedTime(isPdf ? record.territorySavedAt || record.createdAt || record.updatedAt : record.updatedAt || record.createdAt),

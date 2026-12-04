@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 import * as turf from '@turf/turf';
 import { trimBoundaryArea, validateTrimmedBoundary, mountBoundaryTrim } from '../territories/territory-trim-tools.js';
+import { territoryAllowsHouse } from '../territories/territory-address-source.js';
 import { mountVertexRemoval } from '../territories/territory-vertex-tools.js';
 const coord = (x,y) => [-105 + x*.001,39.5 + y*.001];
 const polygon = pairs => ({type:'Polygon',coordinates:[pairs.map(p=>coord(...p))]});
@@ -88,13 +89,13 @@ test('the real saved-layer pane is hidden only during boundary editing',()=>{
 test('boundary save preserves every address and keeps outside homes as unassigned',()=>{
  const main=fs.readFileSync('territories/app-main.js','utf8');const code=main.slice(main.indexOf('function applyTerritoryBoundaryAssignments('),main.indexOf('function boundaryChangeSummary('));
  const home=(id,x,y,extra={})=>({id,lng:coord(x,y)[0],lat:coord(x,y)[1],included:true,avoid:false,territoryId:'24',...extra});
- const context={houses:[home('inside',2,2),home('tail',-3,.4),home('avoid',-3,.4,{avoid:true,included:false,territoryId:null,avoidTerritoryId:'24'}),home('other',9,1,{territoryId:'25'})],territories:[{id:'24',geometry:tail},{id:'25',geometry:rect(8,0,10,2)}],geometryObject:g=>g,JSON};
+ const context={houses:[home('inside',2,2),home('tail',-3,.4),home('avoid',-3,.4,{avoid:true,included:false,territoryId:null,avoidTerritoryId:'24'}),home('other',9,1,{territoryId:'25'})],territories:[{id:'24',geometry:tail},{id:'25',geometry:rect(8,0,10,2)}],geometryObject:g=>g,territoryAllowsHouse,JSON};
  context.includedAddressesInsideGeometry=g=>context.houses.filter(h=>h.included&&!h.avoid&&turf.booleanPointInPolygon(turf.point([h.lng,h.lat]),g));context.recalculateTerritoryHouseIds=()=>{};vm.createContext(context);vm.runInContext(code,context);
  context.applyTerritoryBoundaryAssignments('24',trimBoundaryArea(tail,cut,turf).geometry);assert.equal(context.houses.length,4);assert.equal(context.houses[0].territoryId,'24');assert.equal(context.houses[1].territoryId,null);assert.equal(context.houses[2].avoid,true);assert.equal(context.houses[3].territoryId,'25');
 });
 test('potential reassignment requires consent before applying a boundary',()=>{
  const main=fs.readFileSync('territories/app-main.js','utf8'),code=main.slice(main.indexOf('function confirmBoundaryEditUpdate('),main.indexOf('function announceBoundaryUpdate('));let asked='';
- const context={turf,validateTrimmedBoundary,toast(){},confirm:msg=>(asked=msg,false),houses:[{id:'1',included:true,avoid:false,territoryId:'24'}],includedAddressesInsideGeometry:()=>[],Set};vm.createContext(context);vm.runInContext(code,context);assert.equal(context.confirmBoundaryEditUpdate('24',body),false);assert.match(asked,/kept, not deleted/);
+ const context={turf,validateTrimmedBoundary,territoryAllowsHouse,territories:[],toast(){},confirm:msg=>(asked=msg,false),houses:[{id:'1',included:true,avoid:false,territoryId:'24'}],includedAddressesInsideGeometry:()=>[],Set};vm.createContext(context);vm.runInContext(code,context);assert.equal(context.confirmBoundaryEditUpdate('24',body),false);assert.match(asked,/kept, not deleted/);
 });
 test('integration publishes edited geometry and native saves retain every multipart component',()=>{
  const main=fs.readFileSync('territories/app-main.js','utf8'),layer=fs.readFileSync('territories/saved-territories-layer.js','utf8');

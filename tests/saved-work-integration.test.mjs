@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../territories/saved-work-model.js';
+import { enforceTerritoryAddressSources } from '../territories/territory-address-source.js';
 import { congregationKey } from '../territories/meeting-session-model.js';
 import { isUploadedAddress, isAutomaticAddress } from '../territories/address-visibility.js';
 const root = new URL('../', import.meta.url);
@@ -28,7 +29,7 @@ function harness(options = {}) {
     stored.set(base.id, copy(base)); stored.set('previous-work-houses', { id: 'previous-work-houses', recordType: 'territory-plan-chunk', planId: base.id, houses: copy(oldHouses) });
   }
   const context = {
-    ...model, congregationKey, console, JSON, Number, String, Boolean, Set, Map, Date,
+    ...model, congregationKey, enforceTerritoryAddressSources, console, JSON, Number, String, Boolean, Set, Map, Date,
     setTimeout: () => 1, clearTimeout() {},
     selectedHall: { id: '21', name: 'Test Hall', address: '1 Public Rd' }, selectedCongregation: 'Test Congregation',
     houses: [house('1', 't1'), house('2', 't2'), house('3', null, { avoid: true, included: false })],
@@ -82,6 +83,20 @@ test('ordinary plan and PDF saves retain congregation ownership and reject mixed
   h.context.territories[0].congregation = 'Another Congregation';
   assert.equal(await h.save({ saveYourWork: true }), null);
   assert.equal(JSON.stringify([...h.stored]), before, 'An ordinary save cannot publish another congregation’s territory');
+});
+test('ordinary saves retain uploaded-only territory rules without dropping background addresses', async () => {
+  const h = harness();
+  h.context.territories[0].addressSource = 'uploaded';
+  h.context.houses[0].bulkImported = true;
+  h.context.houses[1].territoryId = 't1';
+  const id = await h.save({ saveYourWork: true });
+  const record = h.stored.get(id), homes = model.readPlanAddresses({ ...record, id }, h.stored);
+  const territory = model.readPlanTerritories(record).find(item => item.id === 't1');
+  assert.equal(territory.addressSource, 'uploaded');
+  assert.deepEqual(territory.houseIds, ['1']);
+  assert.equal(homes.length, 3);
+  assert.equal(homes.find(home => home.id === '2').territoryId, null);
+  assert.equal(homes.find(home => home.id === '3').avoid, true);
 });
 test('subsequent saves never share address chunks or overwrite earlier work', async () => {
   const h = harness({ existing: true }); const before = JSON.stringify([...h.stored]);

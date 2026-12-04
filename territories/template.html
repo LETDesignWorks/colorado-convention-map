@@ -245,12 +245,20 @@
           </div>
         </div>
         <div class="field">
+          <label for="automaticGroupingSource">Addresses to use</label>
+          <select id="automaticGroupingSource">
+            <option value="uploaded" selected>Uploaded addresses only (recommended)</option>
+            <option value="all">All included addresses — uploads and other loaded homes</option>
+          </select>
+          <small id="automaticGroupingSourceSummary" role="status">Only mapped addresses from your uploaded lists will be used. Automatically loaded homes stay outside these territories.</small>
+        </div>
+        <div class="field">
           <label for="groupingMethod">Automatic grouping method</label>
           <select id="groupingMethod">
-  <option value="street" selected>Sequential street blocks (recommended)</option>
-  <option value="compact">Compact proximity groups</option>
+  <option value="compact" selected>Nearby homes (recommended)</option>
+  <option value="street">Nearby street blocks</option>
 </select>
-<small>Sequential mode keeps house numbers in order on a continuous street run. Long streets are divided into adjacent number blocks; short streets are combined only with the closest available run. Every automatic territory should still be reviewed for roads, gates, apartments, terrain, and safe access.</small>
+<small>Groups homes by their map locations and keeps each territory close together, up to your target size. Separated neighborhoods can form smaller territories. Nearby street blocks also favors street continuity. Review the outlines for roads, gates, and walking access.</small>
         </div>
         <div class="button-grid">
           <button class="btn primary admin-control" id="autoGroupButton" type="button">Create Automatic Territories</button>

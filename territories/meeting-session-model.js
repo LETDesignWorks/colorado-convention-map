@@ -1,5 +1,6 @@
 import { previewBackupMerge, nameKey, clone, stable } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
-import { suppressRemovedAddresses } from './boundary-address-duplicates.js?v=address-controls-20261202-1';
+import { suppressRemovedAddresses } from './boundary-address-duplicates.js?v=uploaded-grouping-20261204-1';
+import { territoryAllowsHouse, territoryUsesUploadedAddresses, enforceTerritoryAddressSources } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
 
 const id = value => String(value ?? '');
 const named = territory => nameKey(territory.name) || `ID:${id(territory.id)}`;
@@ -96,10 +97,10 @@ function sourceFromVersion(version, destination) {
   for (const home of houses) {
     if (destination.sessionScope === 'congregation') home.congregation = destination.congregation;
     if (home.avoid) { home.included = false; home.territoryId = null; home.avoidTerritoryId = territory.id; }
-    else if (home.included !== false) home.territoryId = territory.id;
+    else if (home.included !== false) home.territoryId = territoryAllowsHouse(territory, home) ? territory.id : null;
   }
-  return { id: version.id, label: territory.name, hallId: destination.hallId,
-    congregation: destination.congregation, houses, territories: [territory] };
+  return enforceTerritoryAddressSources({ id: version.id, label: territory.name, hallId: destination.hallId,
+    congregation: destination.congregation, houses, territories: [territory] });
 }
 function checkedMerge(target, source, preferCurrent = false) {
   let result = previewBackupMerge(target, source);
@@ -116,7 +117,7 @@ function checkedMerge(target, source, preferCurrent = false) {
   if (result.conflicts.length) {
     throw new Error(`The session has conflicting territory assignments: ${result.conflicts.slice(0, 3).map(c => c.title).join('; ')}. Review these with Add to this location before saving. Nothing has been overwritten.`);
   }
-  return result.draft;
+  return enforceTerritoryAddressSources(result.draft);
 }
 // The editable session wins over historical copies. An explicit version selection
 // replaces just that named territory; every address and restrictive flag survives.
@@ -129,7 +130,7 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
     if (selected && !belongsToCongregation(selected, workspace.congregation)) throw new Error('This territory belongs to another congregation. Select its congregation before opening it.');
     groups = filterCongregationGroups(groups, workspace.congregation);
   }
-  let result = clone(workspace);
+  let result = enforceTerritoryAddressSources(clone(workspace));
   // A deliberate removal must also suppress matching copies from an older base.
   const liveKeysAtStart = new Set(workspace.territories.flatMap(removalKeys));
   const removed = new Set((workspace.removedTerritoryNames || []).filter(key => !liveKeysAtStart.has(key)));
@@ -137,7 +138,7 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
   // A full editable session already contains the base. Replaying it would undo
   // explicit duplicate removals (especially reviewed, different map pins).
   if (base && !['meeting-place', 'congregation'].includes(workspace.sessionScope)) {
-    const retainedBase = clone(suppressRemovedAddresses(base, workspace.addressDuplicateRemovals)), removedIds = new Set(retainedBase.territories.filter(t => isRemoved(t, removed)).map(t => id(t.id)));
+    const retainedBase = enforceTerritoryAddressSources(clone(suppressRemovedAddresses(base, workspace.addressDuplicateRemovals))), removedIds = new Set(retainedBase.territories.filter(t => isRemoved(t, removed)).map(t => id(t.id)));
     retainedBase.territories = retainedBase.territories.filter(t => !removedIds.has(id(t.id)));
     retainedBase.houses.forEach(h => { if (removedIds.has(id(h.territoryId))) h.territoryId = null; if (removedIds.has(id(h.avoidTerritoryId))) h.avoidTerritoryId = null; });
     result = checkedMerge(result, { ...retainedBase, id: base.id || 'session-base', label: 'Complete saved location' }, true);
@@ -189,7 +190,7 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
     assertCongregationWorkspace(result);
   }
   result.sessionScope = scoped ? 'congregation' : 'meeting-place'; result.editId = null; result.editing = false;
-  return result;
+  return enforceTerritoryAddressSources(result);
 }
 
 function smallHash(text) { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
@@ -205,7 +206,7 @@ export function workspaceTerritoryVersions(workspace, turf) {
   }
   return workspace.territories.map(territory => {
     const tid = id(territory.id), shape = geometry(territory);
-    const members = byTerritory.get(tid) || [];
+    const members = (byTerritory.get(tid) || []).filter(house => territoryAllowsHouse(territory, house));
     const relevantAvoids = avoids.filter(home => {
       if (shape && turf?.booleanPointInPolygon) {
         try { return turf.booleanPointInPolygon(turf.point([Number(home.lng), Number(home.lat)]), turf.feature(shape)); } catch { return false; }
@@ -215,7 +216,8 @@ export function workspaceTerritoryVersions(workspace, turf) {
     return { key: JSON.stringify([id(workspace.hallId), tid]), id: JSON.stringify(['session', workspace.generation, tid, smallHash(stable([territory, members, relevantAvoids]))]),
       source: 'session', recordId: '', planId: workspace.currentPlanId || '', hallId: id(workspace.hallId),
       congregation: territory.congregation || workspace.congregation, sourceName: 'Current meeting-place session',
-      time: 0, pdfRecord: null, error: '', territory: { ...territory, geometry: shape }, houses: [...members, ...relevantAvoids] };
+      time: 0, pdfRecord: null, error: '', territory: { ...territory, geometry: shape,
+        ...(territoryUsesUploadedAddresses(territory) ? { houseIds: members.map(house => id(house.id)) } : {}) }, houses: [...members, ...relevantAvoids] };
   });
 }
 export function withSessionTerritories(groups, workspace, turf) {

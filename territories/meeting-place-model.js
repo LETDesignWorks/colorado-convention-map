@@ -1,4 +1,4 @@
-import { currentWorkFor, workKey, workTime } from './saved-work-model.js?v=congregation-workspaces-20261204-1';
+import { currentWorkFor, workKey, workTime } from './saved-work-model.js?v=uploaded-grouping-20261204-1';
 const text = value => String(value ?? '').trim();
 const copy = value => JSON.parse(JSON.stringify(value));
 export const geometryValue = value => value?.type === 'Feature' ? value.geometry : value;

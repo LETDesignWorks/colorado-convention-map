@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import * as turf from '@turf/turf';
 import { jsPDF } from 'jspdf';
+import { territoryAllowsHouse } from '../territories/territory-address-source.js';
 import { createSavedPdfView } from '../territories/saved-pdf-view.js';
 import { scopePdfAddresses, duplicatePdfIssues, addPdfReviewPages, stampPdfReview } from '../territories/pdf-boundary-scope.js';
 import { buildReviewedVersionPdf, preparePdfAddressSnapshot } from '../territories/pdf-address-review.js';
@@ -139,7 +140,7 @@ test('review appendix paginates long records without clipping the footer',()=>{
 test('production renderer builds a review PDF for a clipped tail without altering any source record',async()=>{
  const source=fs.readFileSync('territories/territory-flex-grouping-pdf.js','utf8');const start=source.indexOf('export async function buildTerritoryPdf(');const end=source.indexOf('\nasync function generateTerritoryPdf(',start);const code=source.slice(start,end).replace('export async function','async function');
  const s=snapshot([home('1'),home('2',{lat:39.56}),home('3',{avoid:true,included:false,territoryId:null,lat:39.56})]),before=JSON.stringify(s),mapCalls=[];
- const context={createJsPdfRibbons:doc=>drawRibbons(doc,{ribbonAssets}),preparePdfAddressSnapshot,scopePdfAddresses,duplicatePdfIssues,addPdfReviewPages,stampPdfReview,JSON,sortedByAddress:h=>h,validCoordinates:options.isMapped,pdfHouseNumber:options.houseNumber,territoryGeometry:t=>t.geometry,geometryRings:g=>g.coordinates,pointInsideGeometry:options.contains,
+ const context={territoryAllowsHouse,createJsPdfRibbons:doc=>drawRibbons(doc,{ribbonAssets}),preparePdfAddressSnapshot,scopePdfAddresses,duplicatePdfIssues,addPdfReviewPages,stampPdfReview,JSON,sortedByAddress:h=>h,validCoordinates:options.isMapped,pdfHouseNumber:options.houseNumber,territoryGeometry:t=>t.geometry,geometryRings:g=>g.coordinates,pointInsideGeometry:options.contains,
   globalThis:{jspdf:{jsPDF}},LOGO_URL:'test',imageCanvasData:async()=>'',buildStreetMapImage:async(t,h,a)=>{mapCalls.push([h.map(x=>x.id),a.map(x=>x.id)]);return{dataUrl:'test-map'};},loadNearbyCoffee:async()=>({shops:[]}),sleepFrame:async()=>{},
   drawTerritoryMapPage:(doc,logo,t,h,a,map,hall,congregation,label)=>{doc.text(label,1,1.4);doc.text(`${h.length} homes`,1,1.7);},addAddressListPages:(doc,logo,t,h)=>{doc.addPage();doc.text(h.map(x=>x.address),1,1.4);},addAvoidPages(){},pdfHeader(){},drawNearbyCoffeePage(){},pdfFooter(){},clean:v=>String(v||'').trim(),PDF_LAYOUT_VERSION};
  vm.createContext(context);vm.runInContext(code+'\nthis.build=buildTerritoryPdf;',context);const built=await context.build(s,{});assert.equal(JSON.stringify(s),before);assert.equal(built.reviewCopy,true);assert.match(built.filename,/-REVIEW.pdf$/);assert.equal(built.reviewIssues.length,2);assert.equal(built.snapshot.houses.length,1);assert.equal(mapCalls.length,2);assert.ok(mapCalls.every(([h,a])=>h.length===1&&a.length===0));
