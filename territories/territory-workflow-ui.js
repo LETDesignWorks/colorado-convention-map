@@ -1,6 +1,7 @@
 import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
-const VERSION = 'territories-20261012-24';
+import { congregationTerritoryPrefix } from './congregation-names.js?v=congregation-organize-20261204-2';
+const VERSION = 'congregation-organize-20261204-2';
 const LOGO_URL = new URL('../assets/denver-2027-territory-logo.png', import.meta.url).href;
 const MODE_KEY = 'denver2027-territory-workflow-mode';
 const MODE_BOUNDARY = 'boundary';
@@ -13,6 +14,7 @@ let map = null;
 let activeMode = MODE_ALL;
 let prefixWasManuallyEdited = false;
 let lastAutoPrefix = '';
+let lastPrefixContext = '';
 let pdfBusy = false;
 
 const clean = value => String(value ?? '').trim();
@@ -155,20 +157,8 @@ function setWorkflowMode(mode, remember = false) {
   }
 }
 
-function congregationInitials(name) {
-  const ignored = new Set(['THE', 'OF', 'AND', 'SPANISH', 'ENGLISH', 'CONGREGATION', 'DENVER', 'COLORADO', 'CO', 'USA']);
-  const words = clean(name).replace(/\([^)]*\)/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).filter(word => !ignored.has(word.toUpperCase()));
-  const code = words.slice(0, 2).map(word => word[0].toUpperCase()).join('');
-  return code || 'T';
-}
 function hallPrefix() {
-  const hall = selectedHall();
-  if (!hall) return congregationInitials(selectedCongregation());
-  let marker = clean(hall.markerLabel || hall.number || 'KH').toUpperCase().replace(/[^A-Z0-9]+/g, '');
-  if (/^\d+$/.test(marker)) marker = `K${marker}`;
-  if (!marker) marker = 'KH';
-  const congregation = congregationInitials(selectedCongregation());
-  return `${marker}-${congregation}`.slice(0, 12).replace(/-+$/g, '');
+  return congregationTerritoryPrefix(selectedHall(), selectedCongregation());
 }
 function addPrefixNote() {
   const input = document.getElementById('territoryPrefix');
@@ -178,31 +168,35 @@ function addPrefixNote() {
   note.textContent = 'Automatically based on the selected Hall and congregation. You may edit it at any time.';
   input.insertAdjacentElement('afterend', note);
   input.addEventListener('input', () => {
+    lastPrefixContext = JSON.stringify([clean(selectedHall()?.id), selectedCongregation().replace(/\s+/g, ' ').toUpperCase()]);
     prefixWasManuallyEdited = clean(input.value) !== lastAutoPrefix;
   });
 }
-function updateAutoPrefix(force = false) {
+function updateAutoPrefix() {
   const input = document.getElementById('territoryPrefix');
   if (!input) return;
   const next = hallPrefix();
+  const context = JSON.stringify([clean(selectedHall()?.id), selectedCongregation().replace(/\s+/g, ' ').toUpperCase()]);
+  if (context !== lastPrefixContext) { prefixWasManuallyEdited = false; lastPrefixContext = context; }
+  const current = clean(input.value).toUpperCase();
   const savedPlanLoaded = Boolean(api?.getCurrentPlanId?.());
-  const canUpdate = force || (!savedPlanLoaded && (!prefixWasManuallyEdited || !clean(input.value) || clean(input.value) === lastAutoPrefix));
+  // Main owns context changes and restored prefixes. Delayed enhancement
+  // refreshes may fill an automatic default, but must not replace custom work.
+  const automatic = !current || current === 'T' || current === next || current === lastAutoPrefix;
+  const canUpdate = !current || (!savedPlanLoaded && !prefixWasManuallyEdited && automatic);
   if (!canUpdate) return;
+  const changed = current !== next;
   input.value = next;
   input.dataset.autoPrefix = 'true';
   lastAutoPrefix = next;
   prefixWasManuallyEdited = false;
-  const bulk = document.getElementById('bulkPrefix');
-  if (bulk && (!clean(bulk.value) || bulk.dataset.autoPrefix === 'true' || /^T$/i.test(clean(bulk.value)))) {
-    bulk.value = next;
-    bulk.dataset.autoPrefix = 'true';
-  }
+  if (changed) input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 function wirePrefix() {
   addPrefixNote();
-  document.getElementById('hallSelect')?.addEventListener('change', () => setTimeout(() => updateAutoPrefix(true), 0));
-  document.getElementById('congregationSelect')?.addEventListener('change', () => setTimeout(() => updateAutoPrefix(true), 0));
-  setTimeout(() => updateAutoPrefix(false), 50);
+  document.getElementById('hallSelect')?.addEventListener('change', () => setTimeout(updateAutoPrefix, 0));
+  document.getElementById('congregationSelect')?.addEventListener('change', () => setTimeout(updateAutoPrefix, 0));
+  setTimeout(updateAutoPrefix, 50);
 }
 
 function mapPoint(item, meanLat) {
@@ -296,20 +290,15 @@ function groupingSummary(groups) {
   return { median, widest };
 }
 function ensureRadiusOptions() {
-  const main = document.getElementById('groupingMethod');
-  if (main && !main.querySelector('option[value="radius"]')) {
-    main.insertAdjacentHTML('afterbegin', '<option value="radius">Nearby homes by radius (recommended)</option>');
-    main.value = 'radius';
-    const note = document.createElement('small');
-    note.className = 'nearby-grouping-note';
-    note.textContent = 'Nearby-radius mode balances the selected number of homes while minimizing the distance from each territory’s center. This prevents one automatic territory from jumping across distant streets or neighborhoods.';
-    main.insertAdjacentElement('afterend', note);
+  // The shared grouping flow enforces uploaded-address and congregation scope.
+  // Retire the older radius option, including values left by a cached extension.
+  for (const id of ['groupingMethod', 'bulkMethod']) {
+    const select = document.getElementById(id);
+    if (!select) continue;
+    select.querySelectorAll('option[value="radius"]').forEach(option => option.remove());
+    if (!['compact', 'street'].includes(select.value)) select.value = 'compact';
   }
-  const bulk = document.getElementById('bulkMethod');
-  if (bulk && !bulk.querySelector('option[value="radius"]')) {
-    bulk.insertAdjacentHTML('afterbegin', '<option value="radius">Nearby homes by radius (recommended)</option>');
-    bulk.value = 'radius';
-  }
+  document.querySelectorAll('.nearby-grouping-note').forEach(note => note.remove());
 }
 function nextName(prefix, used, sequence) {
   let number = sequence;
@@ -392,8 +381,6 @@ function createBulkRadiusTerritories(event) {
 }
 function wireGroupingOverrides() {
   ensureRadiusOptions();
-  document.getElementById('autoGroupButton')?.addEventListener('click', createMainRadiusTerritories, true);
-  document.getElementById('bulkGroup')?.addEventListener('click', createBulkRadiusTerritories, true);
 }
 
 function geometryForTerritory(territory, houses) {
@@ -655,7 +642,7 @@ function interceptPdf(event) {
 function refreshEnhancements() {
   moveAvoidSection();
   ensureRadiusOptions();
-  updateAutoPrefix(false);
+  updateAutoPrefix();
   applyWorkflowMode();
 }
 async function initialize() {

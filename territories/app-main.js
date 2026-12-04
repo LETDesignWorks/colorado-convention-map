@@ -2962,7 +2962,7 @@ async function archiveParts(record, kind) {
   return parts;
 }
 async function renderSavedTerritoryPdf(snapshot, status) {
-  const renderer = await import('./territory-flex-grouping-pdf.js?v=congregation-organize-20261204-1');
+  const renderer = await import('./territory-flex-grouping-pdf.js?v=congregation-organize-20261204-2');
   return renderer.buildTerritoryPdf(snapshot, status);
 }
 function refreshSavedPdfRecord(id, progress = () => {}) {
@@ -3957,7 +3957,7 @@ async function libraryVersionPdf(version, progress, options = {}) {
     allowReviewCopy: Boolean(options.allowReviewCopy),
     readPdf: async record => readArchivePdf(record, await archiveParts(record, 'pdf')),
     buildPdf: async (snapshot, progress) => {
-      const { buildTerritoryPdf } = await import('./territory-flex-grouping-pdf.js?v=congregation-organize-20261204-1');
+      const { buildTerritoryPdf } = await import('./territory-flex-grouping-pdf.js?v=congregation-organize-20261204-2');
       return buildTerritoryPdf(snapshot, progress);
     }
   });

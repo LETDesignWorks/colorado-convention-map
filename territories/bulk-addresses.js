@@ -1,6 +1,6 @@
 import { groupNearbyHomes } from './proximity-grouping.js?v=congregation-organize-20261204-1';
 import { rowsFromGrid, rowsFromText } from './bulk-address-parser.js?v=congregation-organize-20261204-1';
-import { congregationTerritoryPrefix, nextAvailableTerritoryName } from './congregation-names.js?v=congregation-organize-20261204-1';
+import { congregationTerritoryPrefix, nextAvailableTerritoryName } from './congregation-names.js?v=congregation-organize-20261204-2';
 
 const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 const GEOCODE_LIMIT = 5;
@@ -9,6 +9,7 @@ let api, map, pending = [], unresolved = [], activeBatchId = '', manualDrawer = 
 let autoWorksetName = '', worksetNameManuallyEdited = false;
 let activeContextKey = '', pendingContextKey = '', readSequence = 0;
 let activePrefixSource = '', activePrefixPlanId = '';
+let manualPrefixContext = '', manualPrefixValue = '';
 
 const clean = value => String(value ?? '').trim();
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
@@ -22,16 +23,43 @@ function contextReady(){const context=selectedContext();return Boolean(context.h
 function requireContext(){const context=selectedContext();if(!context.hall||!context.congregation){toast('Select the Kingdom Hall and congregation in Area Setup before importing the CSV address list.',true);return null;}return context;}
 function useBoundary(){return el.mode?.value==='boundary';}
 function suggestedWorksetName(context=selectedContext()){return [clean(context.hall?.name||context.hall?.markerLabel||context.hall?.number||''),context.congregation].filter(Boolean).join(' — ');}
-function suggestedPrefix(context=selectedContext()){return clean(api?.getTerritoryPrefix?.()).toUpperCase()||congregationTerritoryPrefix(context.hall,context.congregation);}
+function legacyPrefixes(context){
+  // Recognize old generated defaults only; never change saved territory names.
+  const ignored=new Set(['THE','OF','AND','SPANISH','ENGLISH','CONGREGATION','DENVER','COLORADO','CO','USA']);
+  const words=clean(context.congregation).replace(/\([^)]*\)/g,'').split(/[^A-Za-z0-9]+/).filter(Boolean).filter(word=>!ignored.has(word.toUpperCase()));
+  const initials=length=>words.slice(0,length).map(word=>word[0].toUpperCase()).join('')||'T';
+  let marker=clean(context.hall?.markerLabel||context.hall?.number||'KH').toUpperCase().replace(/[^A-Z0-9]+/g,'');
+  if(/^\d+$/.test(marker))marker=`K${marker}`;
+  return ['T',initials(3),`${marker||'KH'}-${initials(2)}`.slice(0,12).replace(/-+$/g,'')];
+}
+function suggestedPrefix(context=selectedContext()){
+  const current=clean(api?.getTerritoryPrefix?.()).toUpperCase(),fallback=congregationTerritoryPrefix(context.hall,context.congregation);
+  // Saved prefixes have no provenance flag distinguishing a custom choice from
+  // an older automatic default. Preserve them; reviewed organization creates
+  // fresh prefixes explicitly when the user separates congregation work.
+  if(current&&api?.getCurrentPlanId?.())return current;
+  if(current&&manualPrefixContext===contextKey(context)&&manualPrefixValue===current)return current;
+  return !current||legacyPrefixes(context).includes(current)?fallback:current;
+}
 function refreshPrefix(context,nextKey){
   if(!el.prefix)return;
-  const source=suggestedPrefix(context),planId=String(api?.getCurrentPlanId?.()||'');
+  const current=clean(api?.getTerritoryPrefix?.()).toUpperCase(),planId=String(api?.getCurrentPlanId?.()||'');
+  const changedContext=Boolean(activeContextKey&&nextKey!==activeContextKey);
+  let source=suggestedPrefix(context);
+  if(changedContext&&(!planId||planId===activePrefixPlanId))source=congregationTerritoryPrefix(context.hall,context.congregation);
+  if(current&&source!==current)api?.setTerritoryPrefix?.(source);
   if(nextKey!==activeContextKey||source!==activePrefixSource||planId!==activePrefixPlanId||!clean(el.prefix.value))el.prefix.value=source;
   activePrefixSource=source;activePrefixPlanId=planId;
 }
 function updatePrefix(){
-  api?.setTerritoryPrefix?.(clean(el.prefix.value).toUpperCase());
+  manualPrefixContext=contextKey();manualPrefixValue=clean(el.prefix.value).toUpperCase();
+  api?.setTerritoryPrefix?.(manualPrefixValue);
   activePrefixSource=suggestedPrefix();
+  const main=globalThis.document?.getElementById?.('territoryPrefix');
+  if(main&&manualPrefixValue)main.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function recordMainPrefixEdit(){
+  manualPrefixContext=contextKey();manualPrefixValue=clean(api?.getTerritoryPrefix?.()).toUpperCase();refreshContext();
 }
 function refreshContext(){
   const context=selectedContext(), nextKey=contextKey(context), suggested=suggestedWorksetName(context);
@@ -325,7 +353,7 @@ function wire(){
   el.name.addEventListener('input',()=>{worksetNameManuallyEdited=clean(el.name.value)!==autoWorksetName;el.name.dataset.autoWorksetName=worksetNameManuallyEdited?'false':'true';});
   el.prefix.addEventListener('input',updatePrefix);
   const mainPrefix=document.getElementById('territoryPrefix');
-  mainPrefix?.addEventListener('input',refreshContext);mainPrefix?.addEventListener('change',refreshContext);
+  mainPrefix?.addEventListener('input',recordMainPrefixEdit);mainPrefix?.addEventListener('change',refreshContext);
   el.read.onclick=readList;el.import.onclick=importList;el.mode.onchange=refreshContext;el.download.onclick=downloadUnresolved;
   el.batch.onchange=()=>{activeBatchId=el.batch.value;refresh();if(el.focus.checked){resetFocus();setTimeout(()=>{focus();zoom();},0);}};
   el.focus.onchange=()=>el.focus.checked?(focus(),zoom()):resetFocus();

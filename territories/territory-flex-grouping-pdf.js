@@ -1,4 +1,5 @@
 import { territoryAllowsHouse } from './territory-address-source.js?v=congregation-organize-20261204-1';
+import { congregationTerritoryPrefix } from './congregation-names.js?v=congregation-organize-20261204-2';
 import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
 import { scopePdfAddresses, duplicatePdfIssues, addPdfReviewPages, stampPdfReview } from './pdf-boundary-scope.js?v=ribbons-20261107-1';
@@ -9,7 +10,7 @@ import { compareStreetAddresses, drawStreetAddressColumns } from './street-addre
 import { layoutStreetCallouts, drawStreetCallouts } from './pdf-street-callouts.js?v=territories-20261017-31';
 import { loadNearbyCoffee, drawNearbyCoffeePage } from './nearby-coffee.js?v=ribbons-20261107-1';
 
-const FLEX_VERSION = 'congregation-organize-20261204-1';
+const FLEX_VERSION = 'congregation-organize-20261204-2';
 const LOGO_URL = new URL('../assets/denver-2027-territory-logo.png', import.meta.url).href;
 const ROUND_LOGO_URL = LOGO_URL;
 const TILE_SIZE = 256;
@@ -40,14 +41,7 @@ function validCoordinates(item) {
 function selectedHall() { return planner?.getSelectedHall?.() || null; }
 function selectedCongregation() { return clean(planner?.getSelectedCongregation?.()); }
 function hallPrefix() {
-  const hall = selectedHall();
-  const congregation = selectedCongregation();
-  const ignored = new Set(['THE', 'OF', 'AND', 'SPANISH', 'ENGLISH', 'CONGREGATION', 'DENVER', 'COLORADO', 'CO', 'USA']);
-  const words = congregation.replace(/\([^)]*\)/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).filter(word => !ignored.has(word.toUpperCase()));
-  const congregationCode = words.slice(0, 2).map(word => word[0].toUpperCase()).join('') || 'T';
-  let marker = clean(hall?.markerLabel || hall?.number || 'KH').toUpperCase().replace(/[^A-Z0-9]+/g, '');
-  if (/^\d+$/.test(marker)) marker = `K${marker}`;
-  return `${marker || 'KH'}-${congregationCode}`.slice(0, 12).replace(/-+$/g, '');
+  return congregationTerritoryPrefix(selectedHall(), selectedCongregation());
 }
 function houseBatchIds(house) {
   const values = Array.isArray(house?.bulkBatchIds) ? house.bulkBatchIds.map(String).filter(Boolean) : [];

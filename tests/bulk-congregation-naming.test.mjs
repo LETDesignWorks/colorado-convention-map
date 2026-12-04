@@ -34,9 +34,9 @@ function harness({ congregation = 'Northglenn', territories = [], houses = [] } 
   context.refreshContext();
   return { context, elements, territories, messages, prompts,
     mainPrefix: () => mainPrefix,
-    switchTo(value, nextHall = hall) {
+    switchTo(value, nextHall = hall, stalePrefix = null) {
       congregation = value; hall = nextHall; planId = '';
-      mainPrefix = congregationTerritoryPrefix(hall, congregation);
+      mainPrefix = stalePrefix ?? congregationTerritoryPrefix(hall, congregation);
       context.refreshContext();
     },
     restore(prefix, id) { mainPrefix = prefix; planId = id; context.refreshContext(); },
@@ -68,6 +68,40 @@ test('a saved plan restores its own prefix and a custom bulk prefix is available
   assert.equal(h.elements.prefix.value, ' es-custom ');
   h.restore('ES-OTHER', 'plan-b');
   assert.equal(h.elements.prefix.value, 'ES-OTHER');
+});
+
+test('bulk rejects a prior congregation prefix left in the main field during a switch', () => {
+  const h = harness();
+  h.switchTo('Eastlake Spanish - Thornton', undefined, 'K17-N');
+  assert.equal(h.elements.prefix.value, 'KH17-ES');
+  assert.equal(h.mainPrefix(), 'KH17-ES');
+  h.context.refreshContext();
+  assert.equal(h.elements.prefix.value, 'KH17-ES');
+});
+
+test('known unsaved legacy defaults are upgraded before bulk adopts them', () => {
+  const h = harness({ congregation: 'Eastlake Spanish - Thornton' });
+  for (const old of ['K17-ET', 'ET', 'T']) {
+    h.restore(old, '');
+    assert.equal(h.elements.prefix.value, 'KH17-ES');
+    assert.equal(h.mainPrefix(), 'KH17-ES');
+  }
+});
+
+test('saved custom prefixes survive even when they match an older generated default', () => {
+  const h = harness({ congregation: 'Eastlake Spanish - Thornton' });
+  for (const prefix of ['K17-ET', 'ET', 'N', 'T', 'EAST-CUSTOM']) {
+    h.restore(prefix, `saved-${prefix}`);
+    assert.equal(h.elements.prefix.value, prefix);
+    assert.equal(h.mainPrefix(), prefix);
+  }
+});
+
+test('an explicitly edited prefix stays custom even when it matches a legacy default', () => {
+  const h = harness({ congregation: 'Eastlake Spanish - Thornton' });
+  h.editBulk('ET'); h.context.refreshContext();
+  assert.equal(h.elements.prefix.value, 'ET');
+  assert.equal(h.mainPrefix(), 'ET');
 });
 
 test('bulk grouping uses free names within the selected congregation and keeps legacy names reserved', () => {

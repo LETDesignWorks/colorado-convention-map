@@ -153,6 +153,25 @@ function assertSavedRows(actual,expected,message){
 async function ready(){
   await page.waitForFunction(only=>window.__denverTerritoryPlannerAPI?.isAdmin() && window.seedAddressControlsTest && (only || window.__denverDuplicateReview?.scanBoundary) && document.getElementById('toggleAutomaticAddressesButton') && document.getElementById('hallAddressSaveButton') && __denverTerritoryPlannerAPI.getSavedRecordsStatus()==='ready',visibilityOnly,{timeout:45000});
 }
+async function assertSettledPrefixes(expected,{startup=false}={}){
+  await page.waitForFunction(()=>document.getElementById('territoryWorkflowCard') && document.getElementById('bulkPrefix') && document.querySelector('.prefix-auto-note'));
+  // Workflow and flexible-grouping enhancements schedule refreshes through
+  // 3.5 seconds after initialization; assert after the last delayed writer.
+  await page.waitForTimeout(startup?3700:250);
+  const assertBoth=async phase=>{
+    assert.equal(await page.locator('#territoryPrefix').inputValue(),expected,`Main prefix stays ${expected} ${phase}`);
+    assert.equal(await page.locator('#bulkPrefix').inputValue(),expected,`Workset prefix stays ${expected} ${phase}`);
+    for(const selector of ['#groupingMethod','#bulkMethod']){
+      assert.equal(await page.locator(`${selector} option[value="radius"]`).count(),0,`Obsolete all-address radius grouping stays unavailable ${phase}`);
+      assert.ok(['compact','street'].includes(await page.locator(selector).inputValue()),`Shared uploaded-aware grouping remains selected ${phase}`);
+    }
+    assert.equal(await page.locator('#automaticGroupingSource').inputValue(),'uploaded',`Delayed enhancements preserve the uploaded-only default ${phase}`);
+  };
+  await assertBoth('after initialization and selection settle');
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('territory-planner:data')));
+  await page.waitForTimeout(250);
+  await assertBoth('after a subsequent planner data refresh');
+}
 async function scan(){
   await page.locator('#scanBoundaryAddressesButton').click();
   await page.waitForFunction(()=>document.querySelector('#duplicateScanResults [data-duplicate-group]'));
@@ -397,6 +416,7 @@ try{
   await page.locator('#hallSelect').selectOption('17');await page.locator('#congregationSelect').selectOption(legacyEast);
   await page.waitForFunction(()=>addressControlsTestState().planId==='legacy-east-mixed');
   state=await readState();assert.equal(state.territories.length,2);assert.equal(state.houses.length,4);
+  await assertSettledPrefixes('KH17-ES',{startup:true});
   const unsavedLegacyHome=home('legacy-unsaved-unmapped','704 Pending Example St, Example City, CO 80000',null,'',
     {territoryId:null,source:'Imported CSV / GeoJSON',notes:'Unsaved shared-session note must survive recovery'});
   await page.evaluate(row=>addUnsavedLegacyCaptureTest(row),unsavedLegacyHome);
@@ -434,9 +454,11 @@ try{
   state=await readState();assert.equal(state.congregation,legacyEast);assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);assert.equal(state.boundary,null);
   const eastResetPlan=state.planId;assert.ok(eastResetPlan && eastResetPlan!=='legacy-east-mixed');
   assert.equal(state.territoryPrefix,'KH17-ES');
+  await assertSettledPrefixes('KH17-ES');
   await page.locator('#congregationSelect').selectOption(legacyNorth);
   await page.waitForFunction(()=>addressControlsTestState().territories.some(t=>t.name==='KH17-NG-01'));
   state=await readState();assert.equal(state.territoryPrefix,'KH17-NG');assert.equal(state.territories.length,1);
+  await assertSettledPrefixes('KH17-NG');
   assert.deepEqual(state.houses.map(h=>h.id).sort(),[...northHomes,northAvoid].map(h=>h.id).sort());
   assert.equal(state.houses.find(h=>h.id==='legacy-north-home-1').notes,'Keep this earlier Northglenn note');
   assert.equal(state.houses.find(h=>h.id==='legacy-north-home-2').unit,'2');
@@ -447,6 +469,7 @@ try{
   await page.locator('#hallSelect').selectOption('17');await page.locator('#congregationSelect').selectOption(legacyEast);
   await page.waitForFunction(id=>addressControlsTestState().planId===id,eastResetPlan);
   state=await readState();assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);assert.equal(state.boundary,null,'An earlier approved boundary cannot undo the reset');
+  await assertSettledPrefixes('KH17-ES',{startup:true});
   await page.getByRole('button',{name:'Expand all',exact:true}).click();
   promptAnswer='Eastlake empty restart';await page.locator('#savePlanButton').click();
   await page.waitForFunction(id=>addressControlsTestState().planId && addressControlsTestState().planId!==id,eastResetPlan);
@@ -464,6 +487,23 @@ try{
   assertSavedRows(state.territories,northSeparated.territories,'Northglenn territory naming and membership stay separate');
   await page.locator('#congregationSelect').selectOption(legacyEast);
   await page.waitForFunction(id=>addressControlsTestState().planId===id,savedEmptyPlan);
+  await page.locator('#territoryPrefix').fill('ES-CUSTOM');
+  await assertSettledPrefixes('ES-CUSTOM');
+  await page.locator('#bulkPrefix').fill('ES-SAVED');
+  await assertSettledPrefixes('ES-SAVED');
+  promptAnswer='Eastlake custom prefix';await page.locator('#savePlanButton').click();
+  await page.waitForFunction(id=>addressControlsTestState().planId && addressControlsTestState().planId!==id,savedEmptyPlan);
+  const customPrefixPlan=(await readState()).planId;
+  await page.locator('#congregationSelect').selectOption(legacyNorth);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,northSeparated.planId);
+  await assertSettledPrefixes('KH17-NG');
+  await page.locator('#congregationSelect').selectOption(legacyEast);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,customPrefixPlan);
+  await assertSettledPrefixes('ES-SAVED');
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('17');await page.locator('#congregationSelect').selectOption(legacyEast);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,customPrefixPlan);
+  await assertSettledPrefixes('ES-SAVED',{startup:true});
   const recoveryId=await page.evaluate(owner=>__addressControlsIsolatedStore.read().find(([path,record])=>path.startsWith('reviews/') && record.organizationBackup && record.congregation===owner && record.territoryCount===2 && record.houseCount===5)?.[0].split('/').at(-1),legacyEast);
   assert.ok(recoveryId,'The full mixed legacy capture, including unsaved rows, has a recovery backup');
   assert.equal(await page.evaluate(id=>__denverTerritoryPlannerAPI.loadPlanRecord(id,{focus:false}),recoveryId),true);
@@ -574,7 +614,7 @@ try{
   assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
   await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
   assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
-  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','legacy mixed congregation ownership repair','failed final organization publish leaves all source plans and current edits intact','unsaved shared legacy capture and unmapped coordinates retained in recovery','reviewed location-17 congregation naming','Eastlake reset keeps Northglenn homes units notes and do-not-call flags','empty reset and cleared boundary survive reload and save','retired history stays out of all-congregation map','recovery backups require explicit loading','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','legacy mixed congregation ownership repair','failed final organization publish leaves all source plans and current edits intact','unsaved shared legacy capture and unmapped coordinates retained in recovery','reviewed location-17 congregation naming','delayed workflow and workset prefix agreement at location 17','delayed enhancements preserve uploaded-only grouping without obsolete radius mode','custom prefixes from both controls survive data refresh switches save and reload','Eastlake reset keeps Northglenn homes units notes and do-not-call flags','empty reset and cleared boundary survive reload and save','retired history stays out of all-congregation map','recovery backups require explicit loading','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
   await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
 }catch(error){
   await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});
