@@ -20,6 +20,11 @@
 
   <main class="workspace">
     <section class="map-column">
+      <div class="congregation-workspace-banner" role="status" aria-live="polite">
+        <strong id="congregationWorkspaceName">Select a congregation</strong>
+        <small id="congregationWorkspaceDetail">Addresses and territories are saved separately for each congregation.</small>
+        <button type="button" class="btn outline admin-control" id="openCongregationWorkspaceButton" hidden>Open separate congregation workspace</button>
+      </div>
       <div class="map-card">
         <div id="map" role="application" aria-label="Kingdom Hall, congregation boundary, residential address and territory map"></div>
         <div id="territoryBoundaryLiveCount" class="territory-boundary-live-count" hidden aria-live="polite" aria-atomic="true">
@@ -94,6 +99,13 @@
           <small id="hallDetail">Choose one of the current planning locations.</small>
         </div>
 
+        <div class="field congregation-workspace-field">
+          <label for="congregationSelect">Congregation workspace</label>
+          <select id="congregationSelect"></select>
+          <button type="button" class="btn outline admin-control" id="addCongregationButton">Add congregation at this location</button>
+          <small>Select the congregation before uploading addresses or creating territories. Each congregation keeps its own saved work and territory names.</small>
+        </div>
+
       <section class="card saved-territory-edit-card" id="savedTerritoryEditCard" aria-label="Edit saved territory" tabindex="-1" hidden>
         <span class="eyebrow">EDITING A SAVED TERRITORY</span>
         <h2 id="savedTerritoryEditName"></h2>
@@ -104,12 +116,13 @@
       </section>
 
       <section class="card saved-territories-card" id="savedTerritoriesCard" aria-label="Saved territories map layer">
-        <div class="card-heading"><div><span class="eyebrow">SAVED TERRITORIES • VIEW ONLY</span><h2>All saved territories for this meeting place</h2></div></div>
+        <div class="card-heading"><div><span class="eyebrow">SAVED TERRITORIES</span><h2>Saved territories by congregation</h2></div></div>
         <p id="savedTerritoriesHall" class="section-copy">Selected meeting place</p>
-        <button type="button" class="btn primary full" id="showAllSavedTerritories" aria-expanded="false" aria-controls="savedTerritoriesPanel" disabled>Show All Saved Territories — This Meeting Place</button>
+        <div class="field"><label for="savedCongregationView">Congregations to show</label><select id="savedCongregationView"><option value="selected">Selected congregation</option><option value="all">All congregations — view only</option></select></div>
+        <button type="button" class="btn primary full" id="showAllSavedTerritories" aria-expanded="false" aria-controls="savedTerritoriesPanel" disabled>Show Saved Territories — Selected Congregation</button>
         <button type="button" class="btn outline" id="hideSavedTerritories" hidden>Hide Saved Territories</button>
         <label class="check-row"><input type="checkbox" id="autoShowSavedTerritories"/> Automatically show saved territories when I select a meeting place</label>
-        <p class="section-copy">Includes all saved plans and PDF snapshots, across all dates and congregations. Viewing keeps your current work in place. Select a territory and choose Edit this territory to open an editable copy.</p>
+        <p class="section-copy">Addresses and territories stay with their congregation. Select a territory to edit within the selected congregation, or choose All congregations to view the meeting location's territories grouped by congregation.</p>
         <p id="savedTerritoriesStatus" class="plan-save-message" role="status" aria-live="polite">Sign in to view saved territories.</p>
         <div id="savedTerritoriesPanel" hidden>
           <p class="section-copy"><span class="saved-layer-swatch" aria-hidden="true"></span>Purple dashed outlines are saved territories. Click an outline or a territory below to inspect it. Your workspace and unsaved work stay in place.</p>
@@ -121,10 +134,6 @@
         </div>
       </section>
 
-        <div class="field">
-          <label for="congregationSelect">Congregation</label>
-          <select id="congregationSelect"></select>
-        </div>
         <div class="field">
           <label for="planName">Territory-plan name</label>
           <input id="planName" maxlength="140" placeholder="Example: Highlands Ranch — Convention Ministry Territories"/>

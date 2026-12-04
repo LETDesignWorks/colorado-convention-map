@@ -72,9 +72,9 @@ test('membership check respects polygon holes and multi-polygon components',()=>
  const polygon=turf.polygon([[[-105.03,39.56],[-104.99,39.56],[-104.99,39.6],[-105.03,39.6],[-105.03,39.56]],shape.coordinates[0]]).geometry;
  const w=workspace([home('1')],[territory('5','5',{geometry:polygon})]);assert.equal(boundaryMembership(w,'5',turf).unassigned.length,0);
 });
-test('whole meeting-place session appears once and restores across congregation selectors',()=>{
+test('legacy whole-location work stays available without overriding a congregation’s saved work',()=>{
  const plans=[{id:'s',recordType:'territory-plan',saveKind:'work',sessionScope:'meeting-place',hallId:'21',congregation:'A',updatedAt:3},{id:'b',recordType:'territory-plan',saveKind:'work',hallId:'21',congregation:'B',updatedAt:4}];
- assert.deepEqual(latestWork(plans).map(p=>p.id),['s']);assert.equal(currentWorkFor(plans,'21','B').id,'s');
+ assert.deepEqual(latestWork(plans).map(p=>p.id).sort(),['b','s']);assert.equal(currentWorkFor(plans,'21','B').id,'b');assert.equal(currentWorkFor(plans,'21','A'),null);
 });
 function serviceHarness() {
  let w=workspace([home('current','new'),home('upload'),home('avoid',null,{avoid:true,included:false})],[territory('new')]);

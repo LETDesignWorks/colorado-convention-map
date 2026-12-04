@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../territories/saved-work-model.js';
+import { congregationKey } from '../territories/meeting-session-model.js';
 import { isUploadedAddress, isAutomaticAddress } from '../territories/address-visibility.js';
 const root = new URL('../', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8');
@@ -27,7 +28,7 @@ function harness(options = {}) {
     stored.set(base.id, copy(base)); stored.set('previous-work-houses', { id: 'previous-work-houses', recordType: 'territory-plan-chunk', planId: base.id, houses: copy(oldHouses) });
   }
   const context = {
-    ...model, console, JSON, Number, String, Boolean, Set, Map, Date,
+    ...model, congregationKey, console, JSON, Number, String, Boolean, Set, Map, Date,
     setTimeout: () => 1, clearTimeout() {},
     selectedHall: { id: '21', name: 'Test Hall', address: '1 Public Rd' }, selectedCongregation: 'Test Congregation',
     houses: [house('1', 't1'), house('2', 't2'), house('3', null, { avoid: true, included: false })],
@@ -68,6 +69,19 @@ test('complete save publishes all addresses and all territories', async () => {
   const record = h.stored.get(id);
   assert.equal(record.saveKind, 'work'); assert.equal(record.houseCount, 3); assert.equal(record.territoryCount, 2); assert.equal(record.avoidHouseCount, 1);
   assert.equal(model.readPlanAddresses({ ...record, id }, h.stored).length, 3);
+});
+test('ordinary plan and PDF saves retain congregation ownership and reject mixed workspaces', async () => {
+  const h = harness(); h.context.meetingSessionScope = 'congregation';
+  const id = await h.save({ saveYourWork: true });
+  const record = h.stored.get(id);
+  assert.equal(record.sessionScope, 'congregation');
+  assert.equal(record.congregation, 'Test Congregation');
+  assert.ok(model.readPlanAddresses({ ...record, id }, h.stored).every(home => home.congregation === 'Test Congregation'));
+  assert.ok(model.readPlanTerritories(record).every(territory => territory.congregation === 'Test Congregation'));
+  const before = JSON.stringify([...h.stored]);
+  h.context.territories[0].congregation = 'Another Congregation';
+  assert.equal(await h.save({ saveYourWork: true }), null);
+  assert.equal(JSON.stringify([...h.stored]), before, 'An ordinary save cannot publish another congregation’s territory');
 });
 test('subsequent saves never share address chunks or overwrite earlier work', async () => {
   const h = harness({ existing: true }); const before = JSON.stringify([...h.stored]);
@@ -194,11 +208,11 @@ test('a complete current session never rereads its older base when upload resets
  vm.createContext(ctx);vm.runInContext(code,ctx);
  assert.equal(ctx.readSessionBase({sessionScope:'meeting-place',currentPlanId:null,hallId:'21',congregation:'Test'}),null);
 });
-test('load, capture and apply paths retain the complete-session marker; resets clear it',()=>{
+test('load, capture and apply retain scope; new workspaces default to the selected congregation',()=>{
  assert.match(actualFunction(main,'loadPlanRecord'),/meetingSessionScope = plan.sessionScope/);
  assert.match(section(main,'function sessionWorkspace() {','\nfunction captureMeetingSession'),/sessionScope: meetingSessionScope/);
  assert.match(section(main,'function applyMeetingSession(draft','\nconst meetingSessionManager'),/meetingSessionScope = draft.sessionScope/);
- assert.match(section(main,'function clearPlanWorkspace(','\nfunction '),/meetingSessionScope = ''/);
+ assert.match(section(main,'function clearPlanWorkspace(','\nfunction '),/meetingSessionScope = 'congregation'/);
 });
 
 test('save and reopen preserve uploaded/manual origins and confirmed duplicate removals', async () => {

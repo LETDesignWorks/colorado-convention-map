@@ -1,4 +1,4 @@
-import { previewBackupMerge, workspaceStamp, locationKey, stable, deletionProblem, nameKey } from './backup-merge-model.js?v=territories-20261023-50';
+import { previewBackupMerge, workspaceStamp, locationKey, stable, deletionProblem, nameKey } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
 
 // Storage and editable-map access are supplied by the signed-in planner.
 export function createBackupTools(host) {

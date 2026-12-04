@@ -1,15 +1,28 @@
 import {checkoutRoster} from './territory-checkout-model.js?v=checkout-20261023-51';
 import { scanDuplicateAddresses, cleanDuplicateAddresses, duplicateSummary, duplicateReviewWorkspace } from './address-duplicates.js?v=territories-20261023-50';
 import { scanBoundaryDuplicateAddresses, cleanBoundaryDuplicateAddresses, duplicateBoundaryGeometry, suppressRemovedAddresses } from './boundary-address-duplicates.js?v=address-controls-20261202-1';
-import { withSessionTerritories } from './meeting-session-model.js?v=territory-delete-20261202-1';
+import { withSessionTerritories, filterCongregationGroups, scopedLibraryRecords, filterCongregationSourceRecords, congregationKey, versionCongregation } from './meeting-session-model.js?v=congregation-workspaces-20261204-1';
 import { boundaryMembership, fillBoundaryMembership } from './territory-membership.js?v=territories-20261023-50';
-import { assembleMeetingSession, sessionContentStamp } from './meeting-session-model.js?v=territory-delete-20261202-1';
+import { assembleMeetingSession, sessionContentStamp } from './meeting-session-model.js?v=congregation-workspaces-20261204-1';
 import { collectSavedTerritories } from './saved-territories-model.js?v=territories-20261023-50';
-import { groupTerritoriesByName } from './backup-merge-model.js?v=territories-20261023-50';
-import { datedWorkName } from './library-management-model.js?v=territories-20261023-50';
+import { groupTerritoriesByName } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
+import { datedWorkName } from './library-management-model.js?v=congregation-workspaces-20261204-1';
 
 export function createMeetingSessionManager(host) {
   let busy = false, duplicateTicket = null, duplicateSequence = 0, boundaryUndo = null;
+  function libraryGroups(workspace, groups, records) {
+    if (workspace.sessionScope !== 'congregation') return groupTerritoriesByName(groups, records, workspace.hallId);
+    const filtered = filterCongregationGroups(groups, workspace.congregation);
+    return groupTerritoriesByName(filtered, scopedLibraryRecords(records, filtered, workspace.congregation), workspace.hallId, new Map(), workspace.congregation);
+  }
+  function assertSelectedCongregation(workspace, version) {
+    if (workspace.sessionScope === 'congregation' && version && congregationKey(versionCongregation(version)) !== congregationKey(workspace.congregation)) {
+      throw Error('This territory belongs to another congregation. Select its congregation before opening it.');
+    }
+  }
+  function sourceRecords(workspace, records) {
+    return workspace.sessionScope === 'congregation' ? filterCongregationSourceRecords(records, workspace.congregation) : records;
+  }
   function guard() {
     if (!host.isAdmin() || host.status() !== 'ready') throw new Error('Sign in and wait for saved records to finish loading. Your session has not been changed.');
   }
@@ -20,13 +33,15 @@ export function createMeetingSessionManager(host) {
   async function prepare(selected = null) {
     guard();
     const workspace = host.capture(), stamp = sessionContentStamp(workspace);
+    assertSelectedCongregation(workspace, selected);
     const records = host.records();
     const startingScope = host.context?.();
     const current = () => host.isAdmin() && (host.context ? JSON.stringify(startingScope) === JSON.stringify(host.context()) : stamp === sessionContentStamp(host.capture()));
-    const library = await collectSavedTerritories({ records, hallId: workspace.hallId, readSnapshot: host.readSnapshot, isCurrent: current });
+    const library = await collectSavedTerritories({ records: sourceRecords(workspace, records), hallId: workspace.hallId, readSnapshot: host.readSnapshot, isCurrent: current });
     if (!current() || stamp !== sessionContentStamp(host.capture())) throw new Error('Your session changed while the saved territories were loading. Nothing was replaced; try again.');
-    const groups = groupTerritoriesByName(library.groups, records, workspace.hallId);
-    const base = host.readBase?.(workspace) || null;
+    if (workspace.sessionScope === 'congregation' && library.issues.length) throw new Error('Some saved territory records for this congregation could not be read. Refresh the saved library before saving; existing work is unchanged.');
+    const groups = libraryGroups(workspace, library.groups, records);
+    const base = workspace.sessionScope === 'congregation' ? null : host.readBase?.(workspace) || null;
     const draft = assembleMeetingSession(workspace, groups, { base, selected });
     return { draft, stamp, groups, sourceVersionIds: groups.map(g => (g.versions.find(v => v.id === g.keptVersionId) || g.versions[0]).id) };
   }
@@ -46,11 +61,11 @@ export function createMeetingSessionManager(host) {
       if (workspace.editing) throw Error('Finish or cancel the current boundary edit before printing the register.');
       const hall = { ...host.hall() };
       const current = () => host.isAdmin() && stamp === sessionContentStamp(host.capture()) && duplicateRecordsUnchanged(records);
-      const library = await collectSavedTerritories({records, hallId:workspace.hallId, readSnapshot:host.readSnapshot, isCurrent:current});
+      const library = await collectSavedTerritories({records:sourceRecords(workspace, records), hallId:workspace.hallId, readSnapshot:host.readSnapshot, isCurrent:current});
       if (!current()) throw Error('The session or saved records changed while loading. Create the sheet again.');
       if (library.issues.length) throw Error('Some saved territory records could not be read. Refresh the saved territory library before printing a complete register.');
-      const groups = withSessionTerritories(groupTerritoriesByName(library.groups, records, workspace.hallId), workspace, host.turf);
-      return checkoutRoster(hall, groups, options);
+      const groups = withSessionTerritories(libraryGroups(workspace, library.groups, records), workspace, host.turf);
+      return checkoutRoster(hall, groups, workspace.sessionScope === 'congregation' ? { ...options, congregation: workspace.congregation } : options);
     });
   }
 
@@ -73,14 +88,18 @@ export function createMeetingSessionManager(host) {
   async function reviewDuplicates(version = null) {
     return run(async () => {
       guard(); const workspace=host.capture(), stamp=sessionContentStamp(workspace), records=host.records();
+      assertSelectedCongregation(workspace, version);
       if(workspace.editing) throw new Error('Finish or cancel the current boundary edit before reviewing duplicate addresses.');
       const current=()=>host.isAdmin() && stamp===sessionContentStamp(host.capture());
-      const library=await collectSavedTerritories({records,hallId:workspace.hallId,readSnapshot:host.readSnapshot,isCurrent:current});
+      const library=await collectSavedTerritories({records:sourceRecords(workspace,records),hallId:workspace.hallId,readSnapshot:host.readSnapshot,isCurrent:current});
       if(!current()||!duplicateRecordsUnchanged(records)) throw new Error('The session or saved records changed while scanning. Scan again; nothing was changed.');
       if(library.issues.length) throw new Error('Some saved territories could not be read. Refresh the saved library before doing a complete duplicate scan.');
-      const groups=withSessionTerritories(groupTerritoriesByName(library.groups,records,workspace.hallId),workspace,host.turf)
+      const groups=withSessionTerritories(libraryGroups(workspace,library.groups,records),workspace,host.turf)
         .map(group => ({ ...group, versions: group.versions.map(candidate => candidate.source === 'session' ? candidate : suppressRemovedAddresses(candidate, workspace.addressDuplicateRemovals)) }));
-      const draft=duplicateReviewWorkspace(workspace,groups,{selected:version,base:suppressRemovedAddresses(host.readBase?.(workspace)||null,workspace.addressDuplicateRemovals)});
+      const draft=duplicateReviewWorkspace(workspace,groups,{selected:version,base:workspace.sessionScope === 'congregation' ? null : suppressRemovedAddresses(host.readBase?.(workspace)||null,workspace.addressDuplicateRemovals)});
+      // The legacy review builder produces a complete meeting-place draft. Its
+      // input was congregation-filtered here, so retain that narrower scope.
+      if (workspace.sessionScope === 'congregation') draft.sessionScope = 'congregation';
       const territoryId=version ? String(version.territory.id) : null;
       const report=scanDuplicateAddresses(draft.houses,draft.territories,territoryId);
       const token=++duplicateSequence;
@@ -147,10 +166,11 @@ export function createMeetingSessionManager(host) {
       const checkedDraft = await preflightDuplicates(prepared.draft);
       if (!checkedDraft) return null;
       prepared.draft = checkedDraft;
-      const chosenName = name || await host.askName(datedWorkName(host.hall()?.name), prepared.draft);
+      const title = prepared.draft.sessionScope === 'congregation' ? `${host.hall()?.name || 'Meeting place'} — ${prepared.draft.congregation}` : host.hall()?.name;
+      const chosenName = name || await host.askName(datedWorkName(title), prepared.draft);
       if (chosenName == null || !String(chosenName).trim()) return null;
       if (prepared.stamp !== sessionContentStamp(host.capture())) throw new Error('The session changed before saving. Review it and save again.');
-      const planId = await host.saveSnapshot(prepared.draft, { kind: 'work', sessionScope: 'meeting-place',
+      const planId = await host.saveSnapshot(prepared.draft, { kind: 'work', sessionScope: prepared.draft.sessionScope,
         name: String(chosenName).trim(), sourceVersionIds: prepared.sourceVersionIds });
       if (!planId) throw new Error('The complete session was not confirmed saved. Keep this page open and try again.');
       const unchanged = host.isAdmin() && prepared.stamp === sessionContentStamp(host.capture());
@@ -197,6 +217,7 @@ export function createMeetingSessionManager(host) {
       }
       const current = host.capture(), stamp = sessionContentStamp(current);
       if (String(current.hallId) !== String(version.hallId)) throw new Error('The meeting place changed. No assignments were changed.');
+      assertSelectedCongregation(current, version);
       const review = boundaryMembership(current, version.territory.id, host.turf);
       const count = review.assigned.length + review.unassigned.length + review.conflicts.length;
       const summary = `${version.territory.name}: ${count} visitable loaded addresses inside the boundary. ${review.assigned.length} already assigned; ${review.unassigned.length} unassigned; ${review.conflicts.length} assigned to another territory. ${review.avoids.length} avoid and ${review.excluded.length} excluded addresses stay excluded.`;

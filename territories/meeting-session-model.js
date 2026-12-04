@@ -1,4 +1,4 @@
-import { previewBackupMerge, nameKey, clone, stable } from './backup-merge-model.js?v=territories-20261023-50';
+import { previewBackupMerge, nameKey, clone, stable } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
 import { suppressRemovedAddresses } from './boundary-address-duplicates.js?v=address-controls-20261202-1';
 
 const id = value => String(value ?? '');
@@ -6,6 +6,55 @@ const named = territory => nameKey(territory.name) || `ID:${id(territory.id)}`;
 const removalKeys = territory => [named(territory), `ID:${id(territory.id)}`];
 const isRemoved = (territory, removed) => removalKeys(territory).some(key => removed.has(key));
 const defaultVersion = group => group.versions.find(version => version.id === group.keptVersionId) || group.versions[0];
+export const congregationKey = value => nameKey(value);
+export const versionCongregation = version => String(version?.territory?.congregation || version?.congregation || '').trim();
+const belongsToCongregation = (version, congregation) => congregationKey(versionCongregation(version)) === congregationKey(congregation);
+
+// Filter before name grouping: different congregations may each have Territory 1.
+export function filterCongregationGroups(groups, congregation) {
+  return groups.flatMap(group => {
+    const versions = (group.versions || []).filter(version => belongsToCongregation(version, congregation));
+    if (!versions.length) return [];
+    const keptVersionId = versions.some(version => version.id === group.keptVersionId) ? group.keptVersionId : '';
+    const retained = { ...group, versions, keptVersionId };
+    if (group.alternatives) retained.alternatives = filterCongregationGroups(group.alternatives, congregation);
+    if (group.nameBucket != null) retained.nameBucket = named(defaultVersion(retained).territory);
+    if (!versions.some(version => version.key === group.key)) retained.key = versions[0].key || group.key;
+    if (group.keptVersionId && !keptVersionId) retained.nameChoiceSaved = false;
+    return [retained];
+  });
+}
+export function scopedLibraryRecords(records, groups, congregation) {
+  const versions = groups.flatMap(group => group.versions || []);
+  const versionIds = new Set(versions.map(version => version.id));
+  const territoryKeys = new Set([...groups.map(group => group.key), ...versions.map(version => version.key)]);
+  return new Map([...records].filter(([, record]) => {
+    if (record.recordType !== 'territory-name-choice') return true;
+    if (record.congregation) return congregationKey(record.congregation) === congregationKey(congregation);
+    return record.versionId ? versionIds.has(record.versionId) : territoryKeys.has(record.territoryKey);
+  }));
+}
+export function filterCongregationSourceRecords(records, congregation) {
+  const selected = congregationKey(congregation);
+  return new Map([...records].filter(([, record]) => {
+    if (!['territory-plan', 'territory-pdf'].includes(record.recordType)) return true;
+    if (congregationKey(record.congregation) === selected) return true;
+    // Only a deliberately combined legacy snapshot may contain territories
+    // owned by a congregation other than its original plan owner.
+    if (record.recordType !== 'territory-plan' || record.sessionScope !== 'meeting-place') return false;
+    try {
+      const territories = record.territoriesJson ? JSON.parse(record.territoriesJson) : record.territories;
+      return Array.isArray(territories) && territories.some(territory => congregationKey(territory.congregation || record.congregation) === selected);
+    } catch { return false; }
+  }));
+}
+function assertCongregationWorkspace(workspace) {
+  const congregation = congregationKey(workspace.congregation);
+  if ((workspace.territories || []).some(territory => territory.congregation && congregationKey(territory.congregation) !== congregation)
+    || (workspace.houses || []).some(house => house.congregation && congregationKey(house.congregation) !== congregation)) {
+    throw new Error('This workspace contains another congregation’s addresses or territories. Open that congregation separately before saving. Existing saved work is unchanged.');
+  }
+}
 function geometry(territory) {
   let value = territory.geometry || territory.geometryJson || null;
   if (typeof value === 'string') value = JSON.parse(value);
@@ -37,11 +86,15 @@ function sourceFromVersion(version, destination) {
     throw new Error(`“${version.territory?.name || 'Territory'}” has incomplete saved data. Review its versions before saving the session.`);
   }
   if (id(version.hallId) !== id(destination.hallId)) throw new Error('A territory belongs to another meeting place. Use the backup merge review to copy it first.');
+  if (destination.sessionScope === 'congregation' && !belongsToCongregation(version, destination.congregation)) {
+    throw new Error('This territory belongs to another congregation. Select its congregation before opening it.');
+  }
   const territory = clone(version.territory);
   territory.id = id(territory.id); territory.geometry = geometry(territory); delete territory.geometryJson;
   territory.congregation = territory.congregation || version.congregation || destination.congregation;
   const houses = clone(version.houses);
   for (const home of houses) {
+    if (destination.sessionScope === 'congregation') home.congregation = destination.congregation;
     if (home.avoid) { home.included = false; home.territoryId = null; home.avoidTerritoryId = territory.id; }
     else if (home.included !== false) home.territoryId = territory.id;
   }
@@ -70,6 +123,12 @@ function checkedMerge(target, source, preferCurrent = false) {
 export function assembleMeetingSession(workspace, groups, { base = null, selected = null } = {}) {
   if (!workspace.hallId || !workspace.congregation) throw new Error('Select a meeting place and congregation first.');
   if (workspace.editing) throw new Error('Finish or cancel the boundary drawing before saving the session.');
+  const scoped = workspace.sessionScope === 'congregation';
+  if (scoped) {
+    assertCongregationWorkspace(workspace);
+    if (selected && !belongsToCongregation(selected, workspace.congregation)) throw new Error('This territory belongs to another congregation. Select its congregation before opening it.');
+    groups = filterCongregationGroups(groups, workspace.congregation);
+  }
   let result = clone(workspace);
   // A deliberate removal must also suppress matching copies from an older base.
   const liveKeysAtStart = new Set(workspace.territories.flatMap(removalKeys));
@@ -77,7 +136,7 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
   if (base && id(base.hallId) !== id(workspace.hallId)) throw new Error('The saved base belongs to another meeting place.');
   // A full editable session already contains the base. Replaying it would undo
   // explicit duplicate removals (especially reviewed, different map pins).
-  if (base && workspace.sessionScope !== 'meeting-place') {
+  if (base && !['meeting-place', 'congregation'].includes(workspace.sessionScope)) {
     const retainedBase = clone(suppressRemovedAddresses(base, workspace.addressDuplicateRemovals)), removedIds = new Set(retainedBase.territories.filter(t => isRemoved(t, removed)).map(t => id(t.id)));
     retainedBase.territories = retainedBase.territories.filter(t => !removedIds.has(id(t.id)));
     retainedBase.houses.forEach(h => { if (removedIds.has(id(h.territoryId))) h.territoryId = null; if (removedIds.has(id(h.avoidTerritoryId))) h.avoidTerritoryId = null; });
@@ -125,7 +184,11 @@ export function assembleMeetingSession(workspace, groups, { base = null, selecte
   }
   const retainedKeys = new Set(result.territories.flatMap(removalKeys));
   result.removedTerritoryNames = [...removed].filter(key => !retainedKeys.has(key));
-  result.sessionScope = 'meeting-place'; result.editId = null; result.editing = false;
+  if (scoped) {
+    result.houses.forEach(house => { house.congregation ||= workspace.congregation; });
+    assertCongregationWorkspace(result);
+  }
+  result.sessionScope = scoped ? 'congregation' : 'meeting-place'; result.editId = null; result.editing = false;
   return result;
 }
 
@@ -156,17 +219,20 @@ export function workspaceTerritoryVersions(workspace, turf) {
   });
 }
 export function withSessionTerritories(groups, workspace, turf) {
+  const scoped = workspace.sessionScope === 'congregation';
   const removed = new Set(workspace.removedTerritoryNames || []);
   const dirty = new Set(workspace.dirtyTerritoryIds || workspace.territories.map(t => id(t.id)));
   // A name group can include history from different territory IDs. Use the same
   // kept/default version as saving so unrelated current territories stay visible.
   const output = groups.filter(group => {
     const version = defaultVersion(group);
+    if (scoped && version && !belongsToCongregation(version, workspace.congregation)) return true;
     return !removed.has(group.nameBucket) && version && !isRemoved(version.territory, removed);
   }).map(group => ({ ...group, versions: [...group.versions] }));
   for (const version of workspaceTerritoryVersions(workspace, turf)) {
     const bucket = named(version.territory);
-    const group = output.find(g => g.nameBucket === bucket || g.versions.some(v => id(v.territory.id) === id(version.territory.id)));
+    const group = output.find(g => (!scoped || belongsToCongregation(defaultVersion(g), workspace.congregation))
+      && (g.nameBucket === bucket || g.versions.some(v => id(v.territory.id) === id(version.territory.id))));
     if (group) {
       if (dirty.has(id(version.territory.id))) {
         group.versions = [version, ...group.versions.filter(v => v.source !== 'session')];

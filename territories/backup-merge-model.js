@@ -191,15 +191,30 @@ export function previewBackupMerge(target, source, decisions = {}) {
     stats: { addresses: houses.length, added: houses.length - target.houses.length, duplicates, territories: territories.length,
       avoids: houses.filter(h => h.avoid).length, unassigned: houses.filter(h => !h.avoid && h.included !== false && !h.territoryId).length } };
 }
-export function groupTerritoriesByName(groups, records, hallId, overrides = new Map()) {
+export function nameChoiceMatchesCongregation(choice, congregation, versions = []) {
+  const wanted = nameKey(congregation);
+  if (!wanted) return true; // Explicit legacy whole-hall review.
+  if (text(choice.congregation)) return nameKey(choice.congregation) === wanted;
+  // Older choices had no congregation. Honor one only when its chosen version
+  // (or legacy territory key) is actually part of this congregation's history.
+  const owned = versions.filter(version => nameKey(version.territory?.congregation || version.congregation) === wanted);
+  if (choice.versionId) return owned.some(version => version.id === choice.versionId);
+  return Boolean(choice.territoryKey) && owned.some(version => version.key === choice.territoryKey);
+}
+export function groupTerritoriesByName(groups, records, hallId, overrides = new Map(), congregation = '') {
+  const wanted = nameKey(congregation);
+  const scoped = wanted ? groups.map(group => ({ ...group, versions: group.versions.filter(version =>
+    nameKey(version.territory?.congregation || version.congregation) === wanted) })).filter(group => group.versions.length) : groups;
+  const scopedVersions = scoped.flatMap(group => group.versions.map(version => ({ ...version, key: version.key || group.key })));
   const preferences = new Map();
   for (const record of records.values()) {
     if (record.deletedAt || record.recordType !== 'territory-name-choice' || text(record.hallId) !== text(hallId)) continue;
-    const key = record.normalizedName, old = preferences.get(key);
+    if (!nameChoiceMatchesCongregation(record, congregation, scopedVersions)) continue;
+    const key = nameKey(record.normalizedName), old = preferences.get(key);
     if (!old || savedTime(record) > savedTime(old) || (savedTime(record) === savedTime(old) && text(record.id).localeCompare(text(old.id)) > 0)) preferences.set(key, record);
   }
   const buckets = new Map();
-  for (const group of groups) {
+  for (const group of scoped) {
     const key = nameKey(group.versions[0]?.territory.name) || `unnamed:${group.key}`;
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(group);
@@ -229,8 +244,9 @@ export function deletionProblem(record, records, currentPlanId, pendingSources =
   const preferences = new Map();
   for (const choice of records.values()) {
     if (choice.deletedAt || choice.recordType !== 'territory-name-choice' || String(choice.hallId) !== String(record.hallId)) continue;
-    const old = preferences.get(choice.normalizedName);
-    if (!old || savedTime(choice) > savedTime(old) || (savedTime(choice) === savedTime(old) && String(choice.id).localeCompare(String(old.id)) > 0)) preferences.set(choice.normalizedName, choice);
+    const key = JSON.stringify([nameKey(choice.congregation), nameKey(choice.normalizedName)]);
+    const old = preferences.get(key);
+    if (!old || savedTime(choice) > savedTime(old) || (savedTime(choice) === savedTime(old) && String(choice.id).localeCompare(String(old.id)) > 0)) preferences.set(key, choice);
   }
   for (const choice of preferences.values()) {
     try { if (JSON.parse(choice.versionId || 'null')?.[1] === record.id) return 'This backup holds a kept territory version. Choose a different version before removing it.'; } catch { /* Older choices did not store a version ID. */ }

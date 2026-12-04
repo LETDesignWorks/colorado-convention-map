@@ -249,3 +249,5 @@ button,input,select,textarea{font:inherit}.app{min-height:100vh}
 .saved-territory-edit-card:focus{outline:3px solid #a1cbb8;outline-offset:3px}
 .saved-territory-edit-card .button-row{margin-bottom:10px}
 @media print{.saved-territory-edit-card{display:none!important}}
+
+.congregation-workspace-banner{display:grid;gap:5px;padding:12px 14px;margin-bottom:12px;border:1px solid #a9cbbd;border-radius:12px;background:#edf8f2;color:#174d3a}.congregation-workspace-banner strong{font-size:15px}.congregation-workspace-banner small{font-size:12px;line-height:1.45}.congregation-workspace-banner .btn{justify-self:start;white-space:normal}.congregation-workspace-field .btn{margin-top:6px;white-space:normal}.saved-congregation-heading{margin:12px 0 4px;font-size:13px;color:#305f49}

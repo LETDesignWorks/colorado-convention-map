@@ -27,7 +27,7 @@ const output = resolve(process.env.ADDRESS_CONTROLS_QA_OUTPUT || resolve(root, '
 await mkdir(output, { recursive: true });
 const storeModule = `
 const key = 'isolated-territory-address-controls-test';
-const hall = {name:'Browser QA Meeting',address:'1 Example Plaza',lat:39.581,lng:-104.939,congregations:['Browser QA Congregation'],markerLabel:'QA',customLocation:true};
+const hall = {name:'Browser QA Meeting',address:'1 Example Plaza',lat:39.581,lng:-104.939,congregations:['Browser QA Congregation','Second QA Congregation'],markerLabel:'QA',customLocation:true};
 let store = new Map(JSON.parse(localStorage.getItem(key) || 'null') || [['halls/qa-meeting',hall]]), listeners = [];
 const clone = value => value == null ? value : structuredClone(value);
 const documentSnapshot = ref => ({id:ref.id,metadata:{fromCache:false,hasPendingWrites:false},exists:()=>store.has(ref.path),data:()=>clone(store.get(ref.path))});
@@ -61,15 +61,15 @@ export const writeBatch = () => {const operations=[]; return {set(ref,data,optio
 export const setDoc = async (ref,data,options) => {const batch=writeBatch();batch.set(ref,data,options);await batch.commit();};
 export const deleteDoc = async ref => {store.delete(ref.path);notify();};
 export const runTransaction = async (_db,callback) => {const batch=writeBatch();const value=await callback({...batch,get:getDoc});await batch.commit();return value;};
-window.__addressControlsIsolatedStore = {read:()=>clone([...store])};
+window.__addressControlsIsolatedStore = {read:()=>clone([...store]),reset:()=>{store=new Map([['halls/qa-meeting',clone(hall)]]);notify();}};
 `;
 const testHooks = `
 window.seedAddressControlsTest = data => {
   clearPlanWorkspace(false);
-  restoreHallAndCongregation('qa-meeting','Browser QA Congregation');
+  restoreHallAndCongregation('qa-meeting',data.congregation || 'Browser QA Congregation');
   houses=structuredClone(data.houses); territories=structuredClone(data.territories);
   boundaryGeometry=structuredClone(data.geometry); boundaryPreservesAddresses=true;
-  currentPlanId=null; meetingSessionScope='meeting-place'; els.planName.value='Address Controls Browser QA';
+  currentPlanId=null; meetingSessionScope=data.sessionScope || 'congregation'; els.planName.value='Address Controls Browser QA';
   boundaryGroup.clearLayers();
   if(boundaryGeometry)L.geoJSON(boundaryGeometry).addTo(boundaryGroup);
   recalculateTerritoryHouseIds(); rememberMeetingSessionBaseline();
@@ -80,6 +80,7 @@ window.addressControlsTestState = () => ({
   houses:structuredClone(houses),territories:structuredClone(territories),
   markers:[...houseMarkers.keys()].sort(),directory:[...els.houseList.querySelectorAll('[data-house-id]')].map(row=>row.dataset.houseId).sort(),
   selected:[...selectedHouseIds],planId:currentPlanId,boundary:structuredClone(boundaryGeometry),
+  congregation:selectedCongregation,sessionScope:meetingSessionScope,
   editingTerritory:activeTerritoryEditId,editLayerCount:territoryEditGroup?.getLayers().length || 0,
   removedTerritoryNames:[...sessionRemovedNames]
 });
@@ -104,8 +105,8 @@ const context = await browser.newContext({viewport:{width:1440,height:1000},igno
 const page = await context.newPage();
 const pageErrors=[], blockedServices=[], dialogs=[];
 page.on('pageerror',error=>pageErrors.push(error.message));
-let acceptDialogs = true;
-page.on('dialog',async dialog=>{dialogs.push(dialog.message());if(acceptDialogs)await dialog.accept(dialog.type()==='prompt'?'Address Controls Browser QA':undefined);else await dialog.dismiss();});
+let acceptDialogs = true, promptAnswer = 'Address Controls Browser QA';
+page.on('dialog',async dialog=>{dialogs.push(dialog.message());if(acceptDialogs)await dialog.accept(dialog.type()==='prompt'?promptAnswer:undefined);else await dialog.dismiss();});
 await page.route('**/*',async route=>{
   const request=route.request(), url=new URL(request.url());
   if(url.origin===baseUrl)return route.continue();
@@ -132,6 +133,15 @@ const homes=[
 const fixture={houses:homes,geometry,territories:[{id:'qa-1',name:'Browser QA Territory',geometry,manualBoundary:true,colorIndex:0,houseIds:homes.filter(h=>h.territoryId==='qa-1').map(h=>h.id)}]};
 const readState=()=>page.evaluate(()=>addressControlsTestState());
 const waitRender=()=>page.waitForTimeout(180);
+function assertSavedRows(actual,expected,message){
+  assert.deepEqual(actual.map(row=>row.id).sort(),expected.map(row=>row.id).sort(),message);
+  for(const row of expected){
+    const loaded=actual.find(item=>item.id===row.id);
+    // Loading adds standard defaults to sparse fixture rows. Every authored
+    // value must survive, and the ID comparison above rejects extra rows.
+    assert.deepEqual(Object.fromEntries(Object.keys(row).map(key=>[key,loaded[key]])),row,message);
+  }
+}
 async function ready(){
   await page.waitForFunction(only=>window.__denverTerritoryPlannerAPI?.isAdmin() && window.seedAddressControlsTest && (only || window.__denverDuplicateReview?.scanBoundary) && document.getElementById('toggleAutomaticAddressesButton') && document.getElementById('hallAddressSaveButton') && __denverTerritoryPlannerAPI.getSavedRecordsStatus()==='ready',visibilityOnly,{timeout:45000});
 }
@@ -208,10 +218,13 @@ try{
   await page.setViewportSize({width:390,height:844});await waitRender();
   await page.locator('#deleteEditingTerritoryButton').scrollIntoViewIfNeeded();
   assert.ok(await page.locator('#deleteEditingTerritoryButton').evaluate(button=>{const bounds=button.getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Delete Territory fits the mobile viewport');
-  assert.ok(await page.locator('#deleteEditingTerritoryButton').evaluate(button=>{
+  // The editing toast briefly overlays the map after opening the editor. Wait
+  // for the real hit target instead of depending on the toast timer's phase.
+  await page.waitForFunction(()=>{
+    const button=document.getElementById('deleteEditingTerritoryButton');
     const box=button.getBoundingClientRect(), toolbar=document.getElementById('territoryEditActions').getBoundingClientRect();
     return box.top>=toolbar.top && box.bottom<=toolbar.bottom && button.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
-  }),'The complete mobile Delete button is visible above map controls and attribution');
+  },null,{timeout:10000});
   await page.screenshot({path:resolve(output,'mobile-delete-territory.png')});
   acceptDialogs=false;await page.locator('#deleteEditingTerritoryButton').click();await waitRender();
   state=await readState();
@@ -226,8 +239,9 @@ try{
   assert.deepEqual(state.houses,released,'Deletion retains all addresses and Do Not Visit flags');
   assert.ok(state.removedTerritoryNames.includes('BROWSER QA TERRITORY'));
   await page.waitForFunction(()=>!document.querySelector('#savedTerritoriesList [data-saved-index]'));
+  const beforeDeletionSave=(await readState()).planId;
   await page.locator('#saveChosenLocationSet').click();
-  await page.waitForFunction(()=>document.getElementById('savedLibrarySetStatus')?.textContent.includes('Complete session saved'));
+  await page.waitForFunction(previous=>addressControlsTestState().planId && addressControlsTestState().planId!==previous,beforeDeletionSave);
   assert.equal((await readState()).territories.length,0,'Saving cannot restore the historical territory');
   await page.reload({waitUntil:'domcontentloaded'});await ready();
   await page.locator('#hallSelect').selectOption('qa-meeting');
@@ -238,6 +252,109 @@ try{
   await page.locator('#showAllSavedTerritories').click();
   await page.waitForFunction(()=>document.getElementById('savedTerritoriesStatus')?.textContent.includes('SAVE YOUR WORK'));
   assert.equal(await page.locator('#savedTerritoriesList [data-saved-index]').count(),0,'Historical library versions stay out of the deleted session');
+
+  // Start the congregation checks with a fresh fake store. No real addresses,
+  // records, GIS services, or geocoding requests are used by this browser test.
+  await page.evaluate(()=>__addressControlsIsolatedStore.reset());
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.setViewportSize({width:1440,height:1000});
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.locator('#congregationSelect').selectOption('Browser QA Congregation');
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  const csvHeader='TerritoryID,TerritoryNumber,Category,Number,Street,ApartmentNumber,Suburb,PostalCode,State,Notes';
+  const csvRows=Array.from({length:326},(_,i)=>`qa-${Math.floor(i/22)},${Math.floor(i/22)+1},Residential,${1000+Math.floor(i/160)},Example ${String(i%160).padStart(3,'0')} Street,,Example City,80000,CO,`);
+  const syntheticCsv=[csvHeader,...csvRows].join('\n');
+  await page.locator('#bulkPaste').fill(syntheticCsv);
+  await page.locator('#bulkRead').click();
+  await page.waitForFunction(()=>document.getElementById('bulkPreview')?.textContent.includes('326 unique addresses ready'));
+  assert.equal(await page.locator('#bulkImport').isDisabled(),false);
+  assert.equal((await readState()).houses.length,0,'Reading the CSV only previews its addresses');
+  await page.locator('#congregationSelect').selectOption('Second QA Congregation');await waitRender();
+  assert.equal((await readState()).congregation,'Second QA Congregation');
+  assert.equal(await page.locator('#bulkPreview').isVisible(),false,'A pending preview cannot move to another congregation');
+  assert.equal(await page.locator('#bulkImport').isDisabled(),true);
+  assert.equal(await page.locator('#bulkPaste').inputValue(),'');
+
+  const firstCongregation='Browser QA Congregation',secondCongregation='Second QA Congregation';
+  const firstHomes=[
+    home('first-home','500 Shared Example Street, Example City, CO 80000',39.581,-104.939,{territoryId:'first-territory',source:'Imported CSV / GeoJSON'}),
+    home('first-unassigned','502 First Example Street, Example City, CO 80000',39.5812,-104.939,{territoryId:null,source:'Imported CSV / GeoJSON'}),
+    home('first-avoid','504 First Example Street, Example City, CO 80000',39.5814,-104.939,{territoryId:null,avoidTerritoryId:'first-territory',avoid:true,included:false,source:'Imported CSV / GeoJSON'})
+  ];
+  const firstFixture={congregation:firstCongregation,houses:firstHomes,geometry,territories:[{
+    id:'first-territory',name:'T-01',congregation:firstCongregation,geometry,manualBoundary:true,colorIndex:0,houseIds:['first-home']
+  }]};
+  await page.evaluate(data=>seedAddressControlsTest(data),firstFixture);await waitRender();
+  const firstSaved=await page.evaluate(()=>__denverTerritoryPlannerAPI.meetingSessionManager.save('First congregation work'));
+  assert.ok(firstSaved);const firstSavedState=await readState();
+  assert.equal(firstSavedState.sessionScope,'congregation');
+  assert.equal(firstSavedState.congregation,firstCongregation);assert.equal(firstSavedState.territories.length,1);
+  await page.locator('#congregationSelect').selectOption(secondCongregation);
+  await page.waitForFunction(()=>addressControlsTestState().congregation==='Second QA Congregation');await waitRender();
+  state=await readState();assert.equal(state.houses.length,0,'A new congregation starts with its own empty address set');assert.equal(state.territories.length,0);
+  const secondHomes=[
+    home('second-home','500 Shared Example Street, Example City, CO 80000',39.581,-104.939,{territoryId:'second-territory',source:'Imported CSV / GeoJSON'}),
+    home('second-unassigned','502 Second Example Street, Example City, CO 80000',39.582,-104.938,{territoryId:null,source:'Imported CSV / GeoJSON'})
+  ];
+  const secondFixture={congregation:secondCongregation,houses:secondHomes,geometry,territories:[{
+    id:'second-territory',name:'T-01',congregation:secondCongregation,geometry,manualBoundary:true,colorIndex:1,houseIds:['second-home']
+  }]};
+  await page.evaluate(data=>seedAddressControlsTest(data),secondFixture);await waitRender();
+  const secondSaved=await page.evaluate(()=>__denverTerritoryPlannerAPI.meetingSessionManager.save('Second congregation work'));
+  assert.ok(secondSaved);assert.notEqual(secondSaved,firstSaved);
+  const secondSavedState=await readState();
+  assert.equal(secondSavedState.sessionScope,'congregation');assert.equal(secondSavedState.territories.length,1);
+  assert.deepEqual(secondSavedState.houses.map(h=>h.id).sort(),['second-home','second-unassigned']);
+  assert.equal(secondSavedState.territories[0].name,'T-01','Both congregations may use the same territory number');
+
+  await page.locator('#congregationSelect').selectOption(firstCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,firstSaved);
+  state=await readState();assert.equal(state.congregation,firstCongregation);
+  assertSavedRows(state.houses,firstSavedState.houses,'First congregation addresses survive switching');assertSavedRows(state.territories,firstSavedState.territories,'First congregation territories survive switching');
+  assert.equal(state.houses.find(h=>h.id==='first-avoid').avoid,true);
+  await page.locator('#congregationSelect').selectOption(secondCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,secondSaved);
+  state=await readState();assertSavedRows(state.houses,secondSavedState.houses,'Second congregation addresses survive switching');assertSavedRows(state.territories,secondSavedState.territories,'Second congregation territories survive switching');
+
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.locator('#congregationSelect').selectOption(secondCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,secondSaved);
+  state=await readState();assert.equal(state.congregation,secondCongregation);
+  assertSavedRows(state.houses,secondSavedState.houses,'Second congregation addresses survive a page reload');assert.equal(state.territories[0].id,'second-territory');
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  await page.locator('#showAllSavedTerritories').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#savedTerritoriesList [data-saved-index]').length===1);
+  assert.equal(await page.locator('#savedCongregationView').inputValue(),'selected');
+  await page.locator('#savedTerritoriesList [data-saved-index]').first().click();
+  await page.waitForFunction(()=>!document.getElementById('scanSelectedDuplicates').disabled);
+  assert.match(await page.locator('#duplicateAutoStatus').textContent(),/^T-01:/,'The selected congregation can check its own territory');
+  await page.locator('#savedCongregationView').selectOption('all');
+  await page.waitForFunction(()=>document.querySelectorAll('#savedTerritoriesList [data-saved-index]').length===2);
+  assert.equal(await page.locator('#scanSelectedDuplicates').isDisabled(),true,'All-congregation view clears the previously selected duplicate checker');
+  assert.equal(await page.locator('#duplicateScanResults').textContent(),'');
+  assert.equal(await page.locator('#applyDuplicateCleanup').isVisible(),false);
+  const headings=await page.locator('#savedTerritoriesList h3,#savedTerritoriesList h4,#savedTerritoriesList [role="heading"]').allTextContents();
+  assert.ok(headings.some(text=>text.includes(firstCongregation)));assert.ok(headings.some(text=>text.includes(secondCongregation)));
+  const beforeAllPreview=await readState();
+  await page.locator('#savedTerritoriesList [data-saved-index]').first().click();
+  assert.ok(await page.locator('#editSavedTerritory').count()===0 || await page.locator('#editSavedTerritory').isDisabled(),'The all-congregation view is read only');
+  assert.equal(await page.locator('#scanSelectedDuplicates').isDisabled(),true,'Previewing another congregation does not select it for cleanup');
+  assert.equal(await page.locator('#resolveTerritoryPdfDuplicates').isVisible(),false,'Read-only details do not expose duplicate cleanup');
+  assert.deepEqual((await readState()).houses,beforeAllPreview.houses);
+  await page.screenshot({path:resolve(output,'congregation-library.png'),fullPage:true});
+  await page.locator('#savedCongregationView').selectOption('selected');
+
+  promptAnswer='Third QA Congregation';
+  await page.locator('#addCongregationButton').click();
+  await page.waitForFunction(()=>addressControlsTestState().congregation==='Third QA Congregation');
+  state=await readState();assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.waitForFunction(()=>[...document.querySelectorAll('#congregationSelect option')].some(option=>option.value==='Third QA Congregation'));
+  await page.locator('#congregationSelect').selectOption('Third QA Congregation');await waitRender();
+  state=await readState();assert.equal(state.congregation,'Third QA Congregation');assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);
+  promptAnswer='Address Controls Browser QA';
   }
 
   await page.setViewportSize({width:390,height:844});await waitRender();
@@ -247,7 +364,7 @@ try{
   assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
   await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
   assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
-  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
   await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
 }catch(error){
   await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});

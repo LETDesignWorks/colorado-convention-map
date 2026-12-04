@@ -1,4 +1,4 @@
-import { captureScanScope, scanScopeIsCurrent } from './meeting-place-model.js?v=territories-20261022-38';
+import { captureScanScope, scanScopeIsCurrent } from './meeting-place-model.js?v=congregation-workspaces-20261204-1';
 import {
   ASSESSOR_SOURCES,
   inferSourceForHall,

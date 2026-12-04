@@ -19,12 +19,12 @@ const snapshot=(houses=[home('1')])=>({hall:{id:'21',name:'Test meeting place'},
 const options={isMapped:h=>h.lat!=null&&h.lng!=null&&Number.isFinite(+h.lat)&&Number.isFinite(+h.lng),contains:(h,g)=>turf.booleanPointInPolygon(turf.point([h.lng,h.lat]),g),houseNumber:h=>/^\d+/.exec(h.address)?.[0]};
 const version=()=>({id:'version-24',hallId:'21',congregation:'Test',territory:snapshot().territory,houses:snapshot().houses,pdfRecord:{id:'archive',filename:'original.pdf',pdfLayoutVersion:PDF_LAYOUT_VERSION}});
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-function harness(buildPdf=async()=>({blob:new Blob(['pdf']),filename:'24.pdf'}),readPdf=async()=>new Blob(['old'])) {
+function harness(buildPdf=async()=>({blob:new Blob(['pdf']),filename:'24.pdf'}),readPdf=async()=>new Blob(['old']),viewerOptions={}) {
  const dom=new JSDOM('<main></main>'),d=dom.window.document;let active=true;const revoked=[];let serial=0;
- const viewer=createSavedPdfView({document:d,isActive:()=>active,buildPdf,readPdf,urlApi:{createObjectURL:()=>`blob:test-${++serial}`,revokeObjectURL:u=>revoked.push(u)}});
+ const viewer=createSavedPdfView({document:d,isActive:()=>active,buildPdf,readPdf,...viewerOptions,urlApi:{createObjectURL:()=>`blob:test-${++serial}`,revokeObjectURL:u=>revoked.push(u)}});
  function bind(v=version()) {
-  d.querySelector('main').innerHTML='<button id="view">View PDF</button><button id="original">Original</button><button id="review" hidden>Review</button><p id="status"></p><div id="links"></div>';
-  const nodes={button:d.getElementById('view'),originalButton:d.getElementById('original'),reviewButton:d.getElementById('review'),status:d.getElementById('status'),links:d.getElementById('links')};
+  d.querySelector('main').innerHTML='<button id="view">View PDF</button><button id="original">Original</button><button id="review" hidden>Review</button><button id="resolve" hidden>Review and clean duplicates</button><p id="status"></p><div id="links"></div>';
+  const nodes={button:d.getElementById('view'),originalButton:d.getElementById('original'),reviewButton:d.getElementById('review'),resolveButton:d.getElementById('resolve'),status:d.getElementById('status'),links:d.getElementById('links')};
   viewer.bind(v,nodes);return nodes;
  }
  return {dom,d,viewer,bind,revoked,deactivate:()=>{active=false;viewer.clear();}};
@@ -63,6 +63,53 @@ test('review copy requires its own action and never silently bypasses duplicate 
 });
 test('a failed PDF request leaves retry and original actions usable',async()=>{
  let fail=true;const h=harness(async()=>{if(fail)throw Error('offline');return{blob:new Blob(['pdf']),filename:'retry.pdf'};});const n=h.bind();n.button.click();await tick();assert.equal(n.button.disabled,false);assert.equal(n.originalButton.disabled,false);fail=false;n.button.click();await tick();assert.equal(n.links.querySelector('a[download]').download,'retry.pdf');h.dom.window.close();
+});
+test('read-only PDF duplicate failure offers inspection without exposing or invoking cleanup',async()=>{
+ let cleanups=0;
+ const h=harness(async()=>{throw Object.assign(Error('14 duplicate groups need review'),{code:'PDF_REVIEW_REQUIRED'});},undefined,{
+  canReviewDuplicates:()=>false,reviewDuplicates:async()=>{cleanups++;}
+ });
+ try{
+  const nodes=h.bind();nodes.button.click();await tick();
+  assert.equal(nodes.reviewButton.hidden,false,'A review-only PDF remains available');
+  assert.equal(nodes.resolveButton.hidden,true);assert.equal(nodes.resolveButton.disabled,true);
+  assert.match(nodes.status.textContent,/Select the “Test” congregation workspace/);
+  assert.doesNotMatch(nodes.status.textContent,/(?:Use|Select) Review and clean duplicates/);
+  await nodes.resolveButton.onclick();assert.equal(cleanups,0,'The handler itself enforces read-only access');
+ }finally{h.dom.window.close();}
+});
+test('read-only review copies keep download links and direct cleanup to the congregation workspace',async()=>{
+ let cleanups=0;
+ const h=harness(async(v,p,opts)=>{
+  if(!opts.allowReviewCopy)throw Object.assign(Error('14 duplicate groups need review'),{code:'PDF_REVIEW_REQUIRED'});
+  return {blob:new Blob(['review']),filename:'24-REVIEW.pdf',reviewCopy:true};
+ },undefined,{canReviewDuplicates:()=>false,reviewDuplicates:async()=>{cleanups++;}});
+ try{
+  const nodes=h.bind();nodes.button.click();await tick();nodes.reviewButton.click();await tick();
+  assert.match(nodes.status.textContent,/REVIEW COPY ready/);
+  assert.match(nodes.status.textContent,/Select the “Test” congregation workspace/);
+  assert.doesNotMatch(nodes.status.textContent,/(?:Use|Select) Review and clean duplicates/);
+  assert.equal(nodes.links.querySelector('a[download]').download,'24-REVIEW.pdf');
+  assert.equal(nodes.resolveButton.hidden,true);assert.equal(nodes.resolveButton.disabled,true);
+  await nodes.resolveButton.onclick();assert.equal(cleanups,0);
+ }finally{h.dom.window.close();}
+});
+test('cleanup access follows the selected editable workspace even when the same PDF view is rebound',async()=>{
+ let editable=false,cleanups=0,checkedVersion=null;
+ const h=harness(async()=>{throw Object.assign(Error('duplicates need review'),{code:'PDF_REVIEW_REQUIRED'});},undefined,{
+  canReviewDuplicates:v=>editable&&v.congregation==='Test',reviewDuplicates:async v=>{cleanups++;checkedVersion=v;}
+ });
+ try{
+  let nodes=h.bind();nodes.button.click();await tick();assert.equal(nodes.resolveButton.hidden,true);
+  editable=true;const selected=version();nodes=h.bind(selected);
+  assert.equal(nodes.resolveButton.hidden,false);assert.equal(nodes.resolveButton.disabled,false);
+  assert.match(nodes.status.textContent,/Use Review and clean duplicates/);
+  assert.doesNotMatch(nodes.status.textContent,/Select the “Test” congregation workspace/);
+  nodes.resolveButton.click();await tick();assert.equal(cleanups,1);assert.equal(checkedVersion.id,selected.id);
+  const staleHandler=nodes.resolveButton.onclick;editable=false;nodes=h.bind(selected);
+  assert.equal(nodes.resolveButton.hidden,true);assert.equal(nodes.resolveButton.disabled,true);
+  await staleHandler();assert.equal(cleanups,1,'A previously enabled handler cannot bypass the current workspace restriction');
+ }finally{h.dom.window.close();}
 });
 test('a trimmed territory prints only inside homes and reports retained outside assignments',()=>{
  const s=snapshot([home('1'),home('2',{lat:39.56}),home('3',{avoid:true,included:false,territoryId:null}),home('4',{lat:39.56,avoid:true,territoryId:null,included:false})]);const before=JSON.stringify(s),r=scopePdfAddresses(s,shape,options);

@@ -1,4 +1,4 @@
-import { currentWorkFor, workKey, workTime } from './saved-work-model.js?v=territories-20261023-50';
+import { currentWorkFor, workKey, workTime } from './saved-work-model.js?v=congregation-workspaces-20261204-1';
 const text = value => String(value ?? '').trim();
 const copy = value => JSON.parse(JSON.stringify(value));
 export const geometryValue = value => value?.type === 'Feature' ? value.geometry : value;
@@ -10,9 +10,8 @@ export function mappedHome(home) {
 }
 export function homeFingerprint(home) { return JSON.stringify([String(home.id), Number(home.lat), Number(home.lng)]); }
 export function chooseMeetingPlan(records, hallId, congregation) {
-  const session = currentWorkFor([...records.values()].filter(r => r.recordType === 'territory-plan'), hallId, congregation);
-  if (session?.sessionScope === 'meeting-place') return { plan: session, legacy: false };
   const plans = [...records.values()].filter(record => !record.deletedAt && record.recordType === 'territory-plan'
+    && record.sessionScope !== 'meeting-place'
     && workKey(record.hallId, record.congregation) === workKey(hallId, congregation));
   const current = currentWorkFor(plans, hallId, congregation);
   if (current) return { plan: current, legacy: false }; // Never silently fall back from a damaged current save.

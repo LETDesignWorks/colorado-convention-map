@@ -4,12 +4,12 @@ import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
 import { validateTrimmedBoundary } from './territory-trim-tools.js?v=territories-20261023-50';
 import { buildReviewedVersionPdf } from './pdf-address-review.js?v=ribbons-20261107-1';
-import { createMeetingSessionManager } from './meeting-session-service.js?v=territory-delete-20261202-1';
-import { sessionContentStamp, territoryStamps, sessionChanges } from './meeting-session-model.js?v=territory-delete-20261202-1';
+import { createMeetingSessionManager } from './meeting-session-service.js?v=congregation-workspaces-20261204-1';
+import { sessionContentStamp, territoryStamps, sessionChanges, congregationKey } from './meeting-session-model.js?v=congregation-workspaces-20261204-1';
 import { isAddressVisible, isUploadedAddress, initializeAddressVisibility } from './address-visibility.js?v=address-controls-20261202-1';
 import { editablePolygonFeatures, mountVertexRemoval } from './territory-vertex-tools.js?v=territories-20261023-50';
 import { createConfirmedRecordBuffer } from './planner-records-cache.js?v=territories-20261023-50';
-import { datedWorkName, createLibraryManager, libraryChoice } from './library-management-model.js?v=territories-20261023-50';
+import { datedWorkName, createLibraryManager, libraryChoice } from './library-management-model.js?v=congregation-workspaces-20261204-1';
 import { startLoading, stopLoading, paintBeforeWork } from './planner-loading.js?v=territories-20261023-50';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
 import {
@@ -21,11 +21,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import { makePdfArchive, readArchivePdf, readArchiveSnapshot, PDF_LAYOUT_VERSION } from './pdf-archive.js?v=ribbons-20261107-1';
 import { setupRecoveryImport } from './territory-recovery.js?v=territories-20261016-30';
-import { mountSavedTerritories } from './saved-territories-layer.js?v=territory-delete-20261202-1';
+import { mountSavedTerritories } from './saved-territories-layer.js?v=congregation-workspaces-20261204-1';
 import { compareStreetAddresses, streetAddressInfo, drawStreetAddressColumns } from './street-addresses.js?v=territories-20261017-31';
-import { workKey, latestWork, currentWorkFor, readPlanAddresses, readPlanTerritories, mergeTerritoryWork } from './saved-work-model.js?v=territories-20261023-50';
-import { createBackupTools } from './backup-merge-service.js?v=territories-20261023-50';
-import { workspaceStamp as mergeWorkspaceStamp, stable as mergeStable, deletionProblem as backupDeletionProblem, nameKey as libraryNameKey } from './backup-merge-model.js?v=territories-20261023-50';
+import { workKey, latestWork, currentWorkFor, readPlanAddresses, readPlanTerritories, mergeTerritoryWork } from './saved-work-model.js?v=congregation-workspaces-20261204-1';
+import { createBackupTools } from './backup-merge-service.js?v=congregation-workspaces-20261204-1';
+import { workspaceStamp as mergeWorkspaceStamp, stable as mergeStable, deletionProblem as backupDeletionProblem, nameKey as libraryNameKey } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
 import { HALLS } from './halls.js?v=location17-eastlake-20261204-1';
 import {
   CCC, TERRITORY_COLORS, ASSESSOR_SOURCES, inferSourceForHall,
@@ -89,7 +89,7 @@ let boundaryGeometry = null;
 let boundaryPreservesAddresses = false;
 let houses = [];
 // Remains complete when uploads clear currentPlanId; reset only on replacement.
-let meetingSessionScope = '';
+let meetingSessionScope = 'congregation';
 let sessionAddressDuplicateRemovals = [];
 let territories = [];
 let selectedHouseIds = new Set();
@@ -400,7 +400,16 @@ function populateHallSelector() {
 function populateCongregations(preferred = '') {
   const listed = selectedHall?.congregations?.length ? selectedHall.congregations : [selectedHall?.name || 'Planning group'];
   const saved = savedPlans().filter(plan => String(plan.hallId) === String(selectedHall?.id) && clean(plan.congregation));
-  const congregations = [...new Set([...listed, ...saved.map(plan => clean(plan.congregation))])];
+  const savedOwners = saved.flatMap(plan => {
+    try { return decodeTerritories(plan).map(territory => clean(territory.congregation)).filter(Boolean); }
+    catch { return []; }
+  });
+  const byName = new Map();
+  [...listed, ...saved.map(plan => clean(plan.congregation)), ...savedOwners].forEach(name => {
+    if (clean(name) && !byName.has(congregationKey(name))) byName.set(congregationKey(name), clean(name));
+  });
+  const congregations = [...byName.values()];
+  preferred = byName.get(congregationKey(preferred)) || preferred;
   if (!congregations.includes(preferred)) {
     const current = latestWork(saved)[0] || saved.find(plan => plan.addressSetMode || plan.addressOnlyMode);
     if (current) preferred = clean(current.congregation);
@@ -411,6 +420,60 @@ function populateCongregations(preferred = '') {
   if (!clean(els.planName.value)) els.planName.placeholder = `${selectedCongregation} — Convention Ministry Territories`;
   if (!clean(els.boundaryName.value)) els.boundaryName.placeholder = `${selectedCongregation} service area`;
   if (!clean(els.territoryPrefix.value)) els.territoryPrefix.value = initialPrefix(selectedCongregation);
+}
+function switchCongregation(name) {
+  const next = clean(name);
+  if (!next) return false;
+  if (next === selectedCongregation && meetingSessionScope === 'congregation') return true;
+  if ((houses.length || territories.length || boundaryGeometry) && !confirm(`Open the separate workspace for ${next}? Unsaved changes in the current workspace will be lost. Choose Cancel to SAVE YOUR WORK first.`)) {
+    els.congregationSelect.value = selectedCongregation;
+    return false;
+  }
+  const restoreSameCongregation = next === selectedCongregation;
+  clearPlanWorkspace(false);
+  selectedCongregation = next;
+  els.congregationSelect.value = next;
+  els.territoryPrefix.value = initialPrefix(next);
+  focusMapPoint(selectedHall);
+  updateSummary();
+  emitPlannerDataChange();
+  if (restoreSameCongregation) void globalThis.__denverMeetingPlaceFlow?.restore(false);
+  return true;
+}
+async function addCongregationWorkspace() {
+  if (!requireAdmin() || !selectedHall) return;
+  if (savedRecordsStatus !== 'ready') return toast('Wait for saved work to finish loading, then add the congregation.', true);
+  const name = clean(prompt('Congregation name for this meeting location:'));
+  if (!name) return;
+  if (name.length > 120) return toast('Use a congregation name of 120 characters or fewer.', true);
+  const existing = [...els.congregationSelect.options].find(option => congregationKey(option.value) === congregationKey(name));
+  if (existing) { switchCongregation(existing.value); return; }
+  const hall = selectedHall, originalName = selectedCongregation, generation = workspaceGeneration;
+  const button = document.getElementById('addCongregationButton');
+  if (button) button.disabled = true;
+  try {
+    await saveLibrarySnapshot({ hallId: hall.id, hallName: hall.name, congregation: name,
+      sessionScope: 'congregation', houses: [], territories: [], boundary: null,
+      removedTerritoryNames: [], addressDuplicateRemovals: [] },
+    { kind: 'work', sessionScope: 'congregation', addCongregation: true, name: `${name} — Territories` });
+    if (String(selectedHall?.id) === String(hall.id)) {
+      populateCongregations(selectedCongregation);
+      if (selectedCongregation === originalName && workspaceGeneration === generation) switchCongregation(name);
+    }
+    toast(`${name} added to ${hall.name}. Its addresses and territories will save separately.`);
+  } catch (error) { toast(`The congregation could not be added: ${friendlyError(error)}`, true); }
+  finally { if (button) button.disabled = !isAdmin(); }
+}
+function updateCongregationWorkspaceUi() {
+  const title = document.getElementById('congregationWorkspaceName');
+  const detail = document.getElementById('congregationWorkspaceDetail');
+  const legacy = meetingSessionScope === 'meeting-place';
+  if (title) title.textContent = selectedCongregation ? `${legacy ? 'Shared backup' : 'Working in'}: ${selectedCongregation}` : 'Select a congregation';
+  if (detail) detail.textContent = legacy
+    ? 'This earlier shared workspace may contain several congregations. Open the separate congregation workspace to continue with just its addresses and territories.'
+    : 'Uploads, created territories, and SAVE YOUR WORK belong to this congregation at the selected meeting location.';
+  const separate = document.getElementById('openCongregationWorkspaceButton');
+  if (separate) separate.hidden = !legacy;
 }
 function selectHall(id, pan = true, preserveWork = false) {
   const hall = hallLocations.find(item => item.id === String(id));
@@ -794,6 +857,7 @@ function initMap() {
       const geometry = event.layer.toGeoJSON().geometry;
       const territory = {
         id: uniqueId('territory'),
+        congregation: selectedCongregation,
         name: pendingTerritoryName || nextTerritoryName(),
         colorIndex: territories.length % TERRITORY_COLORS.length,
         houseIds: [],
@@ -989,7 +1053,7 @@ function clearAddressesAndTerritoriesForBoundaryChange() {
   if (houses.length || territories.length) {
     houses = [];
     territories = [];
-    meetingSessionScope = '';
+    meetingSessionScope = 'congregation';
     sessionAddressDuplicateRemovals = [];
     selectedHouseIds.clear();
     currentPlanId = null;
@@ -1506,7 +1570,7 @@ async function loadAddresses() {
   }
   if (!result) throw primaryError || new Error(`${source.label} returned no data.`);
   const refreshedAddresses = dedupeAddressRecords(result.parsed);
-  meetingSessionScope = '';
+  meetingSessionScope = 'congregation';
   sessionAddressDuplicateRemovals = [];
   houses = mergeAvoidAddresses(refreshedAddresses, retainedAvoids).map(item => ({ ...item, id: String(item.id || uniqueId('address')) }));
   for (const manual of retainedManualGaps) {
@@ -1788,7 +1852,7 @@ function clearHouses() {
   if (houses.length && !confirm('Clear all loaded addresses and generated territories from this unsaved workspace?')) return;
   houses = [];
   territories = [];
-  meetingSessionScope = '';
+  meetingSessionScope = 'congregation';
   sessionAddressDuplicateRemovals = [];
   selectedHouseIds.clear();
   currentPlanId = null;
@@ -2388,7 +2452,7 @@ function automaticGrouping() {
   const target = targetSizeValue();
   const groups = els.groupingMethod.value === 'street' ? streetGroups(included, target) : compactGroups(included, target);
   territories = groups.map((group, index) => ({
-    id: uniqueId('territory'), name: nextTerritoryName(index), colorIndex: index % TERRITORY_COLORS.length,
+    id: uniqueId('territory'), name: nextTerritoryName(index), congregation: selectedCongregation, colorIndex: index % TERRITORY_COLORS.length,
     houseIds: group.map(house => house.id)
   }));
   const assignment = new Map();
@@ -2455,7 +2519,7 @@ function newTerritoryFromSelected() {
   const suggested = nextTerritoryName();
   const name = clean(prompt('Territory name:', suggested));
   if (!name) return;
-  const territory = { id: uniqueId('territory'), name, colorIndex: territories.length % TERRITORY_COLORS.length, houseIds: selected.map(house => house.id) };
+  const territory = { id: uniqueId('territory'), name, congregation: selectedCongregation, colorIndex: territories.length % TERRITORY_COLORS.length, houseIds: selected.map(house => house.id) };
   territories.push(territory);
   selected.forEach(house => { house.territoryId = territory.id; });
   recalculateTerritoryHouseIds();
@@ -2547,6 +2611,7 @@ function renderHouseList() {
 
 function updateSummary() {
   updateSavedTerritoryEditUi();
+  updateCongregationWorkspaceUi();
   const includedCount = houses.filter(house => house.included && !house.avoid).length;
   const avoidCount = houses.filter(house => house.avoid).length;
   els.summaryHall.textContent = selectedHall ? `${markerLabel(selectedHall)} — ${selectedHall.name}` : '—';
@@ -2653,7 +2718,8 @@ function serializeHouse(house) {
     bulkImported: isUploadedAddress(house), bulkBatchIds: Array.isArray(house.bulkBatchIds) ? house.bulkBatchIds.map(String) : [],
     bulkBatchNames: Array.isArray(house.bulkBatchNames) ? house.bulkBatchNames.map(clean) : [],
     bulkBatchId: house.bulkBatchId || '', bulkBatchName: house.bulkBatchName || '',
-    bulkOriginalAddress: house.bulkOriginalAddress || '', bulkSourceRow: house.bulkSourceRow ?? null
+    bulkOriginalAddress: house.bulkOriginalAddress || '', bulkSourceRow: house.bulkSourceRow ?? null,
+    ...(clean(house.congregation) ? { congregation: clean(house.congregation) } : {})
   };
 }
 function decodeHouseChunk(chunk) {
@@ -2695,8 +2761,11 @@ async function persistPlan(options = {}) {
   // Capture everything before awaiting a database write. A later selection or
   // sign-out must never attach this snapshot to a different editable workspace.
   const generation = workspaceGeneration, hall = { ...selectedHall }, congregation = selectedCongregation;
-  let savedHouses = houses.map(serializeHouse);
-  let savedTerritories = JSON.parse(JSON.stringify(territories));
+  if (meetingSessionScope === 'congregation' && [...territories, ...houses].some(item => item.congregation && congregationKey(item.congregation) !== congregationKey(congregation))) {
+    return unavailable('This workspace includes another congregation’s addresses or territories. Open the intended congregation workspace before saving.');
+  }
+  let savedHouses = houses.map(house => serializeHouse(meetingSessionScope === 'congregation' ? { ...house, congregation: house.congregation || selectedCongregation } : house));
+  let savedTerritories = JSON.parse(JSON.stringify(territories)).map(territory => ({ ...territory, congregation: territory.congregation || selectedCongregation }));
   let base = null;
   if (partialEdit && latest && saveAsWork) {
     try {
@@ -2794,7 +2863,7 @@ function subscribeReviews() {
     const previousStatus = savedRecordsStatus;
     savedRecordsStatus = snapshot.metadata?.fromCache ? 'cached' : 'ready';
     const changed = updates.changed || previousStatus !== savedRecordsStatus;
-    if (changed) { renderSavedRecords(); emitPlannerDataChange(); }
+    if (changed) { populateCongregations(selectedCongregation); renderSavedRecords(); emitPlannerDataChange(); }
   }, error => {
     savedRecordsStatus = 'error';
     window.dispatchEvent(new CustomEvent('territory-planner:saved-records'));
@@ -2860,7 +2929,7 @@ function loadPlanRecord(id, { focus = true } = {}) {
   clearPlanWorkspace(false);
   restoreHallAndCongregation(plan.hallId, plan.congregation);
   currentPlanId = plan.pdfArchive ? null : plan.id;
-  meetingSessionScope = plan.sessionScope === 'meeting-place' ? 'meeting-place' : '';
+  meetingSessionScope = plan.sessionScope === 'meeting-place' ? 'meeting-place' : 'congregation';
   sessionAddressDuplicateRemovals = Array.isArray(plan.addressDuplicateRemovals) ? plan.addressDuplicateRemovals.filter(value => typeof value === 'string') : [];
   const currentSavedWork = currentWorkFor(savedPlans(), plan.hallId, plan.congregation);
   activeSavedWorkKey = currentSavedWork?.id === plan.id ? workKey(plan.hallId, plan.congregation) : '';
@@ -3531,7 +3600,7 @@ async function exportTerritoryPdf(territoryId = els.pdfTerritorySelect?.value) {
 }
 
 function clearPlanWorkspace(resetSelection = true) {
-  sessionBaseline = new Map(); sessionRemovedNames = []; meetingSessionScope = '';
+  sessionBaseline = new Map(); sessionRemovedNames = []; meetingSessionScope = 'congregation';
   sessionAddressDuplicateRemovals = [];
   workspaceGeneration += 1;
   savedTerritoryEditId = null;
@@ -3543,7 +3612,7 @@ function clearPlanWorkspace(resetSelection = true) {
   boundaryPreservesAddresses = false;
   houses = [];
   territories = [];
-  meetingSessionScope = '';
+  meetingSessionScope = 'congregation';
   selectedHouseIds.clear();
   currentBoundaryId = null;
   currentPlanId = null;
@@ -3576,20 +3645,9 @@ function startNewPlan() {
 
 function wireEvents() {
   els.hallSelect.addEventListener('change', () => { void selectHallWithFeedback(els.hallSelect.value, true); });
-  els.congregationSelect.addEventListener('change', () => {
-    const next = els.congregationSelect.value;
-    if (next === selectedCongregation) return;
-    if ((houses.length || territories.length || boundaryGeometry) && !confirm('Change congregation and load its saved addresses? Unsaved changes in the current workspace will be lost. Choose Cancel to SAVE YOUR WORK first.')) {
-      els.congregationSelect.value = selectedCongregation;
-      return;
-    }
-    clearPlanWorkspace(false);
-    selectedCongregation = next;
-    if (!clean(els.territoryPrefix.value)) els.territoryPrefix.value = initialPrefix(selectedCongregation);
-    focusMapPoint(selectedHall);
-    updateSummary();
-    emitPlannerDataChange();
-  });
+  els.congregationSelect.addEventListener('change', () => switchCongregation(els.congregationSelect.value));
+  document.getElementById('addCongregationButton')?.addEventListener('click', addCongregationWorkspace);
+  document.getElementById('openCongregationWorkspaceButton')?.addEventListener('click', () => switchCongregation(selectedCongregation));
   els.sourceSelect.addEventListener('change', () => updateSourceDetail());
   els.targetSize.addEventListener('change', () => { els.customTargetWrap.hidden = els.targetSize.value !== 'custom'; });
   els.drawBoundaryButton.addEventListener('click', drawBoundary);
@@ -3803,7 +3861,7 @@ async function trashBackupRecord(id, restore, pendingSources) {
 async function saveTerritoryNameChoice(hallId, normalizedName, territoryKey, details = {}) {
   if (!isAdmin() || String(selectedHall?.id) !== String(hallId)) throw new Error('The selected meeting place changed. Review the territory again.');
   const ref = doc(collection(db, 'reviews'));
-  const record = { ...details, recordType: 'territory-name-choice', hallId, normalizedName, territoryKey, updatedAt: serverTimestamp(), updatedByEmail: currentUser.email };
+  const record = { ...details, recordType: 'territory-name-choice', hallId, congregation: details.congregation || selectedCongregation, normalizedName, territoryKey, updatedAt: serverTimestamp(), updatedByEmail: currentUser.email };
   await setDoc(ref, record);
   reviewRecords.set(ref.id, { ...record, id: ref.id, updatedAt: new Date() });
   renderSavedRecords(); emitPlannerDataChange();
@@ -3811,10 +3869,12 @@ async function saveTerritoryNameChoice(hallId, normalizedName, territoryKey, det
 }
 async function saveLibrarySnapshot(snapshot, options = {}) {
   if (!isAdmin() || savedRecordsStatus !== 'ready' || String(selectedHall?.id) !== String(snapshot.hallId)) throw new Error('Sign in and keep the intended meeting place selected.');
+  if (options.sessionScope === 'congregation' && !options.addCongregation && congregationKey(snapshot.congregation) !== congregationKey(selectedCongregation)) throw new Error('The selected congregation changed. Reopen its workspace before saving.');
+  if (options.sessionScope === 'congregation' && [...snapshot.territories, ...snapshot.houses].some(item => item.congregation && congregationKey(item.congregation) !== congregationKey(snapshot.congregation))) throw new Error('Save each congregation’s addresses and territories in its own workspace.');
   const hall = { ...selectedHall }, email = currentUser.email, scopeCongregation = selectedCongregation;
   if (options.sessionScope && snapshot.territories.length > 400) throw new Error('This session has more than 400 territories. Divide it before saving.');
-  const savedHouses = snapshot.houses.map(serializeHouse);
-  const savedTerritories = JSON.parse(JSON.stringify(snapshot.territories));
+  const savedHouses = snapshot.houses.map(house => serializeHouse(snapshot.sessionScope === 'congregation' ? { ...house, congregation: house.congregation || snapshot.congregation } : house));
+  const savedTerritories = JSON.parse(JSON.stringify(snapshot.territories)).map(territory => ({ ...territory, congregation: territory.congregation || snapshot.congregation }));
   const ref = doc(collection(db, 'reviews')), id = ref.id;
   const chunks = [];
   for (let start = 0; start < savedHouses.length; start += FIRESTORE_HOUSE_CHUNK_SIZE) chunks.push(savedHouses.slice(start, start + FIRESTORE_HOUSE_CHUNK_SIZE));
@@ -3847,10 +3907,10 @@ async function saveLibrarySnapshot(snapshot, options = {}) {
   if (!isAdmin() || currentUser.email !== email || String(selectedHall?.id) !== String(hall.id) || selectedCongregation !== scopeCongregation) throw new Error('The meeting place or account changed. The new set was not published.');
   const publish = writeBatch(db), choices = [];
   publish.set(ref, record);
-  if (options.sessionScope === 'meeting-place') {
+  if (options.sessionScope === 'meeting-place' || options.sessionScope === 'congregation') {
     savedTerritories.forEach((territory, index) => {
-      const old = libraryChoice(reviewRecords, hall.id, territory.name), choiceRef = doc(collection(db, 'reviews'));
-      const choice = { recordType: 'territory-name-choice', hallId: hall.id,
+      const old = libraryChoice(reviewRecords, hall.id, territory.name, territory.congregation || snapshot.congregation), choiceRef = doc(collection(db, 'reviews'));
+      const choice = { recordType: 'territory-name-choice', hallId: hall.id, congregation: territory.congregation || snapshot.congregation,
         normalizedName: libraryNameKey(territory.name), territoryKey: JSON.stringify([String(hall.id), String(territory.id)]),
         versionId: JSON.stringify(['plan', id, index]), hiddenVersionIds: old?.hiddenVersionIds || [],
         updatedAt: serverTimestamp(), updatedByEmail: email };
@@ -3923,7 +3983,7 @@ function sessionWorkspace() {
 function captureMeetingSession() { return JSON.parse(JSON.stringify(sessionWorkspace())); }
 function rememberMeetingSessionBaseline() { sessionBaseline = territoryStamps({ houses, territories }); }
 function readSessionBase(workspace) {
-  if (workspace.sessionScope === 'meeting-place') return null;
+  if (workspace.sessionScope === 'meeting-place' || workspace.sessionScope === 'congregation') return null;
   const plan = currentWorkFor(savedPlans(), workspace.hallId, workspace.congregation);
   if (!plan || (!workspace.editId && plan.id === workspace.currentPlanId)) return null;
   return { id: plan.id, hallId: plan.hallId, congregation: plan.congregation,
@@ -3931,13 +3991,13 @@ function readSessionBase(workspace) {
     boundary: decodeGeometry(plan.boundaryJson, plan.boundary) };
 }
 function applyMeetingSession(draft, expectedStamp, planId = null) {
-  if (!isAdmin() || sessionContentStamp(captureMeetingSession()) !== expectedStamp || String(selectedHall?.id) !== String(draft.hallId)) throw new Error('Your session changed. Nothing was replaced; retry the action.');
+  if (!isAdmin() || sessionContentStamp(captureMeetingSession()) !== expectedStamp || String(selectedHall?.id) !== String(draft.hallId) || congregationKey(selectedCongregation) !== congregationKey(draft.congregation)) throw new Error('Your session changed. Nothing was replaced; retry the action.');
   houses = JSON.parse(JSON.stringify(draft.houses)); territories = JSON.parse(JSON.stringify(draft.territories));
   boundaryGeometry = draft.boundary ? JSON.parse(JSON.stringify(draft.boundary)) : null;
   boundaryPreservesAddresses = true; savedTerritoryEditId = null; selectedHouseIds.clear(); focusedTerritoryId = null;
   workspaceGeneration += 1;
   sessionRemovedNames = [...(draft.removedTerritoryNames || [])];
-  meetingSessionScope = draft.sessionScope === 'meeting-place' ? 'meeting-place' : '';
+  meetingSessionScope = draft.sessionScope === 'meeting-place' ? 'meeting-place' : 'congregation';
   sessionAddressDuplicateRemovals = [...(draft.addressDuplicateRemovals || [])];
   if (planId) { currentPlanId = planId; activeSavedWorkKey = workKey(selectedHall.id, selectedCongregation); els.planName.value = reviewRecords.get(planId)?.planName || ''; }
   boundaryGroup.clearLayers();
@@ -3955,15 +4015,15 @@ const meetingSessionManager = createMeetingSessionManager({
   readSnapshot: async record => readArchiveSnapshot(record, await archiveParts(record, 'snapshot')),
   saveSnapshot: saveLibrarySnapshot, apply: applyMeetingSession, editBoundary: editTerritoryBoundary,
   finishEdit: async () => { if (activeTerritoryEditId) await saveActiveTerritoryBoundaryEdit(); return !activeTerritoryEditId && !drawMode; },
-  askName: (suggestion, draft) => prompt(`Save this complete meeting-place session: ${draft.territories.length} territories and ${draft.houses.length.toLocaleString()} addresses, including avoid and unassigned addresses. Name:`, suggestion),
-  confirmVersion: version => confirm(`Use this version of ${version.territory.name} in the current meeting-place session? Only that territory is replaced; other territories, new uploads and avoid records are kept. SAVE YOUR WORK saves the complete session.`),
+  askName: (suggestion, draft) => prompt(`Save ${draft.sessionScope === 'meeting-place' ? 'this shared meeting-place backup' : `${draft.congregation} at this meeting place`}: ${draft.territories.length} territories and ${draft.houses.length.toLocaleString()} addresses, including avoid and unassigned addresses. Name:`, suggestion),
+  confirmVersion: version => confirm(`Use this version of ${version.territory.name} in the ${meetingSessionScope === 'meeting-place' ? 'shared meeting-place' : selectedCongregation} workspace? Only that territory is replaced; other territories, new uploads and avoid records are kept. SAVE YOUR WORK saves ${meetingSessionScope === 'meeting-place' ? 'the shared backup' : "this congregation's complete workspace"}.`),
   confirm: message => confirm(message), keepVersion: version => libraryManager.keep(version),
   scanTerritory: async geometry => {
     const scanner = globalThis.__denverFullBoundaryAssessor;
     if (!scanner) throw new Error('The assessor/GIS scanner is not ready. Retry after loading completes.');
     return scanner.run({ managed: true, searchGeometry: geometry });
   },
-  loading: busy => busy ? startLoading('meeting-session', 'Preparing the complete meeting-place session…') : stopLoading('meeting-session'),
+  loading: busy => busy ? startLoading('meeting-session', `Preparing ${selectedCongregation} territories…`) : stopLoading('meeting-session'),
   paint: paintBeforeWork,
   message: message => { setPlanSaveMessage(message, 'success'); toast(message); }
 });
