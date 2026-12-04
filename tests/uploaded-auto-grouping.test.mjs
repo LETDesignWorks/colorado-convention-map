@@ -77,15 +77,43 @@ test('declining replacement preserves existing groups and assignments', () => {
   assert.equal(JSON.stringify({ houses: h.context.houses, territories: h.context.territories }), before);
 });
 
-test('opening manual drawing still works with unrestricted included addresses', () => {
-  let enabled = false;
-  const context = { requireAdmin: () => true, boundaryGeometry: {}, houses: [home('1')], territories: [],
-    nextTerritoryName: () => 'T-01', clean: String, prompt: () => 'Manual territory', cancelTerritoryBoundaryEdit() {},
-    updateLiveTerritoryBoundaryCount() {}, TERRITORY_COLORS: ['blue'], map: {}, toast() {},
+function manualDrawingHarness(houses, mode = 'uploaded') {
+  let enabled = false, prompts = 0;
+  const messages = [], context = { requireAdmin: () => true, boundaryGeometry: {}, houses, territories: [],
+    els: { automaticGroupingSource: { value: mode } }, territoryAllowsHouse,
+    activeManualTerritoryDrawer: null, pendingTerritoryAddressScope: null, drawMode: null, activeTerritoryEditId: null,
+    nextTerritoryName: () => 'T-01', clean: String, prompt: () => { prompts++; return 'Manual territory'; },
+    cancelTerritoryBoundaryEdit() {}, updateLiveTerritoryBoundaryCount() {},
+    TERRITORY_COLORS: ['blue'], map: {}, toast: message => messages.push(message),
     L: { Draw: { Polygon: class { enable() { enabled = true; } } } } };
   vm.createContext(context); vm.runInContext(actual('drawManualTerritoryBoundary'), context);
-  context.drawManualTerritoryBoundary();
-  assert.equal(enabled, true);
+  return { context, messages, run: () => context.drawManualTerritoryBoundary(),
+    enabled: () => enabled, prompts: () => prompts };
+}
+
+test('manual drawing captures uploaded-only eligibility before counting or creating a boundary', () => {
+  const h = manualDrawingHarness([home('1', { bulkImported: true }), home('2', { source: 'County GIS' }),
+    home('3', { bulkImported: true, included: false }), home('4', { bulkImported: true, avoid: true })]);
+  h.run();
+  assert.equal(h.enabled(), true);
+  assert.deepEqual(plain(h.context.pendingTerritoryAddressScope), { addressSource: 'uploaded' });
+  assert.match(h.messages.at(-1), /checking 1 uploaded address/);
+});
+
+test('opening manual drawing with other loaded addresses requires explicit all-address selection', () => {
+  const h = manualDrawingHarness([home('1', { source: 'County GIS' })], 'all');
+  h.run();
+  assert.equal(h.enabled(), true);
+  assert.deepEqual(plain(h.context.pendingTerritoryAddressScope), {});
+});
+
+test('manual drawing never substitutes automatic homes when the uploaded selection is empty', () => {
+  const h = manualDrawingHarness([home('1', { source: 'County GIS' }), home('2', { source: 'Manual map click' })]);
+  h.run();
+  assert.equal(h.enabled(), false);
+  assert.equal(h.prompts(), 0);
+  assert.equal(h.context.pendingTerritoryAddressScope, null);
+  assert.match(h.messages[0], /Upload and map/);
 });
 
 test('workset grouping waits until an active boundary edit is finished', () => {

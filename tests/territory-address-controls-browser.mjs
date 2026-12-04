@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { createRequire } from 'node:module';
+import { verifyManualTerritoryDrawing } from './manual-territory-drawing-browser.mjs';
 
 let chromium;
 try { ({ chromium } = createRequire(import.meta.url)('playwright')); }
@@ -14,6 +15,7 @@ catch {
 }
 const root = resolve(import.meta.dirname, '..');
 const visibilityOnly = process.env.ADDRESS_CONTROLS_VISIBILITY_ONLY === '1';
+const manualDrawingOnly = process.env.ADDRESS_CONTROLS_MANUAL_ONLY === '1';
 const depsRoot = resolve(process.env.ADDRESS_CONTROLS_QA_DEPS || resolve(root,'node_modules'));
 const browserAssets = new Map([
   ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js','leaflet/dist/leaflet.js'],
@@ -112,6 +114,7 @@ const browser = await chromium.launch({headless:true,...(process.env.CHROME_PATH
 const context = await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true});
 const page = await context.newPage();
 const pageErrors=[], blockedServices=[], dialogs=[];
+let manualDrawingChecks=[];
 page.on('pageerror',error=>pageErrors.push(error.message));
 let acceptDialogs = true, promptAnswer = 'Address Controls Browser QA';
 page.on('dialog',async dialog=>{dialogs.push(dialog.message());if(acceptDialogs)await dialog.accept(dialog.type()==='prompt'?promptAnswer:undefined);else await dialog.dismiss();});
@@ -184,7 +187,13 @@ async function assertEditHandlesReachable(label){
         && box.top>=Math.max(0,map.top) && box.bottom<=Math.min(innerHeight,map.bottom)
         && handle.contains(document.elementFromPoint(x,y));
     });
-  },null,{timeout:10000});
+  },null,{timeout:10000}).catch(async error=>{
+    console.error(JSON.stringify({label,editingHandles:await page.locator('.leaflet-editing-icon').evaluateAll(handles=>handles.map(handle=>{
+      const box=handle.getBoundingClientRect(),top=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+      return {x:box.left,y:box.top,width:box.width,height:box.height,receivesPointer:handle.contains(top),cover:top?.id||top?.className||top?.tagName||null};
+    }))},null,2));
+    throw error;
+  });
   assert.equal(await page.locator('#territoryEditActions').isVisible(),true,label);
 }
 async function dragTopCorner(){
@@ -207,6 +216,9 @@ async function remove(){
 }
 try{
   await page.goto(baseUrl+'/territories/?hall=qa-meeting',{waitUntil:'domcontentloaded'});await ready();
+  if(manualDrawingOnly){
+    manualDrawingChecks=await verifyManualTerritoryDrawing({page,ready,waitRender,readState,output,setPrompt:value=>{promptAnswer=value;}});
+  }else{
   await page.evaluate(data=>seedAddressControlsTest(data),fixture);await waitRender();
   assert.equal(await page.locator('#toggleAutomaticAddressesButton').isVisible(),true,'The control stays above the map without expanding menus');
   assert.equal(await page.evaluate(()=>Boolean(document.getElementById('addressVisibilityToolbar').compareDocumentPosition(document.querySelector('.map-card')) & Node.DOCUMENT_POSITION_FOLLOWING)),true);
@@ -711,6 +723,8 @@ try{
   assert.equal(await page.locator('#automaticGroupingSource').inputValue(),'uploaded','Replacing a workspace resets the safe source selection');
   await page.locator('#autoGroupButton').click();await waitRender();
   assert.equal((await readState()).territories.length,0,'No uploaded homes does not silently fall back to assessor or manual sources');
+  manualDrawingChecks=await verifyManualTerritoryDrawing({page,ready,waitRender,readState,output,setPrompt:value=>{promptAnswer=value;}});
+  }
   }
 
   await page.setViewportSize({width:390,height:844});await waitRender();
@@ -720,7 +734,7 @@ try{
   assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
   await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
   assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
-  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','saved preview edit cancellation and overlay removal','current congregation edit list with minimized menus','desktop and mobile boundary handle hit targets','dragged boundary cancel','boundary drag save and reload','edit saves preserve notes extension fields and unmapped coordinates','editing preserves other congregation and avoid records','third congregation saved without addresses','legacy mixed congregation ownership repair','failed final organization publish leaves all source plans and current edits intact','unsaved shared legacy capture and unmapped coordinates retained in recovery','reviewed location-17 congregation naming','delayed workflow and workset prefix agreement at location 17','delayed enhancements preserve uploaded-only grouping without obsolete radius mode','custom prefixes from both controls survive data refresh switches save and reload','Eastlake reset keeps Northglenn homes units notes and do-not-call flags','empty reset and cleared boundary survive reload and save','retired history stays out of all-congregation map','recovery backups require explicit loading','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  const summary={passed:true,visibilityOnly,manualDrawingOnly,checks:manualDrawingOnly?[...manualDrawingChecks,'mobile toolbar']:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','saved preview edit cancellation and overlay removal','current congregation edit list with minimized menus','desktop and mobile boundary handle hit targets','dragged boundary cancel','boundary drag save and reload','edit saves preserve notes extension fields and unmapped coordinates','editing preserves other congregation and avoid records','third congregation saved without addresses','legacy mixed congregation ownership repair','failed final organization publish leaves all source plans and current edits intact','unsaved shared legacy capture and unmapped coordinates retained in recovery','reviewed location-17 congregation naming','delayed workflow and workset prefix agreement at location 17','delayed enhancements preserve uploaded-only grouping without obsolete radius mode','custom prefixes from both controls survive data refresh switches save and reload','Eastlake reset keeps Northglenn homes units notes and do-not-call flags','empty reset and cleared boundary survive reload and save','retired history stays out of all-congregation map','recovery backups require explicit loading','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources',...manualDrawingChecks,'mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
   await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
 }catch(error){
   await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});

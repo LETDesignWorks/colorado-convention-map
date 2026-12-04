@@ -95,7 +95,7 @@ function batches(){
   return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
 }
 function batch(){ return batches().find(item=>item.id===activeBatchId); }
-function batchHouses(eligible=true){ return api.getHouses().filter(h=>inBatch(h,activeBatchId)&&(!eligible||(h.included!==false&&!h.avoid&&usableCoordinates(h.lat,h.lng)))); }
+function batchHouses(eligible=true,batchId=activeBatchId){ return api.getHouses().filter(h=>inBatch(h,batchId)&&(!eligible||(h.included!==false&&!h.avoid&&usableCoordinates(h.lat,h.lng)))); }
 function setMessage(message,state='waiting'){ el.message.textContent=message; el.message.dataset.state=state; }
 function progress(done,total){ el.progress.hidden=false; el.progressBar.style.width=`${total?done/total*100:0}%`; el.progressText.textContent=`${done.toLocaleString()} of ${total.toLocaleString()} addresses`; }
 function usableCoordinates(lat,lng){
@@ -258,9 +258,10 @@ function groupBatch(){
   setMessage(`${groups.length} territories created from ${houses.length.toLocaleString()} uploaded addresses. Smaller groups keep separated neighborhoods together.`,'success');
 }
 function geometry(drawer){let points=drawer?._poly?.getLatLngs?.();while(Array.isArray(points)&&points.length===1&&Array.isArray(points[0]))points=points[0];if(!Array.isArray(points)||points.length<3)return null;const c=points.map(p=>[p.lng,p.lat]);c.push([...c[0]]);return{type:'Polygon',coordinates:[c]};}
-function inside(geo){if(!geo)return[];const feature=turf.feature(geo);return batchHouses().filter(h=>{try{return turf.booleanPointInPolygon(turf.point([h.lng,h.lat]),feature);}catch{return false;}});}
+function inside(geo,batchId=activeBatchId){if(!geo)return[];const feature=turf.feature(geo);return batchHouses(true,batchId).filter(h=>{try{return turf.booleanPointInPolygon(turf.point([h.lng,h.lat]),feature);}catch{return false;}});}
 function manualBatch(){
   if(!requireAdmin())return;
+  if(manualDrawer||api.getSessionWorkspace?.()?.editing)return toast('Finish or cancel the current drawing or boundary edit before drawing another territory.',true);
   const b=batch();
   if(!b)return toast('Select a workset first.',true);
   const context=selectedContext(),prefix=clean(el.prefix.value).toUpperCase()||suggestedPrefix(context);
@@ -270,11 +271,11 @@ function manualBatch(){
   const requestContext=contextKey(),requestGeneration=api.getWorkspaceGeneration?.();
   manualDrawer=new L.Draw.Polygon(map,{allowIntersection:false,showArea:true,shapeOptions:{color:'#6b4ec9',weight:3,fillOpacity:.15}});
   const count=document.getElementById('bulkWorksetCount');count.hidden=false;
-  const onVertex=()=>{const n=inside(geometry(manualDrawer)).length;count.textContent=`${n.toLocaleString()} workset addresses inside`;};
+  const onVertex=()=>{const n=inside(geometry(manualDrawer),b.id).length;count.textContent=`${n.toLocaleString()} workset addresses inside`;};
   const onCreated=event=>{
     cleanup();
     if(requestContext!==contextKey()||requestGeneration!==api.getWorkspaceGeneration?.()||!api.isAdmin())return;
-    const selected=inside(event.layer.toGeoJSON().geometry);
+    const selected=inside(event.layer.toGeoJSON().geometry,b.id);
     if(!selected.length)return toast('No workset addresses were inside that boundary.',true);
     if(selected.some(h=>h.territoryId)&&!confirm('Some addresses already belong to another territory. Move them into this one?'))return;
     const territories=api.getTerritories(),t={id:id('territory'),name,colorIndex:territories.length%12,houseIds:selected.map(h=>h.id),geometry:event.layer.toGeoJSON().geometry,manualBoundary:true,addressSource:'uploaded',congregation:context.congregation,bulkBatchId:b.id,bulkBatchName:b.name};
@@ -283,7 +284,7 @@ function manualBatch(){
   };
   const cleanup=()=>{map.off('draw:drawvertex',onVertex);map.off('draw:created',onCreated);map.off('draw:drawstop',cleanup);count.hidden=true;manualDrawer=null;};
   map.on('draw:drawvertex',onVertex);map.on('draw:created',onCreated);map.on('draw:drawstop',cleanup);
-  manualDrawer.enable();toast(`Draw around addresses from “${b.name}.”`);
+  onVertex();manualDrawer.enable();toast(`Draw around addresses from “${b.name}.”`);
 }
 async function repairBatchLocations(){
   if(!requireAdmin())return;

@@ -1,4 +1,4 @@
-const version = 'territory-edit-20261204-1';
+const version = 'manual-upload-count-20261204-1';
 
 async function fetchText(path) {
   const response = await fetch(`${path}?v=${version}`, { cache: 'no-store' });
@@ -29,10 +29,10 @@ try {
       document.getElementById('savedTerritoriesCard')?.before(notice);
     });
   await import('../assets/branding.js?v=navigation-20261115-2');
-  await import('./app-main.js?v=territory-edit-20261204-1');
+  await import('./app-main.js?v=manual-upload-count-20261204-1');
   await import('./address-duplicates-ui.js?v=address-controls-20261202-1');
   await import('./directions.js?v=zoom-escape-20261115-1');
-  await import('./bulk-addresses.js?v=congregation-organize-20261204-2');
+  await import('./bulk-addresses.js?v=manual-upload-count-20261204-1');
   await import('./avoid-address-upload.js?v=access-20261114-1');
   await import('./hall-address-sets.js?v=access-20261114-1');
   await import('./territory-workflow-ui.js?v=congregation-organize-20261204-2');

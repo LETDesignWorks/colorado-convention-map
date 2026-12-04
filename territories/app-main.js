@@ -3,7 +3,7 @@ import { congregationTerritoryPrefix, nextAvailableTerritoryName } from './congr
 import { createCongregationOrganizer } from './congregation-organization-ui.js?v=congregation-organize-20261204-1';
 import { collectSavedTerritories } from './saved-territories-model.js?v=congregation-organize-20261204-1';
 import { chooseMeetingPlan } from './meeting-place-model.js?v=congregation-organize-20261204-1';
-import { territoryAllowsHouse, enforceTerritoryAddressSources } from './territory-address-source.js?v=congregation-organize-20261204-1';
+import { territoryAllowsHouse, territoryUsesUploadedAddresses, enforceTerritoryAddressSources } from './territory-address-source.js?v=congregation-organize-20261204-1';
 import {addLandmarkReferences} from '../assets/landmark-markers.mjs?v=landmark-size-20261115-1';
 import {canEdit, canView, isOwner, observeSiteAccess} from '../assets/site-access.mjs?v=access-20261114-1';
 import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
@@ -12,7 +12,7 @@ import { validateTrimmedBoundary } from './territory-trim-tools.js?v=territories
 import { buildReviewedVersionPdf } from './pdf-address-review.js?v=ribbons-20261107-1';
 import { createMeetingSessionManager } from './meeting-session-service.js?v=congregation-organize-20261204-1';
 import { sessionContentStamp, territoryStamps, sessionChanges, congregationKey } from './meeting-session-model.js?v=congregation-organize-20261204-1';
-import { isAddressVisible, isUploadedAddress, initializeAddressVisibility } from './address-visibility.js?v=congregation-organize-20261204-1';
+import { isAddressVisible, isUploadedAddress, initializeAddressVisibility } from './address-visibility.js?v=manual-upload-count-20261204-1';
 import { editablePolygonFeatures, mountVertexRemoval } from './territory-vertex-tools.js?v=territories-20261023-50';
 import { createConfirmedRecordBuffer } from './planner-records-cache.js?v=territories-20261023-50';
 import { datedWorkName, createLibraryManager, libraryChoice } from './library-management-model.js?v=congregation-organize-20261204-1';
@@ -78,6 +78,7 @@ let activeTerritoryEditId = null;
 let disposeVertexRemoval = null;
 let territoryEditLayoutFrame = null;
 let pendingTerritoryName = '';
+let pendingTerritoryAddressScope = null;
 let liveTerritoryCountTimer = null;
 let pendingLiveTerritoryCount = null;
 let liveTerritoryCountContext = null;
@@ -697,20 +698,25 @@ function updateLiveTerritoryBoundaryCount({ mode, geometry = null, territoryId =
   box.dataset.mode = mode;
 
   const territory = mode === 'edit' ? territories.find(item => item.id === territoryId) : null;
+  const addressScope = mode === 'edit' ? territory : pendingTerritoryAddressScope;
+  const uploadedOnly = territoryUsesUploadedAddresses(addressScope);
+  const sourceLabel = uploadedOnly ? 'uploaded' : 'included';
   const territoryName = territory?.name || pendingTerritoryName || nextTerritoryName();
-  const eligibleTotal = houses.filter(house => house.included && !house.avoid && territoryAllowsHouse(territory, house)).length;
-  els.territoryBoundaryLiveLabel.textContent = mode === 'edit' ? `Editing ${territoryName}` : `Drawing ${territoryName}`;
+  const eligibleTotal = houses.filter(house => house.included && !house.avoid && territoryAllowsHouse(addressScope, house)).length;
+  els.territoryBoundaryLiveLabel.textContent = mode === 'edit' ? `Editing ${territoryName}` : `Drawing ${territoryName}${uploadedOnly ? ' • Uploaded addresses only' : ''}`;
 
   if (!geometry) {
     const remaining = Math.max(0, 3 - Number(vertexCount || 0));
     els.territoryBoundaryLiveValue.textContent = vertexCount
       ? `${vertexCount} boundary point${vertexCount === 1 ? '' : 's'}`
-      : '0 addresses selected';
+      : `0 ${uploadedOnly ? 'uploaded ' : ''}addresses selected`;
     els.territoryBoundaryLiveDetail.textContent = !eligibleTotal
-      ? 'No included addresses are loaded. Load or restore address points before drawing a territory.'
+      ? uploadedOnly
+        ? 'No included uploaded addresses are loaded. Upload and map an address list before drawing a territory.'
+        : 'No included addresses are loaded. Load or restore address points before drawing a territory.'
       : vertexCount
-        ? `Add ${remaining} more point${remaining === 1 ? '' : 's'} before the address count can be calculated. ${eligibleTotal.toLocaleString()} included addresses are loaded.`
-        : `Begin drawing the boundary to count the ${eligibleTotal.toLocaleString()} included addresses currently loaded.`;
+        ? `Add ${remaining} more point${remaining === 1 ? '' : 's'} before the address count can be calculated. ${eligibleTotal.toLocaleString()} ${sourceLabel} addresses are loaded.`
+        : `Begin drawing the boundary to count the ${eligibleTotal.toLocaleString()} ${sourceLabel} addresses currently loaded.`;
     if (els.territoryEditMessage) {
       els.territoryEditMessage.hidden = false;
       els.territoryEditMessage.textContent = `Drawing ${territoryName}. Add at least three boundary points; the address count will update as you continue drawing.`;
@@ -718,9 +724,9 @@ function updateLiveTerritoryBoundaryCount({ mode, geometry = null, territoryId =
     return;
   }
 
-  const inside = includedAddressesInsideGeometry(geometry).filter(house => territoryAllowsHouse(territory, house));
+  const inside = includedAddressesInsideGeometry(geometry).filter(house => territoryAllowsHouse(addressScope, house));
   const count = inside.length;
-  els.territoryBoundaryLiveValue.textContent = `${count.toLocaleString()} address${count === 1 ? '' : 'es'} inside`;
+  els.territoryBoundaryLiveValue.textContent = `${count.toLocaleString()} ${uploadedOnly ? 'uploaded ' : ''}address${count === 1 ? '' : 'es'} inside`;
 
   if (mode === 'edit' && territory) {
     const currentlyInside = inside.filter(house => house.territoryId === territory.id).length;
@@ -728,18 +734,18 @@ function updateLiveTerritoryBoundaryCount({ mode, geometry = null, territoryId =
     const otherTerritoryInside = inside.filter(house => house.territoryId && house.territoryId !== territory.id).length;
     const currentlyAssigned = houses.filter(house => house.included && !house.avoid && house.territoryId === territory.id).length;
     const currentlyOutside = Math.max(0, currentlyAssigned - currentlyInside);
-    els.territoryBoundaryLiveDetail.textContent = `${currentlyInside} already in ${territory.name} • ${unassignedInside} unassigned • ${otherTerritoryInside} in other territories${currentlyOutside ? ` • ${currentlyOutside} current outside` : ''} • ${eligibleTotal.toLocaleString()} included loaded`;
+    els.territoryBoundaryLiveDetail.textContent = `${currentlyInside} already in ${territory.name} • ${unassignedInside} unassigned • ${otherTerritoryInside} in other territories${currentlyOutside ? ` • ${currentlyOutside} current outside` : ''} • ${eligibleTotal.toLocaleString()} ${sourceLabel} loaded`;
     if (els.territoryEditMessage) {
       els.territoryEditMessage.hidden = false;
-      els.territoryEditMessage.textContent = `Editing ${territory.name}: ${count.toLocaleString()} included address${count === 1 ? '' : 'es'} are inside the proposed boundary. When you save with the map toolbar checkmark, ${unassignedInside} unassigned address${unassignedInside === 1 ? '' : 'es'} and ${otherTerritoryInside} address${otherTerritoryInside === 1 ? '' : 'es'} from other territories would move in, while ${currentlyOutside} current address${currentlyOutside === 1 ? '' : 'es'} would move out. Avoid and excluded addresses are not counted.`;
+      els.territoryEditMessage.textContent = `Editing ${territory.name}: ${count.toLocaleString()} ${sourceLabel} address${count === 1 ? '' : 'es'} are inside the proposed boundary. When you save with the map toolbar checkmark, ${unassignedInside} unassigned address${unassignedInside === 1 ? '' : 'es'} and ${otherTerritoryInside} address${otherTerritoryInside === 1 ? '' : 'es'} from other territories would move in, while ${currentlyOutside} current address${currentlyOutside === 1 ? '' : 'es'} would move out. Avoid and excluded addresses are not counted.`;
     }
   } else {
     const unassigned = inside.filter(house => !house.territoryId).length;
     const alreadyAssigned = count - unassigned;
-    els.territoryBoundaryLiveDetail.textContent = `${unassigned} unassigned will be added${alreadyAssigned ? ` • ${alreadyAssigned} already assigned elsewhere` : ''} • ${eligibleTotal.toLocaleString()} included loaded`;
+    els.territoryBoundaryLiveDetail.textContent = `${unassigned} unassigned will be added${alreadyAssigned ? ` • ${alreadyAssigned} already assigned elsewhere` : ''} • ${eligibleTotal.toLocaleString()} ${sourceLabel} loaded`;
     if (els.territoryEditMessage) {
       els.territoryEditMessage.hidden = false;
-      els.territoryEditMessage.textContent = `Drawing ${territoryName}: ${count.toLocaleString()} included address${count === 1 ? '' : 'es'} are inside the current boundary. ${unassigned} unassigned address${unassigned === 1 ? '' : 'es'} will be added when you close the shape${alreadyAssigned ? `; ${alreadyAssigned} already belong to other territories and will remain there` : ''}. Avoid and excluded addresses are not counted.`;
+      els.territoryEditMessage.textContent = `Drawing ${territoryName}: ${count.toLocaleString()} ${sourceLabel} address${count === 1 ? '' : 'es'} are inside the current boundary. ${unassigned} unassigned address${unassigned === 1 ? '' : 'es'} will be added when you close the shape${alreadyAssigned ? `; ${alreadyAssigned} already belong to other territories and will remain there` : ''}. Avoid and excluded addresses are not counted.`;
     }
   }
 }
@@ -789,11 +795,16 @@ function fitActiveTerritoryEditor() {
   const countBox = els.territoryBoundaryLiveCount?.getBoundingClientRect();
   const actionsBox = els.territoryEditActions.getBoundingClientRect();
   // Reserve the visible map area after the live count and edit tools have
-  // rendered. On small screens the tools are docked below the map instead.
+  // rendered. The basemap selector and attribution still occupy the bottom
+  // of the map when small screens dock the edit tools below it.
   const countOverlap = !els.territoryBoundaryLiveCount?.hidden && countBox?.bottom > mapBox.top && countBox.top < mapBox.bottom;
   const actionsOverlap = actionsBox.bottom > mapBox.top && actionsBox.top < mapBox.bottom;
+  const bottomControls = [...map.getContainer().querySelectorAll('.leaflet-bottom .leaflet-control')]
+    .map(control => control.getBoundingClientRect())
+    .filter(box => box.width > 0 && box.height > 0 && box.bottom > mapBox.top && box.top < mapBox.bottom);
   const top = Math.max(84, countOverlap ? Math.ceil(countBox.bottom - mapBox.top) + 20 : 0);
-  const bottom = Math.max(38, actionsOverlap ? Math.ceil(mapBox.bottom - actionsBox.top) + 20 : 0);
+  const bottom = Math.max(38, actionsOverlap ? Math.ceil(mapBox.bottom - actionsBox.top) + 20 : 0,
+    ...bottomControls.map(box => Math.ceil(mapBox.bottom - box.top) + 20));
   map.fitBounds(bounds, { paddingTopLeft: [38, top], paddingBottomRight: [38, bottom], maxZoom: 18, animate: false });
 }
 function revealTerritoryEditor() {
@@ -883,6 +894,11 @@ function initMap() {
     marker.on('click', () => focusMapPoint(marker.getLatLng()));
   });
 
+  map.on(L.Draw.Event.DRAWSTART, () => {
+    // Workset and trim drawers share this map. Mark their active drawing so a
+    // second tool cannot consume the same global draw-created event.
+    if (!drawMode) drawMode = 'external';
+  });
   map.on(L.Draw.Event.CREATED, event => {
     if (drawMode === 'boundary') {
       setBoundaryGeometry(event.layer.toGeoJSON().geometry, false);
@@ -900,12 +916,14 @@ function initMap() {
         colorIndex: territories.length % TERRITORY_COLORS.length,
         houseIds: [],
         geometry,
-        manualBoundary: true
+        manualBoundary: true,
+        ...(pendingTerritoryAddressScope || {})
       };
       territories.push(territory);
       let assigned = 0;
       let conflicts = 0;
       for (const house of includedAddressesInsideGeometry(geometry)) {
+        if (!territoryAllowsHouse(territory, house)) continue;
         if (!house.territoryId) {
 house.territoryId = territory.id;
 assigned += 1;
@@ -915,6 +933,7 @@ conflicts += 1;
       }
       recalculateTerritoryHouseIds();
       pendingTerritoryName = '';
+      pendingTerritoryAddressScope = null;
       clearSelection();
       renderAllPlanningData();
       zoomTerritory(territory.id);
@@ -998,8 +1017,9 @@ conflicts += 1;
     activeManualTerritoryDrawer = null;
     if (drawMode === 'territory-new') {
       pendingTerritoryName = '';
-      drawMode = null;
+      pendingTerritoryAddressScope = null;
     }
+    drawMode = null;
   });
   map.on('click', event => {
     if (!manualHouseMode || drawMode) return;
@@ -1032,6 +1052,7 @@ function renderHallMarkers() {
 
 function drawBoundary() {
   if (!requireAdmin()) return;
+  if (drawMode) { toast('Finish or cancel the current drawing before starting another boundary.', true); return; }
   drawMode = 'boundary';
   const drawer = new L.Draw.Polygon(map, {
     allowIntersection: false,
@@ -1043,6 +1064,7 @@ function drawBoundary() {
 }
 function editBoundary() {
   if (!requireAdmin()) return;
+  if (drawMode) { toast('Finish or cancel the current drawing before editing a boundary.', true); return; }
   if (!boundaryGroup.getLayers().length) { toast('Draw or load a boundary first.', true); return; }
   cancelTerritoryBoundaryEdit(false);
   new L.EditToolbar.Edit(map, { featureGroup: boundaryGroup }).enable();
@@ -2088,14 +2110,25 @@ function renderHouseMarkers() {
 
 function drawManualTerritoryBoundary() {
   if (!requireAdmin()) return;
+  if (drawMode) { toast('Finish or cancel the current drawing before starting another territory.', true); return; }
   if (!boundaryGeometry) { toast('Draw or load the congregation boundary first.', true); return; }
-  const eligibleTotal = houses.filter(house => house.included && !house.avoid).length;
-  if (!eligibleTotal) { toast('Load or restore included address points before drawing a territory.', true); return; }
+  const uploadedOnly = els.automaticGroupingSource?.value !== 'all';
+  const addressScope = uploadedOnly ? { addressSource: 'uploaded' } : {};
+  const eligibleTotal = houses.filter(house => house.included && !house.avoid && territoryAllowsHouse(addressScope, house)).length;
+  if (!eligibleTotal) {
+    toast(uploadedOnly
+      ? 'Upload and map an included address list before drawing a territory with Uploaded addresses only.'
+      : 'Load or restore included address points before drawing a territory.', true);
+    return;
+  }
   const suggested = nextTerritoryName();
   const name = clean(prompt('Territory name:', suggested));
   if (!name) return;
   cancelTerritoryBoundaryEdit(false);
   pendingTerritoryName = name;
+  // Keep the count, final membership and later boundary edits on the source
+  // chosen when this drawing began, even if the selection changes meanwhile.
+  pendingTerritoryAddressScope = addressScope;
   drawMode = 'territory-new';
   updateLiveTerritoryBoundaryCount({ mode: 'new', geometry: null, vertexCount: 0 });
   activeManualTerritoryDrawer = new L.Draw.Polygon(map, {
@@ -2104,7 +2137,7 @@ function drawManualTerritoryBoundary() {
     shapeOptions: { color: TERRITORY_COLORS[territories.length % TERRITORY_COLORS.length], weight: 3, fillOpacity: .12 }
   });
   activeManualTerritoryDrawer.enable();
-  toast(`Draw the territory boundary. The live counter is checking ${eligibleTotal.toLocaleString()} included addresses.`);
+  toast(`Draw the territory boundary. The live counter is checking ${eligibleTotal.toLocaleString()} ${uploadedOnly ? 'uploaded' : 'included'} addresses.`);
 }
 function cancelTerritoryBoundaryEdit(showNotice = true) {
   const wasEditing = Boolean(activeTerritoryEditId);
@@ -2122,6 +2155,7 @@ function cancelTerritoryBoundaryEdit(showNotice = true) {
 }
 function editTerritoryBoundary(id) {
   if (!requireAdmin()) return;
+  if (drawMode) { toast('Finish or cancel the current drawing before editing a territory.', true); return; }
   const territory = territories.find(item => item.id === id);
   if (!territory) return;
   const geometry = territoryGeometry(territory);
@@ -2271,6 +2305,7 @@ function selectHousesWithin(feature) {
 }
 function selectArea() {
   if (!requireAdmin()) return;
+  if (drawMode) { toast('Finish or cancel the current drawing before selecting an area.', true); return; }
   if (!houses.length) { toast('Load or add addresses first.', true); return; }
   drawMode = 'selection';
   new L.Draw.Polygon(map, {
@@ -2340,8 +2375,8 @@ function updateAutomaticGroupingSource() {
   const mapped = selected.filter(validMapCoordinates).length;
   const other = included.length - selected.length;
   note.textContent = uploadedOnly
-    ? `${mapped.toLocaleString()} mapped uploaded addresses will be grouped.${other ? ` ${other.toLocaleString()} other loaded addresses will stay outside these territories.` : ''} Avoid and excluded addresses are not counted.`
-    : `${mapped.toLocaleString()} mapped included addresses will be grouped, including uploaded and automatically loaded homes. Avoid and excluded addresses are not counted.`;
+    ? `${mapped.toLocaleString()} mapped uploaded addresses will be used for automatic grouping and new manual territory counts.${other ? ` ${other.toLocaleString()} other loaded addresses will stay outside these territories.` : ''} Avoid and excluded addresses are not counted.`
+    : `${mapped.toLocaleString()} mapped included addresses will be used for automatic grouping and new manual territory counts, including uploaded and automatically loaded homes. Avoid and excluded addresses are not counted.`;
 }
 function automaticGrouping() {
   if (!requireAdmin()) return;
@@ -3526,6 +3561,11 @@ async function exportTerritoryPdf(territoryId = els.pdfTerritorySelect?.value) {
 }
 
 function clearPlanWorkspace(resetSelection = true) {
+  activeManualTerritoryDrawer?.disable();
+  activeManualTerritoryDrawer = null;
+  pendingTerritoryName = '';
+  pendingTerritoryAddressScope = null;
+  if (drawMode === 'territory-new') drawMode = null;
   if (els.automaticGroupingSource) els.automaticGroupingSource.value = 'uploaded';
   if (els.groupingMethod) els.groupingMethod.value = 'compact';
   sessionBaseline = new Map(); sessionBasePlanId = null; sessionRemovedNames = []; meetingSessionScope = 'congregation';
