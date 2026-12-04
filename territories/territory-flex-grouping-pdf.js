@@ -1,4 +1,4 @@
-import { territoryAllowsHouse } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+import { territoryAllowsHouse } from './territory-address-source.js?v=congregation-organize-20261204-1';
 import {createJsPdfRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
 import {TERRITORY_PDF_LAYOUT as PDF_PAGE, territoryPdfMapBox} from './pdf-page-layout.js?v=ribbons-20261107-1';
 import { scopePdfAddresses, duplicatePdfIssues, addPdfReviewPages, stampPdfReview } from './pdf-boundary-scope.js?v=ribbons-20261107-1';
@@ -9,7 +9,7 @@ import { compareStreetAddresses, drawStreetAddressColumns } from './street-addre
 import { layoutStreetCallouts, drawStreetCallouts } from './pdf-street-callouts.js?v=territories-20261017-31';
 import { loadNearbyCoffee, drawNearbyCoffeePage } from './nearby-coffee.js?v=ribbons-20261107-1';
 
-const FLEX_VERSION = 'uploaded-grouping-20261204-1';
+const FLEX_VERSION = 'congregation-organize-20261204-1';
 const LOGO_URL = new URL('../assets/denver-2027-territory-logo.png', import.meta.url).href;
 const ROUND_LOGO_URL = LOGO_URL;
 const TILE_SIZE = 256;

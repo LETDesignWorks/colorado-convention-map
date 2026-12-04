@@ -110,3 +110,19 @@ test('trashed saved work does not become the latest protected copy',()=>{
   const a={id:'a',recordType:'territory-plan',hallId:'21',congregation:'Highlands Ranch',saveKind:'work',updatedAt:1};const b={...a,id:'b',updatedAt:2,deletedAt:3};
   assert.match(deletionProblem(a,new Map([['a',a],['b',b]]),null),/current saved work/);
 });
+test('congregation separation and reset manifests remain protected after a newer ordinary save',()=>{
+  const base={recordType:'territory-plan',hallId:'17',congregation:'Eastlake Spanish',saveKind:'work',updatedAt:1};
+  const moved={...base,id:'separation',congregationOrganization:{schemaVersion:1,retiredVersionIds:['old-version'],resets:[]}};
+  const reset={...base,id:'reset',congregationOrganization:{schemaVersion:1,retiredVersionIds:[],resets:[{congregation:'Eastlake Spanish',versionIds:[]}]}};
+  const latest={...base,id:'later-work',updatedAt:3};
+  const records=new Map([moved,reset,latest].map(record=>[record.id,record]));
+  assert.match(deletionProblem(moved,records,null),/keeps congregation territories separate/);
+  assert.match(deletionProblem(reset,records,null),/cleared addresses or boundaries from returning/);
+});
+test('ordinary recovery copies and empty organization metadata do not gain deletion protection',()=>{
+  const copy={id:'recovery',recordType:'territory-plan',hallId:'17',congregation:'Eastlake Spanish',saveKind:'backup',organizationBackup:true};
+  const empty={...copy,id:'empty',congregationOrganization:{schemaVersion:1,retiredVersionIds:[],resets:[]}};
+  const records=new Map([copy,empty].map(record=>[record.id,record]));
+  assert.equal(deletionProblem(copy,records,null),'');
+  assert.equal(deletionProblem(empty,records,null),'');
+});

@@ -1,4 +1,4 @@
-import { currentWorkFor, workKey, workTime } from './saved-work-model.js?v=uploaded-grouping-20261204-1';
+import { currentWorkFor, workKey, workTime } from './saved-work-model.js?v=congregation-organize-20261204-1';
 const text = value => String(value ?? '').trim();
 const copy = value => JSON.parse(JSON.stringify(value));
 export const geometryValue = value => value?.type === 'Feature' ? value.geometry : value;
@@ -24,8 +24,20 @@ export function chooseMeetingPlan(records, hallId, congregation) {
   return candidates.length ? { plan: candidates[0], legacy: true } : null;
 }
 export function latestMeetingBoundary(records, hallId, congregation) {
+  // Starting over clears the congregation's accepted search boundary as well
+  // as its current workspace. Keep old boundary records recoverable, but do not
+  // automatically replay one until a new boundary is approved after the reset.
+  const resetAt = [...records.values()].reduce((latest, record) => {
+    const organization = record.congregationOrganization;
+    if (record.deletedAt || record.organizationBackup || record.recordType !== 'territory-plan'
+      || text(record.hallId) !== text(hallId) || organization?.schemaVersion !== 1
+      || !Array.isArray(organization.resets)
+      || !organization.resets.some(reset => workKey(hallId, reset.congregation) === workKey(hallId, congregation))) return latest;
+    return Math.max(latest, workTime({ updatedAt: record.createdAt || record.updatedAt }));
+  }, -Infinity);
   const candidates = [...records.values()].filter(record => !record.deletedAt && record.recordType === 'territory-boundary'
-    && record.meetingPlaceBoundary === true && workKey(record.hallId, record.congregation) === workKey(hallId, congregation));
+    && record.meetingPlaceBoundary === true && workKey(record.hallId, record.congregation) === workKey(hallId, congregation)
+    && workTime(record) > resetAt);
   candidates.sort((a, b) => workTime(b) - workTime(a) || text(b.id).localeCompare(text(a.id)));
   if (!candidates.length) return null;
   const record = candidates[0];

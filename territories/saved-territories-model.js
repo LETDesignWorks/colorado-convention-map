@@ -1,5 +1,6 @@
 // Saved data only. This module has no access to the editable workspace or writes.
-import { territoryAllowsHouse, territoryUsesUploadedAddresses } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+import { territoryAllowsHouse, territoryUsesUploadedAddresses } from './territory-address-source.js?v=congregation-organize-20261204-1';
+import { retiredCongregationVersionIds } from './congregation-organization-model.js?v=congregation-organization-20261204-1';
 
 const text = value => String(value ?? '').trim();
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -67,11 +68,22 @@ function makeVersion(record, territory, houses, index, source, error = '') {
 
 export async function collectSavedTerritories({ records, hallId, readSnapshot, isCurrent = () => true }) {
   const versions = [], issues = [];
-  const relevant = [...records.values()].filter(r => !r.deletedAt && text(r.hallId) === text(hallId) && hallId != null && text(hallId));
+  const retired = retiredCongregationVersionIds(records, hallId);
+  // Recovery snapshots remain available through the explicit backup loader.
+  // Replaying them here would undo a congregation move or a saved reset.
+  const relevant = [...records.values()].filter(r => !r.deletedAt && !r.organizationBackup
+    && text(r.hallId) === text(hallId) && hallId != null && text(hallId));
   for (const plan of relevant.filter(r => r.recordType === 'territory-plan')) {
     let saved;
     try { saved = array(plan.territoriesJson || plan.territories); }
     catch (error) { issues.push(`${plan.planName || 'Saved plan'}: ${error.message}`); continue; }
+    const retained = saved.map((territory, index) => ({ territory, index }))
+      .filter(({ index }) => !retired.has(JSON.stringify(['plan', plan.id, index])));
+    // An exact version retirement takes effect before reading its home chunks
+    // or geometry. A damaged archived source must not block the new workspace.
+    // Address-only plans have no version to contribute here. Their explicit
+    // full-plan loader still validates every address chunk when opened.
+    if (!retained.length) continue;
     let houses = [], addressError = '';
     try { houses = planHouses(plan, records); }
     catch (error) { addressError = error.message; issues.push(`${plan.planName || 'Saved plan'}: ${addressError}`); }
@@ -81,7 +93,7 @@ export async function collectSavedTerritories({ records, hallId, readSnapshot, i
       const id = text(house.avoid ? house.avoidTerritoryId : house.territoryId);
       if (id && (house.avoid || house.included !== false)) { if (!byTerritory.has(id)) byTerritory.set(id, []); byTerritory.get(id).push(house); }
     }
-    for (const [index, territory] of saved.entries()) {
+    for (const { index, territory } of retained) {
       const assigned = [...(byTerritory.get(text(territory.id)) || [])];
       for (const id of territory.houseIds || []) { const house = byId.get(String(id)); if (house && !house.avoid && house.included !== false && !text(house.territoryId)) assigned.push(house); }
       try { versions.push(makeVersion(plan, territory, assigned, index, 'plan', addressError)); }
@@ -91,7 +103,7 @@ export async function collectSavedTerritories({ records, hallId, readSnapshot, i
   const jobs = relevant.filter(r => r.recordType === 'territory-pdf').flatMap(record => [
     { record, source: 'pdf' },
     ...(record.originalPdf ? [{ record: { ...record, ...record.originalPdf, id: record.id }, source: 'original' }] : [])
-  ]);
+  ]).filter(({ record, source }) => !retired.has(JSON.stringify([source, record.id, 0])));
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, async () => {
     while (next < jobs.length && isCurrent()) {

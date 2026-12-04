@@ -1,5 +1,5 @@
 // Membership review is separate from display and never silently steals homes.
-import { territoryAllowsHouse } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+import { territoryAllowsHouse } from './territory-address-source.js?v=congregation-organize-20261204-1';
 
 const tid = value => String(value ?? '');
 export function boundaryMembership(workspace, territoryId, turf) {

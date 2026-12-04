@@ -1,6 +1,6 @@
-import { nameKey, savedTime, nameChoiceMatchesCongregation } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
-import { mergeTerritoryWork } from './saved-work-model.js?v=uploaded-grouping-20261204-1';
-import { territoryAllowsHouse, enforceTerritoryAddressSources } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+import { nameKey, savedTime, nameChoiceMatchesCongregation } from './backup-merge-model.js?v=congregation-organize-20261204-1';
+import { mergeTerritoryWork } from './saved-work-model.js?v=congregation-organize-20261204-1';
+import { territoryAllowsHouse, enforceTerritoryAddressSources } from './territory-address-source.js?v=congregation-organize-20261204-1';
 const copy = value => JSON.parse(JSON.stringify(value));
 function versionHomes(version) {
   const seen = new Set(), target = String(version.territory.id);

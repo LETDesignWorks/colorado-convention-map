@@ -241,6 +241,12 @@ export function groupTerritoriesByName(groups, records, hallId, overrides = new 
 export function deletionProblem(record, records, currentPlanId, pendingSources = []) {
   if (!record || !['territory-plan', 'territory-pdf', 'territory-boundary'].includes(record.recordType)) return 'This is not a removable backup.';
   if (record.deletedAt) return 'This backup is already in Trash.';
+  const organization = record.congregationOrganization;
+  if (record.recordType === 'territory-plan' && organization?.schemaVersion === 1 &&
+    ((Array.isArray(organization.retiredVersionIds) && organization.retiredVersionIds.length) ||
+      (Array.isArray(organization.resets) && organization.resets.length))) {
+    return 'This backup keeps congregation territories separate and prevents cleared addresses or boundaries from returning. It must stay in Backup.';
+  }
   const preferences = new Map();
   for (const choice of records.values()) {
     if (choice.deletedAt || choice.recordType !== 'territory-name-choice' || String(choice.hallId) !== String(record.hallId)) continue;

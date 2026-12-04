@@ -7,6 +7,7 @@ import { assembleMeetingSession } from '../territories/meeting-session-model.js'
 import { nameKey as libraryNameKey } from '../territories/backup-merge-model.js';
 import { isUploadedAddress } from '../territories/address-visibility.js';
 import { territoryAllowsHouse, enforceTerritoryAddressSources } from '../territories/territory-address-source.js';
+import { nextAvailableTerritoryName } from '../territories/congregation-names.js';
 
 const source = fs.readFileSync(new URL('../territories/app-main.js', import.meta.url), 'utf8');
 function actual(name) {
@@ -21,7 +22,7 @@ function harness(houses, options = {}) {
   const messages = []; let serial = 0;
   const context = {
     houses, territories: options.territories || [], selectedCongregation: 'Example congregation',
-    activeTerritoryEditId: null, drawMode: '', sessionRemovedNames: [], sessionBaseline: new Map(), libraryNameKey, groupNearbyHomes, isUploadedAddress, territoryAllowsHouse, enforceTerritoryAddressSources,
+    activeTerritoryEditId: null, drawMode: '', sessionRemovedNames: [], sessionBaseline: new Map(), libraryNameKey, groupNearbyHomes, isUploadedAddress, territoryAllowsHouse, enforceTerritoryAddressSources, nextAvailableTerritoryName,
     els: { automaticGroupingSource: { value: options.mode || 'uploaded' }, groupingMethod: { value: 'compact' }, territoryPrefix: { value: 'T' } },
     TERRITORY_COLORS: ['blue'], requireAdmin: () => true, confirm: () => options.confirm !== false,
     targetSizeValue: () => 4, validMapCoordinates: h => h.lat != null && h.lng != null && Number.isFinite(+h.lat) && Number.isFinite(+h.lng),

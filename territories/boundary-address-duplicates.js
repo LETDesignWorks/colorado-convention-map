@@ -1,5 +1,5 @@
 import { duplicateAddressIdentity, scanDuplicateAddresses, cleanDuplicateAddresses } from './address-duplicates.js?v=territories-20261023-50';
-import { isUploadedAddress } from './address-visibility.js?v=uploaded-grouping-20261204-1';
+import { isUploadedAddress } from './address-visibility.js?v=congregation-organize-20261204-1';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const string = value => String(value ?? '');

@@ -28,7 +28,7 @@ await mkdir(output, { recursive: true });
 const storeModule = `
 const key = 'isolated-territory-address-controls-test';
 const hall = {name:'Browser QA Meeting',address:'1 Example Plaza',lat:39.581,lng:-104.939,congregations:['Browser QA Congregation','Second QA Congregation'],markerLabel:'QA',customLocation:true};
-let store = new Map(JSON.parse(localStorage.getItem(key) || 'null') || [['halls/qa-meeting',hall]]), listeners = [];
+let store = new Map(JSON.parse(localStorage.getItem(key) || 'null') || [['halls/qa-meeting',hall]]), listeners = [], failOrganizationPublish = false;
 const clone = value => value == null ? value : structuredClone(value);
 const documentSnapshot = ref => ({id:ref.id,metadata:{fromCache:false,hasPendingWrites:false},exists:()=>store.has(ref.path),data:()=>clone(store.get(ref.path))});
 function snapshot(ref, previous = new Map()) {
@@ -56,17 +56,20 @@ export const serverTimestamp = () => new Date().toISOString();
 export const getDoc = async ref => documentSnapshot(ref), getDocFromServer = getDoc;
 export const getDocsFromServer = async ref => snapshot(ref);
 export const writeBatch = () => {const operations=[]; return {set(ref,data,options){operations.push({ref,data:clone(data),options});},delete(ref){operations.push({ref,remove:true});},async commit(){
+  if(failOrganizationPublish && operations.some(op=>op.data?.congregationOrganization)){failOrganizationPublish=false;throw Error('QA simulated final organization publish failure');}
   for(const op of operations) {if(op.remove)store.delete(op.ref.path);else store.set(op.ref.path,op.options?.merge?{...store.get(op.ref.path),...op.data}:op.data);}notify();
 }}};
 export const setDoc = async (ref,data,options) => {const batch=writeBatch();batch.set(ref,data,options);await batch.commit();};
 export const deleteDoc = async ref => {store.delete(ref.path);notify();};
 export const runTransaction = async (_db,callback) => {const batch=writeBatch();const value=await callback({...batch,get:getDoc});await batch.commit();return value;};
-window.__addressControlsIsolatedStore = {read:()=>clone([...store]),reset:()=>{store=new Map([['halls/qa-meeting',clone(hall)]]);notify();}};
+window.__addressControlsIsolatedStore = {read:()=>clone([...store]),reset:()=>{store=new Map([['halls/qa-meeting',clone(hall)]]);notify();},
+  seed:entries=>{for(const [path,data] of entries)store.set(path,clone(data));notify();},
+  failNextOrganizationPublish:()=>{failOrganizationPublish=true;}};
 `;
 const testHooks = `
 window.seedAddressControlsTest = data => {
   clearPlanWorkspace(false);
-  restoreHallAndCongregation('qa-meeting',data.congregation || 'Browser QA Congregation');
+  restoreHallAndCongregation(data.hallId || 'qa-meeting',data.congregation || 'Browser QA Congregation');
   houses=structuredClone(data.houses); territories=structuredClone(data.territories);
   boundaryGeometry=structuredClone(data.geometry); boundaryPreservesAddresses=true;
   currentPlanId=null; meetingSessionScope=data.sessionScope || 'congregation'; els.planName.value='Address Controls Browser QA';
@@ -81,9 +84,14 @@ window.addressControlsTestState = () => ({
   markers:[...houseMarkers.keys()].sort(),directory:[...els.houseList.querySelectorAll('[data-house-id]')].map(row=>row.dataset.houseId).sort(),
   selected:[...selectedHouseIds],planId:currentPlanId,boundary:structuredClone(boundaryGeometry),
   congregation:selectedCongregation,sessionScope:meetingSessionScope,
+  territoryPrefix:els.territoryPrefix.value,
   editingTerritory:activeTerritoryEditId,editLayerCount:territoryEditGroup?.getLayers().length || 0,
   removedTerritoryNames:[...sessionRemovedNames]
 });
+window.addUnsavedLegacyCaptureTest = row => {
+  meetingSessionScope='meeting-place'; houses.push(structuredClone(row));
+  globalThis.__denverMeetingPlaceFlow?.reset(); renderAllPlanningData();
+};
 `;
 const server = createServer(async (req,res) => {
   try {
@@ -356,6 +364,116 @@ try{
   state=await readState();assert.equal(state.congregation,'Third QA Congregation');assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);
   promptAnswer='Address Controls Browser QA';
 
+  // Reproduce the legacy location-17 failure: an unscoped Eastlake save holds
+  // its new uploads and earlier untagged Northglenn territories with shared IDs.
+  // The store, homes, boundaries and congregation records below are all fake.
+  await page.evaluate(()=>__addressControlsIsolatedStore.reset());
+  const legacyNorth='Northglenn',legacyEast='Eastlake Spanish - Thornton';
+  const northHomes=[
+    home('legacy-north-home-1','600 Legacy Example St, Example City, CO 80000',39.5800,-104.9400,{territoryId:'legacy-north',source:'Imported CSV / GeoJSON',notes:'Keep this earlier Northglenn note'}),
+    home('legacy-north-home-2','602 Legacy Example St Apt 2, Example City, CO 80000',39.5804,-104.9395,{territoryId:'legacy-north',source:'Imported CSV / GeoJSON',unit:'2'})
+  ];
+  const northAvoid=home('legacy-north-avoid','604 Legacy Example St, Example City, CO 80000',39.5808,-104.9390,
+    {territoryId:null,avoidTerritoryId:null,avoid:true,included:false,congregation:legacyNorth,source:'Do not visit list',notes:'Keep protected for Northglenn'});
+  const eastHomes=[
+    home('legacy-east-home','700 New Example St, Example City, CO 80000',39.5812,-104.9385,{territoryId:'legacy-east',source:'Bulk address workset — New Eastlake upload',bulkImported:true,bulkBatchId:'eastlake-start-over',bulkBatchIds:['eastlake-start-over']}),
+    home('legacy-east-unassigned','702 New Example St, Example City, CO 80000',39.5815,-104.9380,{territoryId:null,source:'Bulk address workset — New Eastlake upload',bulkImported:true,bulkBatchId:'eastlake-start-over',bulkBatchIds:['eastlake-start-over']})
+  ];
+  const northTerritory={id:'legacy-north',name:'Legacy Northglenn Territory',geometry,manualBoundary:true,colorIndex:0,houseIds:northHomes.map(h=>h.id)};
+  const eastTerritory={id:'legacy-east',name:'Legacy Eastlake Territory',geometry,manualBoundary:true,colorIndex:1,houseIds:['legacy-east-home']};
+  const legacyEntries=[['halls/17',{name:'Legacy Shared Meeting QA',address:'17 Example Plaza',lat:39.581,lng:-104.939,congregations:[legacyNorth,legacyEast],markerLabel:'17',customLocation:true}]];
+  const seedLegacyPlan=(id,congregation,territoryRows,houseRows,updatedAt)=>{
+    legacyEntries.push([`reviews/${id}`,{recordType:'territory-plan',hallId:'17',hallName:'Legacy Shared Meeting QA',congregation,saveKind:'work',
+      planName:id,updatedAt,createdAt:updatedAt,territoryPrefix:'T',territories:territoryRows,territoryCount:territoryRows.length,
+      houseCount:houseRows.length,chunkIds:[`${id}-chunk`],addressSetMode:true,boundary:geometry}]);
+    legacyEntries.push([`reviews/${id}-chunk`,{recordType:'territory-plan-chunk',planId:id,chunkIndex:0,houses:houseRows}]);
+  };
+  seedLegacyPlan('legacy-north-earlier',legacyNorth,[northTerritory],[...northHomes,northAvoid],'2026-01-01T00:00:00.000Z');
+  seedLegacyPlan('legacy-east-mixed',legacyEast,[northTerritory,eastTerritory],[...northHomes,...eastHomes],'2026-02-01T00:00:00.000Z');
+  legacyEntries.push(['reviews/legacy-east-boundary',{recordType:'territory-boundary',hallId:'17',congregation:legacyEast,
+    name:'Earlier Eastlake boundary',meetingPlaceBoundary:true,boundary:geometry,updatedAt:'2026-03-01T00:00:00.000Z'}]);
+  await page.evaluate(entries=>__addressControlsIsolatedStore.seed(entries),legacyEntries);
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('17');await page.locator('#congregationSelect').selectOption(legacyEast);
+  await page.waitForFunction(()=>addressControlsTestState().planId==='legacy-east-mixed');
+  state=await readState();assert.equal(state.territories.length,2);assert.equal(state.houses.length,4);
+  const unsavedLegacyHome=home('legacy-unsaved-unmapped','704 Pending Example St, Example City, CO 80000',null,'',
+    {territoryId:null,source:'Imported CSV / GeoJSON',notes:'Unsaved shared-session note must survive recovery'});
+  await page.evaluate(row=>addUnsavedLegacyCaptureTest(row),unsavedLegacyHome);
+  await page.locator('#organizeCongregationsButton').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#congregationOrganizationRows [data-organization-group]').length===2);
+  const oldNorthRow=page.locator('[data-organization-group]').filter({hasText:'Legacy Northglenn Territory'});
+  await oldNorthRow.locator('[data-organization-select]').check();
+  await page.locator('#congregationOrganizationDestination').selectOption(legacyNorth);
+  await page.locator('#congregationOrganizationRename').check();
+  await page.locator('#congregationOrganizationReviewMove').click();
+  await page.locator('#congregationOrganizationPreview').waitFor({state:'visible'});
+  assert.match(await page.locator('#congregationOrganizationPreviewContent').innerText(),/KH17-NG-01/);
+  assert.equal((await readState()).territories.length,2,'Reviewing the separation does not modify current or saved work');
+  const beforeFailedOrganization=await readState();
+  const beforePublishedRecords=await page.evaluate(()=>__addressControlsIsolatedStore.read().filter(([,record])=>record.recordType!=='territory-plan-chunk'));
+  await page.evaluate(()=>__addressControlsIsolatedStore.failNextOrganizationPublish());
+  await page.locator('#congregationOrganizationSave').click();
+  await page.waitForFunction(()=>document.getElementById('congregationOrganizationStatus').textContent.includes('QA simulated final organization publish failure'));
+  assert.deepEqual(await readState(),beforeFailedOrganization,'A failed final publish keeps the complete unsaved legacy session unchanged');
+  assert.deepEqual(await page.evaluate(()=>__addressControlsIsolatedStore.read().filter(([,record])=>record.recordType!=='territory-plan-chunk')),beforePublishedRecords,
+    'Staging cannot publish partial workspaces, recovery plans, or keep choices before the final batch succeeds');
+  await page.locator('#congregationOrganizationSave').click();
+  await page.waitForFunction(()=>document.getElementById('congregationOrganizationStatus').textContent.includes('Territories saved under their congregation names'));
+  state=await readState();assert.deepEqual(state.territories.map(t=>t.id),['legacy-east']);
+  assert.deepEqual(state.houses.map(h=>h.id).sort(),eastHomes.map(h=>h.id).sort(),'Moving the earlier territory leaves Eastlake uploads in their original workspace');
+  await page.locator('#congregationOrganizationResetCongregation').selectOption(legacyEast);
+  await page.locator('#congregationOrganizationReviewReset').click();
+  await page.locator('#congregationOrganizationPreview').waitFor({state:'visible'});
+  assert.match(await page.locator('#congregationOrganizationPreviewContent').innerText(),/Legacy Eastlake Territory/);
+  assert.doesNotMatch(await page.locator('#congregationOrganizationPreviewContent').innerText(),/Legacy Northglenn Territory/);
+  await page.locator('#congregationOrganizationSave').click();
+  await page.waitForFunction(()=>document.getElementById('congregationOrganizationStatus').textContent.includes('ready for a fresh address upload'));
+  await page.screenshot({path:resolve(output,'legacy-congregation-reset.png'),fullPage:true});
+  await page.locator('#congregationOrganizationClose').click();
+  state=await readState();assert.equal(state.congregation,legacyEast);assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);assert.equal(state.boundary,null);
+  const eastResetPlan=state.planId;assert.ok(eastResetPlan && eastResetPlan!=='legacy-east-mixed');
+  assert.equal(state.territoryPrefix,'KH17-ES');
+  await page.locator('#congregationSelect').selectOption(legacyNorth);
+  await page.waitForFunction(()=>addressControlsTestState().territories.some(t=>t.name==='KH17-NG-01'));
+  state=await readState();assert.equal(state.territoryPrefix,'KH17-NG');assert.equal(state.territories.length,1);
+  assert.deepEqual(state.houses.map(h=>h.id).sort(),[...northHomes,northAvoid].map(h=>h.id).sort());
+  assert.equal(state.houses.find(h=>h.id==='legacy-north-home-1').notes,'Keep this earlier Northglenn note');
+  assert.equal(state.houses.find(h=>h.id==='legacy-north-home-2').unit,'2');
+  assert.equal(state.houses.find(h=>h.id==='legacy-north-avoid').avoid,true);assert.equal(state.houses.find(h=>h.id==='legacy-north-avoid').included,false);
+  assert.ok(state.houses.every(h=>h.congregation===legacyNorth));
+  const northSeparated=state;
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('17');await page.locator('#congregationSelect').selectOption(legacyEast);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,eastResetPlan);
+  state=await readState();assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);assert.equal(state.boundary,null,'An earlier approved boundary cannot undo the reset');
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  promptAnswer='Eastlake empty restart';await page.locator('#savePlanButton').click();
+  await page.waitForFunction(id=>addressControlsTestState().planId && addressControlsTestState().planId!==id,eastResetPlan);
+  state=await readState();assert.equal(state.houses.length,0);assert.equal(state.territories.length,0);assert.equal(state.boundary,null,'Saving an empty restart cannot replay retired territories or a prior boundary');
+  const savedEmptyPlan=state.planId;
+  await page.locator('#showAllSavedTerritories').click();
+  await page.waitForFunction(()=>document.getElementById('savedTerritoriesList').textContent.includes('No saved territories'));
+  await page.locator('#savedCongregationView').selectOption('all');
+  await page.waitForFunction(()=>document.querySelectorAll('#savedTerritoriesList [data-saved-index]').length===1);
+  assert.match(await page.locator('#savedTerritoriesList').innerText(),/KH17-NG-01/);
+  assert.doesNotMatch(await page.locator('#savedTerritoriesList').innerText(),/Legacy Eastlake Territory|Legacy Northglenn Territory/);
+  await page.locator('#congregationSelect').selectOption(legacyNorth);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,northSeparated.planId);
+  state=await readState();assertSavedRows(state.houses,northSeparated.houses,'Northglenn survives Eastlake reset, save and reload');
+  assertSavedRows(state.territories,northSeparated.territories,'Northglenn territory naming and membership stay separate');
+  await page.locator('#congregationSelect').selectOption(legacyEast);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,savedEmptyPlan);
+  const recoveryId=await page.evaluate(owner=>__addressControlsIsolatedStore.read().find(([path,record])=>path.startsWith('reviews/') && record.organizationBackup && record.congregation===owner && record.territoryCount===2 && record.houseCount===5)?.[0].split('/').at(-1),legacyEast);
+  assert.ok(recoveryId,'The full mixed legacy capture, including unsaved rows, has a recovery backup');
+  assert.equal(await page.evaluate(id=>__denverTerritoryPlannerAPI.loadPlanRecord(id,{focus:false}),recoveryId),true);
+  state=await readState();assert.equal(state.territories.length,2);assert.equal(state.houses.length,5,'Recovery copies remain available only when explicitly opened');
+  assert.equal(state.sessionScope,'meeting-place','An explicitly opened mixed recovery keeps its original shared-workspace scope');
+  const restoredUnsaved=state.houses.find(h=>h.id==='legacy-unsaved-unmapped');
+  assert.equal(restoredUnsaved.notes,unsavedLegacyHome.notes);assert.equal(restoredUnsaved.lat,null);assert.equal(restoredUnsaved.lng,'',
+    'Unmapped legacy rows retain their empty coordinates instead of being converted to zero');
+  promptAnswer='Address Controls Browser QA';
+
   // Uploaded-only grouping: use two separate neighborhoods with other source
   // rows directly inside their future territory bounds. Everything is fake.
   await page.evaluate(()=>__addressControlsIsolatedStore.reset());
@@ -456,7 +574,7 @@ try{
   assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
   await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
   assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
-  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','legacy mixed congregation ownership repair','failed final organization publish leaves all source plans and current edits intact','unsaved shared legacy capture and unmapped coordinates retained in recovery','reviewed location-17 congregation naming','Eastlake reset keeps Northglenn homes units notes and do-not-call flags','empty reset and cleared boundary survive reload and save','retired history stays out of all-congregation map','recovery backups require explicit loading','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
   await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
 }catch(error){
   await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});

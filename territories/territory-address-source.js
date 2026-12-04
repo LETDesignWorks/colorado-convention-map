@@ -1,4 +1,4 @@
-import { isUploadedAddress } from './address-visibility.js?v=uploaded-grouping-20261204-1';
+import { isUploadedAddress } from './address-visibility.js?v=congregation-organize-20261204-1';
 
 const text = value => String(value ?? '').trim();
 

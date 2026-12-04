@@ -1,7 +1,7 @@
 import { startLoading, stopLoading, paintBeforeWork } from './planner-loading.js?v=territories-20261023-50';
-import { workKey } from './saved-work-model.js?v=uploaded-grouping-20261204-1';
+import { workKey } from './saved-work-model.js?v=congregation-organize-20261204-1';
 import { chooseMeetingPlan, latestMeetingBoundary, createMeetingBoundaryFlow,
-  homeFingerprint, mappedHome, outsideHomes } from './meeting-place-model.js?v=uploaded-grouping-20261204-1';
+  homeFingerprint, mappedHome, outsideHomes } from './meeting-place-model.js?v=congregation-organize-20261204-1';
 let api, flow, known = new Set(), lastKey = '', lastGeneration = -1;
 let restoring = false, restoreAttempt = 0;
 let restorePending = true, restoreQueued = false, flushTimer, preview, uiBusy = false;

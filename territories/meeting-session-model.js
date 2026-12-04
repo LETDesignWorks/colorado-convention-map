@@ -1,6 +1,6 @@
-import { previewBackupMerge, nameKey, clone, stable } from './backup-merge-model.js?v=congregation-workspaces-20261204-1';
-import { suppressRemovedAddresses } from './boundary-address-duplicates.js?v=uploaded-grouping-20261204-1';
-import { territoryAllowsHouse, territoryUsesUploadedAddresses, enforceTerritoryAddressSources } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+import { previewBackupMerge, nameKey, clone, stable } from './backup-merge-model.js?v=congregation-organize-20261204-1';
+import { suppressRemovedAddresses } from './boundary-address-duplicates.js?v=congregation-organize-20261204-1';
+import { territoryAllowsHouse, territoryUsesUploadedAddresses, enforceTerritoryAddressSources } from './territory-address-source.js?v=congregation-organize-20261204-1';
 
 const id = value => String(value ?? '');
 const named = territory => nameKey(territory.name) || `ID:${id(territory.id)}`;
@@ -37,16 +37,28 @@ export function scopedLibraryRecords(records, groups, congregation) {
 }
 export function filterCongregationSourceRecords(records, congregation) {
   const selected = congregationKey(congregation);
-  return new Map([...records].filter(([, record]) => {
-    if (!['territory-plan', 'territory-pdf'].includes(record.recordType)) return true;
-    if (congregationKey(record.congregation) === selected) return true;
+  return new Map([...records].flatMap(([key, record]) => {
+    if (!['territory-plan', 'territory-pdf'].includes(record.recordType)) return [[key, record]];
+    if (congregationKey(record.congregation) === selected) return [[key, record]];
     // Only a deliberately combined legacy snapshot may contain territories
     // owned by a congregation other than its original plan owner.
-    if (record.recordType !== 'territory-plan' || record.sessionScope !== 'meeting-place') return false;
-    try {
-      const territories = record.territoriesJson ? JSON.parse(record.territoriesJson) : record.territories;
-      return Array.isArray(territories) && territories.some(territory => congregationKey(territory.congregation || record.congregation) === selected);
-    } catch { return false; }
+    if (record.recordType === 'territory-plan' && record.sessionScope === 'meeting-place') {
+      try {
+        const territories = record.territoriesJson ? JSON.parse(record.territoriesJson) : record.territories;
+        if (Array.isArray(territories) && territories.some(territory => congregationKey(territory.congregation || record.congregation) === selected)) return [[key, record]];
+      } catch { /* An unrelated unreadable source stays outside this workspace. */ }
+    }
+    const organization = record.congregationOrganization;
+    if (record.recordType === 'territory-plan' && organization?.schemaVersion === 1
+      && Array.isArray(organization.retiredVersionIds) && organization.retiredVersionIds.length) {
+      // A move can be recorded in the destination congregation's plan. Retain
+      // its retirement manifest without reading that congregation's addresses.
+      // The original saved record is untouched and remains available as backup.
+      return [[key, { id: record.id, recordType: record.recordType, hallId: record.hallId,
+        congregation: record.congregation, deletedAt: record.deletedAt,
+        congregationOrganization: organization, territories: [], chunkIds: [], houseCount: 0 }]];
+    }
+    return [];
   }));
 }
 function assertCongregationWorkspace(workspace) {

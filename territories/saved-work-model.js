@@ -1,5 +1,5 @@
 // Independent saved-work snapshots. No network, database writes, or UI state.
-import { enforceTerritoryAddressSources } from './territory-address-source.js?v=uploaded-grouping-20261204-1';
+import { enforceTerritoryAddressSources } from './territory-address-source.js?v=congregation-organize-20261204-1';
 
 const clean = value => String(value ?? '').trim();
 const clone = value => JSON.parse(JSON.stringify(value));
