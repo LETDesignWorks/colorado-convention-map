@@ -2,7 +2,7 @@ import {
   HALLS as BASE_HALLS,
   DTC_BOUNDARY,
   DTC
-} from '../bus-access/locations.mjs';
+} from '../bus-access/locations.mjs?v=location17-eastlake-20261204-1';
 
 const CCC_ONLY_ADDITIONS = [
   {
