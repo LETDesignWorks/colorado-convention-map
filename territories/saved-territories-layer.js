@@ -236,15 +236,21 @@ export function mountSavedTerritories({ getWorkspace, sessionManager, map, getHa
     if (editable) globalThis.__denverDuplicateReview?.selectVersion(version);
     else globalThis.__denverDuplicateReview?.clear();
     const homes = version.houses.filter(h => !h.avoid), avoids = version.houses.filter(h => h.avoid);
-    detail.innerHTML = `<h3>${esc(version.territory.name || 'Unnamed territory')} <span class="saved-readonly-chip">View only</span></h3>
-      ${editable ? duplicateReviewHtml(group) : '<p class="section-copy">Select this congregation in Area Setup and choose Selected congregation to edit its territories.</p>'}
+    const owner = versionCongregation(version) || 'this congregation';
+    const editHelp = !isAdmin()
+      ? 'Territory administrators can edit saved territories.'
+      : congregationKey(owner) === congregationKey(selectedCongregation())
+        ? 'Choose Selected congregation in Congregations to show above to edit this territory.'
+        : `Choose ${owner} in Congregation workspace under Area Setup, then choose Selected congregation in Congregations to show.`;
+    detail.innerHTML = `<h3>${esc(version.territory.name || 'Unnamed territory')} <span class="saved-readonly-chip">${editable ? 'Saved preview' : 'View only'}</span></h3>
+      ${editable ? duplicateReviewHtml(group) : `<p class="section-copy">${esc(editHelp)}</p>`}
       <label for="savedTerritoryVersion">${editable ? 'Preview a version, then save the one to keep' : 'Preview a saved version'}</label><select id="savedTerritoryVersion">${group.versions.map((v, i) => `<option value="${i}"${v.id === version.id ? ' selected' : ''}>${i === 0 ? 'Default / kept — ' : ''}${esc(sourceLabel(v))} — ${v.originalDateUnknown ? 'earlier copy' : esc(date(v.time))} — ${esc(v.sourceName)}</option>`).join('')}</select>
       <p>${earlier ? 'An earlier saved version is shown on the map.' : 'The kept or most recent available version is shown on the map.'}</p>
       <dl><dt>Congregation</dt><dd>${esc(version.congregation || 'Not recorded')}</dd><dt>Saved</dt><dd>${version.originalDateUnknown ? 'Original copy; exact save time unavailable' : esc(date(version.time))}</dd><dt>Source</dt><dd>${esc(version.sourceName)}</dd><dt>Territory ID</dt><dd>${esc(version.territory.id || 'Legacy entry without an ID')}</dd><dt>Addresses</dt><dd>${homes.length} homes • ${avoids.length} avoid addresses</dd></dl>
       ${version.error ? `<p role="alert">This saved version is incomplete: ${esc(version.error)}</p>` : ''}
       ${!layers.has(group.key) ? '<p>This version has no usable boundary to display. Other saved versions remain available above.</p>' : ''}
       <div class="button-row"><button type="button" class="btn outline" id="zoomSavedTerritory"${layers.has(group.key) ? '' : ' disabled'}>Zoom to this version</button><button type="button" class="btn outline" id="openSavedTerritoryPdf"${version.error && !version.pdfRecord ? ' disabled' : ''}>View PDF</button></div>
-      ${editTerritory && editable ? `<button type="button" class="btn primary full" id="editSavedTerritory"${version.error || !version.territory.id || !version.houses.some(h => !h.avoid) ? ' disabled' : ''}>Edit this territory</button><p class="section-copy">Open this version's boundary and addresses for editing. Saving creates an updated plan and PDF; the earlier PDF stays available. You will be asked before replacing work already on the map.</p><p id="savedTerritoryEditMessage" role="status"></p>` : ''}
+      ${editTerritory && editable ? `<button type="button" class="btn primary full" id="editSavedTerritory"${version.error || !version.territory.id || !version.houses.some(h => !h.avoid) ? ' disabled' : ''}>Edit this territory</button><p class="section-copy">Open this territory in ${esc(owner)}'s workspace. Adjust the boundary, choose Save Boundary &amp; Update Homes, then SAVE YOUR WORK. Other territories and uploaded addresses stay in place.</p><p id="savedTerritoryEditMessage" role="status"></p>` : ''}
       ${libraryManager && editable ? `<div class="button-row"><button class="btn save" id="keepExactVersion" type="button"${version.error ? ' disabled' : ''}>Save this version to keep</button><button class="btn outline" id="deleteOtherVersions" type="button"${group.keptVersionId && group.versions.length > 1 ? '' : ' disabled'}>Delete other versions</button><button class="btn outline" id="deletePreviewVersion" type="button"${group.keptVersionId && group.keptVersionId !== version.id ? '' : ' disabled'}>Delete this previewed version</button>${group.hiddenVersionCount ? '<button class="btn outline" id="restoreLibraryVersions" type="button">Restore removed versions</button>' : ''}</div><p id="libraryVersionStatus" role="status">${group.keptVersionId ? 'Your exact kept version is saved independently. Removing older versions does not delete other territories or the full location plan.' : 'Save the version you want to keep before removing alternatives.'}</p>` : ''}
       ${sessionManager && editable ? '<div class="button-row"><button type="button" class="btn outline" id="checkTerritoryAddresses">Check boundary addresses</button><button type="button" class="btn outline" id="findTerritoryGisHomes">Find missing assessor / GIS homes</button></div><p id="territoryMembershipStatus" role="status"></p>' : ''}
       <p id="savedTerritoryPdfStatus" role="status"></p><div id="savedTerritoryPdfLinks"></div>
@@ -315,7 +321,10 @@ export function mountSavedTerritories({ getWorkspace, sessionManager, map, getHa
       button.disabled = true;
       try {
         const opened = await editTerritory(version);
-        if (opened) { status.textContent = 'Editing this territory in its congregation workspace. Other congregations keep their own saved work.'; scheduleSessionRefresh(); }
+        if (opened) {
+          hideLayer();
+          status.textContent = `Editing ${version.territory.name || 'this territory'} in ${owner}'s workspace. Use the map's Save Boundary & Update Homes button, then SAVE YOUR WORK.`;
+        }
         else if (button.isConnected) message.textContent = 'No territory was opened for editing. Your current work is unchanged.';
       } catch (error) {
         if (button.isConnected && active()) message.textContent = `Could not open this territory for editing: ${error.message}`;

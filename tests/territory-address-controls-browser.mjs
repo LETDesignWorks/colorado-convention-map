@@ -172,6 +172,30 @@ async function assertSettledPrefixes(expected,{startup=false}={}){
   await page.waitForTimeout(250);
   await assertBoth('after a subsequent planner data refresh');
 }
+async function assertEditHandlesReachable(label){
+  // A visible toolbar alone does not prove editing works. Every real Leaflet
+  // corner and midpoint must fit in the visible map and receive pointer input.
+  await page.waitForFunction(()=>{
+    const map=document.getElementById('map').getBoundingClientRect();
+    const handles=[...document.querySelectorAll('.leaflet-editing-icon')];
+    return handles.length>0 && handles.every(handle=>{
+      const box=handle.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+      return box.left>=Math.max(0,map.left) && box.right<=Math.min(innerWidth,map.right)
+        && box.top>=Math.max(0,map.top) && box.bottom<=Math.min(innerHeight,map.bottom)
+        && handle.contains(document.elementFromPoint(x,y));
+    });
+  },null,{timeout:10000});
+  assert.equal(await page.locator('#territoryEditActions').isVisible(),true,label);
+}
+async function dragTopCorner(){
+  const point=await page.locator('.leaflet-editing-icon').evaluateAll(handles=>handles
+    .filter(handle=>Number(getComputedStyle(handle).opacity)>.9)
+    .map(handle=>{const box=handle.getBoundingClientRect();return{x:box.left+box.width/2,y:box.top+box.height/2};})
+    .sort((a,b)=>a.y-b.y||a.x-b.x)[0]);
+  assert.ok(point,'A solid editable corner is available');
+  await page.mouse.move(point.x,point.y);await page.mouse.down();
+  await page.mouse.move(point.x+18,point.y+18,{steps:8});await page.mouse.up();
+}
 async function scan(){
   await page.locator('#scanBoundaryAddressesButton').click();
   await page.waitForFunction(()=>document.querySelector('#duplicateScanResults [data-duplicate-group]'));
@@ -265,7 +289,8 @@ try{
   const released=beforeDelete.houses.map(h=>({...h,...(h.territoryId==='qa-1'?{territoryId:null}:{}),...(h.avoidTerritoryId==='qa-1'?{avoidTerritoryId:null}:{})}));
   assert.deepEqual(state.houses,released,'Deletion retains all addresses and Do Not Visit flags');
   assert.ok(state.removedTerritoryNames.includes('BROWSER QA TERRITORY'));
-  await page.waitForFunction(()=>!document.querySelector('#savedTerritoriesList [data-saved-index]'));
+  await page.locator('#showAllSavedTerritories').click();
+  await page.waitForFunction(()=>!document.querySelector('#savedTerritoriesList [data-saved-index]') && document.getElementById('savedTerritoriesStatus').textContent.includes('SAVE YOUR WORK'));
   const beforeDeletionSave=(await readState()).planId;
   await page.locator('#saveChosenLocationSet').click();
   await page.waitForFunction(previous=>addressControlsTestState().planId && addressControlsTestState().planId!==previous,beforeDeletionSave);
@@ -371,6 +396,87 @@ try{
   assert.deepEqual((await readState()).houses,beforeAllPreview.houses);
   await page.screenshot({path:resolve(output,'congregation-library.png'),fullPage:true});
   await page.locator('#savedCongregationView').selectOption('selected');
+
+  // Saved preview cancellation keeps the current workspace. Opening the editor
+  // hides the read-only map preview, so its overlay cannot cover drag handles.
+  await page.locator('#savedTerritoriesList [data-saved-index]').first().click();
+  assert.equal(await page.locator('#savedTerritoryDetail .saved-readonly-chip').textContent(),'Saved preview');
+  const beforeEditPreview=await readState();
+  acceptDialogs=false;await page.locator('#editSavedTerritory').click();
+  await page.waitForFunction(()=>document.getElementById('savedTerritoryEditMessage')?.textContent.includes('No territory was opened'));
+  assert.deepEqual(await readState(),beforeEditPreview,'Canceling the saved-version choice leaves the workspace untouched');
+  assert.equal(await page.locator('#savedTerritoriesPanel').isVisible(),true,'Canceled editing retains the saved preview');
+  acceptDialogs=true;await page.locator('#editSavedTerritory').click();
+  await page.locator('#territoryEditActions').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.getElementById('savedTerritoriesPanel').hidden);
+  await assertEditHandlesReachable('Saved-territory handles remain reachable');
+  await page.locator('#cancelTerritoryBoundaryEditButton').click();
+
+  // Include data authored after the saved preview, then edit the current copy.
+  // Ordinary saving must retain notes, extension fields and unmapped rows too.
+  await page.evaluate(()=>{
+    const api=__denverTerritoryPlannerAPI;
+    const existing=api.getHouses().find(h=>h.id==='second-home');
+    existing.notes='Keep this note while editing the territory';
+    existing.uploadReference={sheet:'Synthetic second congregation',row:7};
+    api.getHouses().push({id:'second-unmapped',address:'700 Unmapped Example Street, Example City, CO 80000',
+      lat:null,lng:'',territoryId:null,congregation:api.getSelectedCongregation(),included:true,avoid:false,
+      source:'Imported CSV / GeoJSON',notes:'Awaiting a map match',uploadReference:{sheet:'Synthetic second congregation',row:8}});
+    api.render();
+  });await waitRender();
+  // The current congregation has a discoverable edit list even with every
+  // other planning panel minimized; no saved-map preview is required.
+  await page.getByRole('button',{name:'Minimize all',exact:true}).click();
+  assert.equal(await page.locator('#currentTerritoriesCard').getAttribute('hidden'),null);
+  assert.equal(await page.locator('#currentTerritoriesCard .planner-menu-toggle').getAttribute('aria-expanded'),'false');
+  await page.getByRole('button',{name:'Edit territories',exact:true}).click();
+  assert.equal(await page.locator('#currentTerritoriesCard [data-territory-boundary]').count(),1);
+  assert.equal(await page.locator('#currentTerritoriesCard [data-territory-boundary]').getAttribute('data-territory-boundary'),'second-territory','Only this congregation is offered for editing');
+  const beforeCurrentEdit=await readState();
+  await page.locator('#currentTerritoriesCard [data-territory-boundary]').click();
+  await assertEditHandlesReachable('Desktop corners are not covered by the edit controls');
+  await dragTopCorner();
+  await page.locator('#cancelTerritoryBoundaryEditButton').click();
+  assert.deepEqual((await readState()).houses,beforeCurrentEdit.houses,'Cancel preserves current addresses');
+  assert.deepEqual((await readState()).territories,beforeCurrentEdit.territories,'Cancel discards the dragged boundary');
+
+  await page.setViewportSize({width:390,height:844});await waitRender();
+  await page.locator('#currentTerritoriesCard [data-territory-boundary]').click();
+  await assertEditHandlesReachable('Mobile editor scrolls to the map and exposes all boundary handles');
+  await page.screenshot({path:resolve(output,'mobile-current-territory-edit.png')});
+  await dragTopCorner();
+  await page.locator('#saveTerritoryBoundaryEditButton').click();
+  await page.waitForFunction(()=>!addressControlsTestState().editingTerritory);
+  const afterBoundaryEdit=await readState();
+  assert.notDeepEqual(afterBoundaryEdit.territories[0].geometry,beforeCurrentEdit.territories[0].geometry,'Dragging and saving updates the boundary');
+  assert.deepEqual(afterBoundaryEdit.houses.map(h=>h.id).sort(),beforeCurrentEdit.houses.map(h=>h.id).sort(),'Editing retains every current address');
+  assert.ok(afterBoundaryEdit.houses.every(h=>h.congregation===secondCongregation),'Editing preserves congregation ownership');
+  assert.equal(afterBoundaryEdit.territories[0].id,'second-territory');
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  promptAnswer='Edited second congregation';await page.locator('#savePlanButton').click();
+  await page.waitForFunction(id=>addressControlsTestState().planId&&addressControlsTestState().planId!==id,secondSaved);
+  const editedSecondState=await readState(),editedSecondPlan=editedSecondState.planId;
+  await page.reload({waitUntil:'domcontentloaded'});await ready();
+  await page.locator('#hallSelect').selectOption('qa-meeting');
+  await page.locator('#congregationSelect').selectOption(secondCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,editedSecondPlan);
+  assertSavedRows((await readState()).houses,editedSecondState.houses,'Edited addresses survive save/reload');
+  assertSavedRows((await readState()).territories,editedSecondState.territories,'Edited geometry survives save/reload');
+  const afterEditReload=await readState();
+  assert.equal(afterEditReload.houses.find(h=>h.id==='second-home').notes,'Keep this note while editing the territory');
+  assert.deepEqual(afterEditReload.houses.find(h=>h.id==='second-home').uploadReference,{sheet:'Synthetic second congregation',row:7});
+  assert.equal(afterEditReload.houses.find(h=>h.id==='second-unmapped').lat,null);
+  assert.equal(afterEditReload.houses.find(h=>h.id==='second-unmapped').lng,'');
+  assert.equal(afterEditReload.houses.find(h=>h.id==='second-unmapped').notes,'Awaiting a map match');
+  await page.locator('#congregationSelect').selectOption(firstCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,firstSaved);
+  assertSavedRows((await readState()).houses,firstSavedState.houses,'Editing another congregation preserves homes and do-not-call warnings');
+  assertSavedRows((await readState()).territories,firstSavedState.territories,'Editing another congregation preserves its territory');
+  await page.locator('#congregationSelect').selectOption(secondCongregation);
+  await page.waitForFunction(id=>addressControlsTestState().planId===id,editedSecondPlan);
+  await page.setViewportSize({width:1440,height:1000});await waitRender();
+  await page.getByRole('button',{name:'Expand all',exact:true}).click();
+  promptAnswer='Address Controls Browser QA';
 
   promptAnswer='Third QA Congregation';
   await page.locator('#addCongregationButton').click();
@@ -614,7 +720,7 @@ try{
   assert.ok(await page.evaluate(()=>{const bounds=document.getElementById('addressVisibilityToolbar').getBoundingClientRect();return bounds.left>=0&&bounds.right<=innerWidth+1;}),'Toolbar fits mobile viewport');
   await page.screenshot({path:resolve(output,'mobile-toolbar.png')});
   assert.deepEqual(pageErrors,[],'No JavaScript errors in the full bootstrap');
-  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','third congregation saved without addresses','legacy mixed congregation ownership repair','failed final organization publish leaves all source plans and current edits intact','unsaved shared legacy capture and unmapped coordinates retained in recovery','reviewed location-17 congregation naming','delayed workflow and workset prefix agreement at location 17','delayed enhancements preserve uploaded-only grouping without obsolete radius mode','custom prefixes from both controls survive data refresh switches save and reload','Eastlake reset keeps Northglenn homes units notes and do-not-call flags','empty reset and cleared boundary survive reload and save','retired history stays out of all-congregation map','recovery backups require explicit loading','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
+  const summary={passed:true,visibilityOnly,checks:visibilityOnly?['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','mobile toolbar']:['above-map controls','automatic marker and directory visibility','uploaded/manual/unknown/avoid retained','pan/zoom persistence','later GIS rows hidden','boundary duplicate review','uploaded keeper','cancel','inside-only cleanup','distinct units','membership update','undo','stale undo guard','isolated save/reload','persisted hide preference','saved-territory edit deletion button','mobile deletion control','cancel deletion retains editor','confirmed deletion disposes handles','addresses and Do Not Visit preserved','deletion save/reopen','historical territory stays removed','326 split-column CSV addresses','pending upload clears on congregation switch','same territory name under two congregations','separate congregation address sets','congregation switch and reload','all-congregation grouped read-only view','all-view clears selected duplicate checker and hides cleanup','saved preview edit cancellation and overlay removal','current congregation edit list with minimized menus','desktop and mobile boundary handle hit targets','dragged boundary cancel','boundary drag save and reload','edit saves preserve notes extension fields and unmapped coordinates','editing preserves other congregation and avoid records','third congregation saved without addresses','legacy mixed congregation ownership repair','failed final organization publish leaves all source plans and current edits intact','unsaved shared legacy capture and unmapped coordinates retained in recovery','reviewed location-17 congregation naming','delayed workflow and workset prefix agreement at location 17','delayed enhancements preserve uploaded-only grouping without obsolete radius mode','custom prefixes from both controls survive data refresh switches save and reload','Eastlake reset keeps Northglenn homes units notes and do-not-call flags','empty reset and cleared boundary survive reload and save','retired history stays out of all-congregation map','recovery backups require explicit loading','uploaded-only automatic grouping default','nearby neighborhoods stay separate below target','background and avoid addresses retained','uploaded-only grouping save and reopen','selected-workset-only grouping','workset restriction save and reopen','explicit all-address grouping opt-in','no automatic fallback to other sources','mobile toolbar'],blockedServices,pageErrors,dialogs:dialogs.length};
   await writeFile(resolve(output,'result.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary,null,2));
 }catch(error){
   await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});

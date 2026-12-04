@@ -32,7 +32,7 @@
           <strong id="territoryBoundaryLiveValue">0 addresses selected</strong>
           <small id="territoryBoundaryLiveDetail">Begin drawing the boundary to count the included addresses.</small>
         </div>
-        <div id="territoryEditActions" class="territory-edit-actions" hidden role="group" aria-label="Territory boundary edit actions">
+        <div id="territoryEditActions" class="territory-edit-actions" hidden role="group" aria-label="Territory boundary edit actions" tabindex="-1">
           <div class="territory-edit-action-copy">
             <strong id="territoryEditActionLabel">Editing territory boundary</strong>
             <small>Move the white handles, then save to update both the boundary and its homes.</small>
@@ -279,10 +279,12 @@
         </div>
       </section>
 
-      <section class="card territory-list-card" hidden aria-hidden="true">
+      <section class="card territory-list-card" id="currentTerritoriesCard">
         <div class="card-heading">
-          <div><span class="eyebrow">TERRITORY DIRECTORY</span><h2>Territory tools — use the meeting-place session library</h2></div>
+          <div><span class="eyebrow">CURRENT CONGREGATION</span><h2>Edit territories</h2></div>
+          <span id="currentTerritoryCount" class="count-chip">0 territories</span>
         </div>
+        <p class="section-copy" id="currentTerritoryWorkspace">Select a congregation to load its territories. Open a territory to move its boundary points, then select SAVE YOUR WORK to keep your changes.</p>
         <div id="territoryList" class="territory-list"><div class="empty">No territories have been created.</div></div>
       </section>
 

@@ -1,4 +1,4 @@
-const version = 'congregation-organize-20261204-2';
+const version = 'territory-edit-20261204-1';
 
 async function fetchText(path) {
   const response = await fetch(`${path}?v=${version}`, { cache: 'no-store' });
@@ -29,7 +29,7 @@ try {
       document.getElementById('savedTerritoriesCard')?.before(notice);
     });
   await import('../assets/branding.js?v=navigation-20261115-2');
-  await import('./app-main.js?v=congregation-organize-20261204-2');
+  await import('./app-main.js?v=territory-edit-20261204-1');
   await import('./address-duplicates-ui.js?v=address-controls-20261202-1');
   await import('./directions.js?v=zoom-escape-20261115-1');
   await import('./bulk-addresses.js?v=congregation-organize-20261204-2');

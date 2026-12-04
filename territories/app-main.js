@@ -27,7 +27,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import { makePdfArchive, readArchivePdf, readArchiveSnapshot, PDF_LAYOUT_VERSION } from './pdf-archive.js?v=ribbons-20261107-1';
 import { setupRecoveryImport } from './territory-recovery.js?v=territories-20261016-30';
-import { mountSavedTerritories } from './saved-territories-layer.js?v=congregation-organize-20261204-1';
+import { mountSavedTerritories } from './saved-territories-layer.js?v=territory-edit-20261204-1';
 import { compareStreetAddresses, streetAddressInfo, drawStreetAddressColumns } from './street-addresses.js?v=territories-20261017-31';
 import { workKey, latestWork, currentWorkFor, readPlanAddresses, readPlanTerritories, mergeTerritoryWork } from './saved-work-model.js?v=congregation-organize-20261204-1';
 import { createBackupTools } from './backup-merge-service.js?v=congregation-organize-20261204-1';
@@ -76,6 +76,7 @@ let territoryEditGroup;
 let territoryEditToolbar = null;
 let activeTerritoryEditId = null;
 let disposeVertexRemoval = null;
+let territoryEditLayoutFrame = null;
 let pendingTerritoryName = '';
 let liveTerritoryCountTimer = null;
 let pendingLiveTerritoryCount = null;
@@ -779,7 +780,35 @@ function showTerritoryEditActions(territory) {
   if (els.territoryEditActionLabel) els.territoryEditActionLabel.textContent = `Editing ${territory?.name || 'territory boundary'}`;
   els.territoryEditActions.closest('.map-card')?.classList.add('territory-edit-active');
 }
+function fitActiveTerritoryEditor() {
+  if (!activeTerritoryEditId || !map || els.territoryEditActions?.hidden) return;
+  const bounds = territoryEditGroup?.getBounds?.();
+  if (!bounds?.isValid()) return;
+  map.invalidateSize({ pan: false });
+  const mapBox = map.getContainer().getBoundingClientRect();
+  const countBox = els.territoryBoundaryLiveCount?.getBoundingClientRect();
+  const actionsBox = els.territoryEditActions.getBoundingClientRect();
+  // Reserve the visible map area after the live count and edit tools have
+  // rendered. On small screens the tools are docked below the map instead.
+  const countOverlap = !els.territoryBoundaryLiveCount?.hidden && countBox?.bottom > mapBox.top && countBox.top < mapBox.bottom;
+  const actionsOverlap = actionsBox.bottom > mapBox.top && actionsBox.top < mapBox.bottom;
+  const top = Math.max(84, countOverlap ? Math.ceil(countBox.bottom - mapBox.top) + 20 : 0);
+  const bottom = Math.max(38, actionsOverlap ? Math.ceil(mapBox.bottom - actionsBox.top) + 20 : 0);
+  map.fitBounds(bounds, { paddingTopLeft: [38, top], paddingBottomRight: [38, bottom], maxZoom: 18, animate: false });
+}
+function revealTerritoryEditor() {
+  cancelAnimationFrame(territoryEditLayoutFrame);
+  territoryEditLayoutFrame = requestAnimationFrame(() => {
+    territoryEditLayoutFrame = null;
+    if (!activeTerritoryEditId) return;
+    fitActiveTerritoryEditor();
+    els.territoryEditActions?.focus({ preventScroll: true });
+    map.getContainer().scrollIntoView({ block: 'start', behavior: 'auto' });
+  });
+}
 function hideTerritoryEditActions() {
+  cancelAnimationFrame(territoryEditLayoutFrame);
+  territoryEditLayoutFrame = null;
   disposeVertexRemoval?.(); disposeVertexRemoval = null;
   if (!els.territoryEditActions) return;
   els.territoryEditActions.hidden = true;
@@ -2111,7 +2140,6 @@ function editTerritoryBoundary(id) {
     layer.options = { ...(layer.options || {}), denverTerritoryId: id };
     territoryEditGroup.addLayer(layer);
   });
-  if (territoryEditGroup.getBounds?.().isValid()) map.fitBounds(territoryEditGroup.getBounds(), { padding: [38, 38], maxZoom: 18 });
   territoryEditToolbar = new L.EditToolbar.Edit(map, { featureGroup: territoryEditGroup });
   territoryEditToolbar.enable();
   updateLiveTerritoryBoundaryCount({ mode: 'edit', geometry: geometry.geometry || geometry, territoryId: id });
@@ -2119,6 +2147,7 @@ function editTerritoryBoundary(id) {
   disposeVertexRemoval = mountVertexRemoval({ L, turf, map, group: territoryEditGroup,
     container: els.territoryEditActions, notify: toast,
     onChange: () => scheduleLiveTerritoryBoundaryCount({ mode: 'edit', geometry: combinedGeometryFromFeatureGroup(territoryEditGroup), territoryId: id }, true) });
+  revealTerritoryEditor();
   toast(`Editing ${territory.name}. Move corners, remove points, or use Trim tail / area. Then select Save Boundary & Update Homes.`);
 }
 function resetTerritoryBoundary(id) {
@@ -2447,7 +2476,10 @@ function zoomTerritory(id) {
   renderHouseMarkers();
 }
 function renderTerritoryList() {
-  if (els.territoryList.closest('.territory-list-card')?.hidden) return;
+  const count = document.getElementById('currentTerritoryCount');
+  if (count) count.textContent = `${territories.length.toLocaleString()} territor${territories.length === 1 ? 'y' : 'ies'}`;
+  const workspace = document.getElementById('currentTerritoryWorkspace');
+  if (workspace) workspace.textContent = `${meetingSessionScope === 'meeting-place' ? 'Current shared backup' : selectedCongregation || 'Selected congregation'}: open a territory to move its boundary points. Save Boundary & Update Homes applies the shape, then SAVE YOUR WORK keeps your changes.`;
   if (!territories.length) {
     els.territoryList.innerHTML = '<div class="empty">No territories have been created.</div>';
     return;
@@ -2456,7 +2488,7 @@ function renderTerritoryList() {
     const included = territoryHousesSorted(territory);
     const color = TERRITORY_COLORS[territory.colorIndex % TERRITORY_COLORS.length];
     const boundaryLabel = territory.geometry ? 'Edited/manual boundary' : 'Automatic outline';
-    return `<article class="territory-row"><span class="territory-swatch" style="background:${color}"></span><div class="territory-main"><strong>${escapeHtml(territory.name)}${territory.geometry ? '<span class="manual-boundary-chip">Manual</span>' : ''}</strong><small>${included.length.toLocaleString()} houses • ${boundaryLabel}${included.length ? ` • ${escapeHtml(included[0].address)}${included.length > 1 ? ` through ${escapeHtml(included[included.length - 1].address)}` : ''}` : ''}</small></div><div class="row-actions"><button class="row-action" data-territory-zoom="${territory.id}">Zoom</button><button class="row-action" data-territory-select="${territory.id}">Homes</button><button class="row-action" data-territory-boundary="${territory.id}">Edit Boundary</button><button class="row-action" data-territory-sync="${territory.id}">Update Homes</button><button class="row-action" data-territory-pdf="${territory.id}">PDF</button>${territory.geometry ? `<button class="row-action" data-territory-reset="${territory.id}">Auto Outline</button>` : ''}<button class="row-action" data-territory-rename="${territory.id}">Rename</button><button class="row-action danger" data-territory-delete="${territory.id}">Delete</button></div></article>`;
+    return `<article class="territory-row"><span class="territory-swatch" style="background:${color}"></span><div class="territory-main"><strong>${escapeHtml(territory.name)}${territory.geometry ? '<span class="manual-boundary-chip">Manual</span>' : ''}</strong><small>${included.length.toLocaleString()} houses • ${boundaryLabel}${included.length ? ` • ${escapeHtml(included[0].address)}${included.length > 1 ? ` through ${escapeHtml(included[included.length - 1].address)}` : ''}` : ''}</small></div><div class="row-actions"><button class="row-action" data-territory-boundary="${territory.id}">Edit territory</button><button class="row-action" data-territory-zoom="${territory.id}">Zoom</button><button class="row-action" data-territory-select="${territory.id}">Homes</button><button class="row-action" data-territory-sync="${territory.id}">Update Homes</button><button class="row-action" data-territory-pdf="${territory.id}">PDF</button>${territory.geometry ? `<button class="row-action" data-territory-reset="${territory.id}">Auto Outline</button>` : ''}<button class="row-action" data-territory-rename="${territory.id}">Rename</button><button class="row-action danger" data-territory-delete="${territory.id}">Delete</button></div></article>`;
   }).join('');
   els.territoryList.querySelectorAll('[data-territory-zoom]').forEach(button => button.addEventListener('click', () => zoomTerritory(button.dataset.territoryZoom)));
   els.territoryList.querySelectorAll('[data-territory-select]').forEach(button => button.addEventListener('click', () => selectTerritoryHouses(button.dataset.territorySelect)));
@@ -2595,9 +2627,15 @@ async function saveMeetingPlaceBoundary(geometry, expected) {
 }
 
 function serializeHouse(house) {
+  // Saved rows may contain notes and importer metadata that newer clients do
+  // not recognize yet. Keep a detached copy while normalizing the known fields.
+  const preserved = JSON.parse(JSON.stringify(house));
+  if (!clean(house.congregation)) delete preserved.congregation;
+  const coordinate = value => value == null ? null : value === '' ? '' : Number(value);
   return {
+    ...preserved,
     id: house.id, address: house.address, baseAddress: house.baseAddress || house.address, unit: house.unit || '',
-    lat: Number(house.lat), lng: Number(house.lng), source: house.source || '', residential: house.residential !== false,
+    lat: coordinate(house.lat), lng: coordinate(house.lng), source: house.source || '', residential: house.residential !== false,
     classification: house.classification || '', unitCount: Number(house.unitCount) || 1, included: house.included !== false,
     avoid: Boolean(house.avoid), avoidSource: house.avoidSource || '', territoryId: house.avoid ? null : house.territoryId || null,
     avoidTerritoryId: house.avoid ? house.avoidTerritoryId || null : null,
@@ -3534,6 +3572,11 @@ function startNewPlan() {
 }
 
 function wireEvents() {
+  window.addEventListener('resize', () => {
+    if (!activeTerritoryEditId) return;
+    cancelAnimationFrame(territoryEditLayoutFrame);
+    territoryEditLayoutFrame = requestAnimationFrame(() => { territoryEditLayoutFrame = null; fitActiveTerritoryEditor(); });
+  });
   els.hallSelect.addEventListener('change', () => { void selectHallWithFeedback(els.hallSelect.value, true); });
   els.congregationSelect.addEventListener('change', () => switchCongregation(els.congregationSelect.value));
   document.getElementById('addCongregationButton')?.addEventListener('click', addCongregationWorkspace);
@@ -3768,10 +3811,7 @@ async function saveLibrarySnapshot(snapshot, options = {}) {
   if (options.sessionScope && snapshot.territories.length > 400) throw new Error('This session has more than 400 territories. Divide it before saving.');
   const savedHouses = snapshot.houses.map(house => {
     const row = snapshot.sessionScope === 'congregation' ? { ...house, congregation: house.congregation || snapshot.congregation } : house;
-    if (!organizing) return serializeHouse(row);
-    const preserved = { ...JSON.parse(JSON.stringify(row)), ...serializeHouse(row) };
-    for (const axis of ['lat', 'lng']) if (row[axis] == null || row[axis] === '') preserved[axis] = row[axis] ?? null;
-    return preserved;
+    return serializeHouse(row);
   });
   const savedTerritories = JSON.parse(JSON.stringify(snapshot.territories)).map(territory => ({ ...territory, congregation: territory.congregation || snapshot.congregation }));
   enforceTerritoryAddressSources({ houses: savedHouses, territories: savedTerritories });

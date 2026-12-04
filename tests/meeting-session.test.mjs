@@ -110,7 +110,6 @@ test('integrated controls use complete session saves and territory-only GIS sear
  const main=fs.readFileSync('territories/app-main.js','utf8'), layer=fs.readFileSync('territories/saved-territories-layer.js','utf8'), scanner=fs.readFileSync('territories/assessor-full-boundary.js','utf8');
  assert.match(main,/return meetingSessionManager.edit\(version\)/);assert.match(main,/return await meetingSessionManager.save\(\)/);assert.match(main,/publish.set\(ref, record\)/);assert.match(main,/versionId: JSON.stringify\(\['plan', id, index\]\)/);
  assert.match(layer,/Check boundary addresses/);assert.match(layer,/Find missing assessor/);assert.match(layer,/withSessionTerritories/);assert.match(scanner,/scope.searchGeometry/);
- assert.match(fs.readFileSync('territories/template.html','utf8'),/territory-list-card" hidden/);
 });
 
 
