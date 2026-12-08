@@ -9,11 +9,11 @@ export const packets = pair => Math.ceil((pair.hostCount + pair.delegateCount) /
 export const congregation = (plan,id) => plan.congregations.find(c=>c.id===id);
 export const isExternal = (plan,p) => ![p.hostId,p.delegateId].includes(p.territoryId);
 export const territoryKey = p => `${p.date}__${p.territoryId}`;
-export function filteredPairs(plan,{lc='',day='',search=''}={}) {
+export function filteredPairs(plan,{lc='',day='',search='',hideCompleted=false}={}) {
   const q=search.trim().toLowerCase();
   return plan.pairs.filter(p=>{
     const h=congregation(plan,p.hostId), d=congregation(plan,p.delegateId),t=congregation(plan,p.territoryId);
-    return (!day||p.date===day)&&(!lc||h.lc===lc||d.lc===lc)&&(!q||[h.name,d.name,t.name,p.meeting].join(' ').toLowerCase().includes(q));
+    return (!hideCompleted||!h.loadTestComplete||!d.loadTestComplete)&&(!day||p.date===day)&&(!lc||h.lc===lc||d.lc===lc)&&(!q||[h.name,d.name,t.name,p.meeting].join(' ').toLowerCase().includes(q));
   });
 }
 export function rollups(plan,visiblePairs=plan.pairs) {
@@ -47,7 +47,7 @@ export function validate(value) {
   arr(plan.congregations,300,'congregations');arr(plan.pairs,300,'pairings');arr(plan.people,5000,'participants');arr(plan.tasks,3000,'tasks');arr(plan.documents,100,'references');
   for(const c of plan.congregations){normalizeContacts(c);for(const k of ['alternateEmail','contactRole','contactLanguages','contactNotes','contactSource','contactUpdatedAt'])str(c[k],4000);if(c.contactUpdatedAt&&!Number.isFinite(Date.parse(c.contactUpdatedAt)))throw new Error('Invalid contact update date.');if(typeof c.contactLocked!=='boolean')throw new Error('Invalid contact override choice.');arr(c.assistants,50,'assistant contacts');unique(c.assistants,'assistant');for(const a of c.assistants){id(a.id);for(const k of ['name','role','phone','email','alternateEmail','languages','notes'])str(a[k],4000);if(a.updatedAt&&!Number.isFinite(Date.parse(a.updatedAt)))throw new Error('Invalid assistant update date.');if(!a.name.trim())throw new Error('Enter a name for each assistant.');}}
   for(const c of plan.congregations){str(c.id,100);str(c.name,150);str(c.lc,100);if(!['Host','Delegate','Territory'].includes(c.role))throw new Error('Invalid congregation role.');count(c.target);if(c.confirmed!==null)count(c.confirmed);for(const f of ['contact','phone','email','assistant','assistantPhone','assistantEmail','homeAddress','rally','rallyAddress','notes'])str(c[f],4000);}
-  for(const c of plan.congregations){stamp(c.confirmedUpdatedAt);stamp(c.rosterUpdatedAt);}
+  for(const c of plan.congregations){c.loadTestComplete??=false;if(typeof c.loadTestComplete!=='boolean')throw new Error('Invalid load-test completion status.');stamp(c.confirmedUpdatedAt);stamp(c.rosterUpdatedAt);}
   for(const p of plan.pairs){stamp(p.arrangementsUpdatedAt);for(const k of ['meetingEndTime','serviceEndTime'])if(p[k]!==undefined&&p[k]!==''&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(p[k]))throw new Error('Invalid meeting or service end time.');if(p.arrangementUpdates){if(!object(p.arrangementUpdates))throw new Error('Invalid arrangement updates.');for(const k of ['meetingEndTime','serviceEndTime','hospitality','hospitalityAddress','notes'])if(p.arrangementUpdates[k]!==undefined)str(p.arrangementUpdates[k],4000);}}
   if(plan.reviewMeeting){const r=plan.reviewMeeting;if(!object(r)||r.date!=='2026-12-07'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)||r.timeZone!=='America/Denver')throw new Error('Invalid review meeting.');str(r.url,2000);const u=new URL(r.url);if(u.protocol!=='https:'||u.hostname!=='teams.microsoft.com'||u.username||u.password)throw new Error('Use a Microsoft Teams meeting link.');str(r.audience,200);stamp(r.updatedAt);}
   unique(plan.congregations,'congregation');unique(plan.pairs,'pairing');unique(plan.people,'participant');unique(plan.tasks,'task');
