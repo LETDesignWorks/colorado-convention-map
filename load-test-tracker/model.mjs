@@ -89,7 +89,7 @@ export function alerts(plan,filter={}) {
     if(!prep.confirmed)output.push({kind:'pending',text:`${c.name}: territory preparation contact / handoff not confirmed.`,date:r.date});
     if(Number(prep.ready||0)<r.packets)output.push({kind:'shortfall',text:`${c.name}: ${r.packets-Number(prep.ready||0)} territories still to prepare.`,date:r.date});
   }
-  for(const c of plan.congregations.filter(c=>(!filter.lc||c.lc===filter.lc)&&(!filter.day||c.date===filter.day))){
+  for(const c of plan.congregations.filter(c=>(!filter.hideCompleted||!c.loadTestComplete)&&(!filter.lc||c.lc===filter.lc)&&(!filter.day||c.date===filter.day))){
     if(c.confirmed!==null&&c.confirmed!==allocated(plan,c))output.push({kind:'allocation',text:`${c.name}: confirmed ${c.confirmed}, allocated ${allocated(plan,c)}. Adjust pairing counts before finalizing.`,date:c.date});
     if(c.confirmed!==null&&rosterCount(plan,c.id)>c.confirmed)output.push({kind:'roster',text:`${c.name}: counted names exceed the confirmed total.`,date:c.date});
   }
@@ -106,6 +106,6 @@ export function directions(origin,destination,mode='driving') {
 }
 export function csv(rows) {return '\ufeff'+rows.map(row=>row.map(v=>{let s=String(v??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}).join(',')).join('\r\n');}
 export function briefing(plan,filter={}) {
-  const pairs=filteredPairs(plan,filter),areas=rollups(plan,pairs),tasks=plan.tasks.filter(t=>t.status!=='Complete'&&(!filter.lc||t.owner===filter.lc||(!t.congregationId)));
+  const pairs=filteredPairs(plan,filter),areas=rollups(plan,pairs),tasks=plan.tasks.filter(t=>(!filter.hideCompleted||!congregation(plan,t.congregationId)?.loadTestComplete)&&t.status!=='Complete'&&(!filter.lc||t.owner===filter.lc||(!t.congregationId)));
   return [`Nell — December 5–6 field-service load test`,`Status exported ${new Date().toLocaleString('en-US',{timeZone:'America/Denver'})} Denver time. This is a snapshot, not a live connection.`,`Lead-contact view: ${filter.lc||'All'}. ${pairs.length} pairings shown. Territory totals below include every pairing sharing each territory.`,...areas.map(r=>`${r.date} | ${congregation(plan,r.territoryId).name}: ${r.participants} people / ${r.packets} territories; ${plan.territories[r.id]?.ready||0} ready; contact ${plan.territories[r.id]?.contact||congregation(plan,r.territoryId).contact}; ${plan.territories[r.id]?.spoken?'conversation recorded'+(plan.territories[r.id].spokenDate?' '+plan.territories[r.id].spokenDate:''):'conversation not yet recorded'}; ${plan.territories[r.id]?.confirmed?'handoff confirmed':'handoff to confirm'}`),...(plan.reviewMeeting?[`Post-test meeting: ${plan.reviewMeeting.date}, ${plan.reviewMeeting.time} America/Denver; ${plan.reviewMeeting.audience}. ${plan.reviewMeeting.url}`]:[]),'Outstanding follow-up:',...tasks.sort((a,b)=>a.due.localeCompare(b.due)).map(t=>`${t.due} | ${t.owner} | ${t.congregationId?congregation(plan,t.congregationId).name+': ':''}${t.title} — ${t.status}${t.notes?' — '+t.notes:''}`),'Source / planning notes:',...plan.notices,'Please use this snapshot to remind Michael about approaching deadlines and ask for updates. Do not assume unfinished items are complete, access the private tracker automatically, or send messages to congregation contacts.'].join('\n');
 }
