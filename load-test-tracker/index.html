@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=overview-pairings-20261130-1">
   <link rel="stylesheet" href="delegate-roster.css?v=1">
   <script type="module" src="../assets/site-navigation.mjs?v=loadtest-20261121-1"></script>
-  <script type="module" src="app.mjs?v=completion-20261208-1"></script>
+  <script type="module" src="app.mjs?v=team-access-20261209-1"></script>
 </head>
 <body>
   <header class="masthead"><a href="../"><img src="../assets/denver-2027-logo.png" alt="Denver 2027"></a><div><p class="eyebrow">DENVER 2027 · FIELD SERVICE</p><h1>December load test</h1><p>Saturday, December 5 & Sunday, December 6, 2026</p></div></header>
@@ -21,7 +21,9 @@
       <button id="nell" disabled>Copy update for Nell</button><button id="login">Sign in</button><button id="cloud-save" disabled>Save to website</button><button id="cloud-load" disabled>Load website copy</button>
     </section>
     <p class="upload-help">Uploads add selected new information and keep your current entries by default. If you worked on another device, load your latest website copy first.</p>
-    <p id="save-state" class="save-state" role="status">Import your prepared tracker to begin. Contact details are not included in the public website.</p>
+    <p id="account-state" class="save-state" role="status">Checking sign-in…</p>
+    <p><a href="../access/">Sign-in &amp; Access</a></p>
+    <p id="save-state" class="save-state" role="status">Sign in to load the private website copy. If you already have a browser draft, it will be kept.</p>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
     <section id="filters" class="filters" hidden>
       <label>Lead contact<select id="lc"><option value="Michael Tarin">Michael Tarin</option><option value="Jonathan Leon">Jonathan Leon</option><option value="">All lead contacts</option></select></label>
@@ -31,11 +33,11 @@
     </section>
     <section id="completion" class="card" aria-label="Load test completion" hidden></section>
     <nav id="tabs" class="tabs" aria-label="Tracker views" hidden></nav>
-    <section id="view"><div class="empty"><h2>Your test, in one place</h2><p>Import <strong>Load_Test_December_5_6_Tracker.json</strong> to open the prepared pairings, contacts, territory totals and checklists.</p><p>Edits save on this browser. Sign in with the planning administrator account and choose <strong>Save to website</strong> to keep a private website copy. Download a backup before changing computers.</p><p>The original load-test checklists remain available under <a href="../load-tests/">Previous load tests</a>.</p></div></section>
+    <section id="view"><div class="empty"><h2>Open your team's load test</h2><p>Sign in with the planning administrator account. The saved website copy will open automatically on a new phone or browser.</p><p>If you use your own account, contact Michael about enabling individual Load Test access. If no shared copy exists yet, Michael needs to save the current tracker using <strong>Save to website</strong>.</p><p><strong>Open tracker</strong> is available for importing a backup. It is not required to open an existing shared tracker.</p><p>The original checklists remain under <a href="../load-tests/">Previous load tests</a>.</p></div></section>
   </main>
   <dialog id="upload-dialog" aria-labelledby="upload-title"><h2 id="upload-title">Review uploaded changes</h2><p id="upload-summary"></p><p class="callout">Your current values are kept by default, including blank fields. Car groups, checkboxes, territory-ready counts and task completion statuses stay as they are. A recovery copy is saved before updates are applied.</p><div id="upload-changes"></div><p id="upload-error" role="alert"></p><div class="actions"><button id="cancel-upload">Cancel</button><button id="apply-upload" class="primary">Apply selected updates</button></div></dialog>
   <dialog id="edit-dialog"><form id="edit-form"><h2 id="edit-title"></h2><div id="edit-fields" class="form-grid"></div><div class="actions"><button type="button" id="cancel-edit">Cancel</button><button class="primary" type="submit">Apply changes</button></div></form></dialog>
-  <dialog id="login-dialog"><form id="login-form"><h2>Save to your website</h2><p>Use the existing convention planning administrator account.</p><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><p id="login-error" role="alert"></p><div class="actions"><button type="button" id="cancel-login">Cancel</button><button class="primary" type="submit">Sign in</button></div></form></dialog>
+  <dialog id="login-dialog"><form id="login-form"><h2>Sign in to the load test</h2><p>This tracker currently accepts the planning administrator account. Manage your account and email verification in <a href="../access/">Sign-in &amp; Access</a>.</p><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><p id="login-error" role="alert"></p><div class="actions"><button type="button" id="cancel-login">Cancel</button><button class="primary" type="submit">Sign in</button></div></form></dialog>
   <dialog id="text-dialog"><h2 id="text-title">Copy text</h2><textarea id="copy-text" rows="18"></textarea><div class="actions"><button id="copy-text-button" class="primary">Copy</button><button id="close-text">Close</button></div></dialog>
   <noscript>This tracker requires JavaScript.</noscript>
 </body></html>

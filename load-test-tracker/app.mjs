@@ -23,13 +23,13 @@ const table=(heads,rows)=>`<div class="table-wrap"><table><thead><tr>${heads.map
 const sub=text=>`<div class="muted small-text">${e(text)}</div>`;
 function flash(text,error=false){$('notice').hidden=false;$('notice').textContent=text;$('notice').className='notice '+(error?'error':'');}
 function saveLocal(){try{localStorage.setItem(LOCAL,JSON.stringify(plan));$('save-state').textContent='Saved on this browser. Use Save to website or download a backup to keep a copy elsewhere.';}catch{$('save-state').textContent='Browser storage is unavailable or full. Download a backup now.';}}
-function commit(change){const next=clone(plan);change(next);rememberRemovedRecords(plan,next);const checked=validate(next);checked.updatedAt=new Date().toISOString();plan=checked;saveLocal();render();}
+function commit(change){requireDraftEdit();const next=clone(plan);change(next);rememberRemovedRecords(plan,next);const checked=validate(next);checked.updatedAt=new Date().toISOString();plan=checked;saveLocal();render();}
 function download(content,filename,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function showText(title,text){$('text-title').textContent=title;$('copy-text').value=text;$('text-dialog').showModal();}
 async function copy(text){try{await navigator.clipboard.writeText(text);flash('Copied. Review any placeholders before pasting into a message.');}catch{showText('Select and copy this text',text);$('copy-text').select();}}
 const visibleCong=()=>plan.congregations.filter(c=>(!filter().hideCompleted||!c.loadTestComplete)&&(!filter().lc||c.lc===filter().lc)&&(!filter().day||c.date===filter().day)&&(!filter().search||[c.name,c.contact,c.role,...c.assistants.map(a=>a.name)].join(' ').toLowerCase().includes(filter().search.toLowerCase())));
 function field(label,key,value='',type='text',opts=null){if(type==='select')return `<label>${e(label)}<select name="${e(key)}">${opts.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${e(v)}" ${String(value)===String(v)?'selected':''}>${e(t)}</option>`;}).join('')}</select></label>`;if(type==='checkbox')return `<label class="check"><input name="${e(key)}" type="checkbox" ${value?'checked':''}> ${e(label)}</label>`;if(type==='textarea')return `<label class="wide">${e(label)}<textarea name="${e(key)}" rows="3">${e(value)}</textarea></label>`;return `<label>${e(label)}<input name="${e(key)}" type="${type}" value="${e(value??'')}" ${type==='number'?'min="0" max="10000" step="1"':''}></label>`;}
-function edit(title,fields,apply){$('edit-title').textContent=title;$('edit-fields').innerHTML=fields.join('');editApply=apply;$('edit-dialog').showModal();}
+function edit(title,fields,apply){requireDraftEdit();$('edit-title').textContent=title;$('edit-fields').innerHTML=fields.join('');editApply=apply;$('edit-dialog').showModal();}
 const str=(form,key)=>String(form.get(key)??'').trim();
 const num=(form,key)=>Number(form.get(key));
 function contactEditor(id){const c=cong(plan,id);edit(c.name+' — main contact and arrangements',[
@@ -112,7 +112,7 @@ $('completion').addEventListener('click',event=>{
  catch(error){flash(error.message,true);}
 });
 
-function render(){if(!plan)return;renderCompletion();$('filters').hidden=false;$('tabs').hidden=false;$('tabs').innerHTML=views.map(v=>`<button data-view="${v}" aria-current="${v===view?'page':'false'}" class="${v===view?'active':''}">${v}</button>`).join('');$('view').innerHTML=renderers[view]();for(const id of ['backup','print','nell'])$(id).disabled=false;$('csv').disabled=!exportRows.length;$('cloud-save').disabled=!cloudUser;$('cloud-load').disabled=!cloudUser;refreshRecovery();}
+function render(){if(!plan)return;renderCompletion();$('filters').hidden=false;$('tabs').hidden=false;$('tabs').innerHTML=views.map(v=>`<button data-view="${v}" aria-current="${v===view?'page':'false'}" class="${v===view?'active':''}">${v}</button>`).join('');$('view').innerHTML=renderers[view]();for(const id of ['backup','print','nell'])$(id).disabled=false;$('csv').disabled=!exportRows.length;syncCloudControls();refreshRecovery();}
 $('tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-view]');if(b){contactReturn=null;view=b.dataset.view;render();}});
 for(const id of ['lc','day','search','hide-completed'])$(id).addEventListener(id==='search'?'input':'change',()=>{contactReturn=null;render();});
 $('view').addEventListener('change',ev=>{if(ev.target.matches('[data-territory-spoken]')){const id=ev.target.dataset.territorySpoken,checked=ev.target.checked;try{commit(n=>{if(!n.territories[id])throw Error('Territory preparation record is missing.');setSpoken(n.territories[id],checked);});$('view').querySelector(`[data-territory-spoken="${id}"]`)?.focus();}catch(err){render();flash(err.message,true);}return;}if(['participant-cong','message-cong'].includes(ev.target.id))selectedCong=ev.target.value;else if(ev.target.id==='group-pair')selectedPair=ev.target.value;else if(ev.target.id==='message-type')messageType=ev.target.value;else if(ev.target.id==='contact-role'){contactReturn=null;contactRole=ev.target.value;}else return;render();});
@@ -122,11 +122,73 @@ $('cancel-edit').onclick=()=>$('edit-dialog').close();$('close-text').onclick=()
 $('import').onchange=uploadTracker;
 $('backup').onclick=()=>download(JSON.stringify(plan,null,2),'Load_Test_December_5_6_Tracker.json','application/json');$('csv').onclick=()=>download(csv(exportRows),'Load_Test_'+view.replaceAll(' ','_')+'.csv','text/csv;charset=utf-8');$('print').onclick=()=>window.print();$('nell').onclick=()=>showText('Status update to paste into Nell',briefing(plan,filter()));
 function exportVcf(){download(contactVcards(contactRows()),'Load_Test_Contacts.vcf','text/vcard');}
-async function ensureCloud(){if(cloud)return cloud;cloud=await import('./cloud.mjs');cloud.observe(user=>{cloudUser=user;$('login').textContent=user?'Sign out':'Sign in';$('cloud-load').disabled=!user;$('cloud-save').disabled=!user||!plan;revision=null;cloudPlanId='';});return cloud;}
+
+let cloudInit=null,cloudLoading=false,cloudSaving=false,cloudSession={user:null,canView:false,canEdit:false,ready:false};
+let sessionVersion=0,autoLoadedFor='';
+function syncCloudControls(){
+ $('login').textContent=cloudUser?'Sign out':'Sign in';
+ $('cloud-load').disabled=!cloudSession.canView||cloudLoading||cloudSaving;
+ $('cloud-save').disabled=!cloudSession.canEdit||!plan||cloudLoading||cloudSaving;
+ $('cloud-load').textContent=cloudLoading?'Loading website copy…':'Load website copy';
+ $('cloud-save').textContent=cloudSaving?'Saving…':'Save to website';
+ const status=$('account-state');
+ status.textContent=cloudUser
+  ? (!cloudUser.emailVerified&&!cloudSession.canEdit?'Verify your email in Sign-in & Access to continue.':cloudSession.canView?'Signed in as '+cloudUser.email+' · '+(cloudSession.canEdit?'Can edit':'View only'):cloudSession.ready?'Signed in as '+cloudUser.email+'. Load Test access is not enabled for this account. This tracker currently accepts only the planning administrator account. Contact Michael about individual access.':'Checking Load Test access for '+cloudUser.email+'…')
+  : 'Sign in to open the saved load test. No file import is needed if a website copy has been saved.';
+}
+function requireDraftEdit(){
+ if(cloudUser&&!cloudSession.canEdit)throw Error('This account cannot edit the load test. Contact Michael about Load Test editing access.');
+}
+async function loadWebsiteCopy(automatic=false){
+ if(!cloudSession.canView||cloudLoading||cloudSaving)return;
+ if(automatic&&plan)return;
+ const generation=sessionVersion,startingPlan=JSON.stringify(plan);
+ cloudLoading=true;syncCloudControls();
+ try{
+  const result=await cloud.load('december-2026-load-test');
+  if(generation!==sessionVersion||!cloudSession.canView)return;
+  if(!result){flash('No shared website copy has been saved yet. Michael needs to open his current tracker and choose Save to website.');return;}
+  if(automatic&&plan)return;
+  if(!automatic&&JSON.stringify(plan)!==startingPlan){flash('Your browser draft changed while loading. It was kept. Try Load website copy again when ready.',true);return;}
+  if(plan&&!confirm('Load the saved website copy and replace this browser draft? Download a backup first if needed.'))return;
+  const checked=validate(result.plan);
+  plan=checked;revision=result.revision;cloudPlanId=plan.id;completionUndo=null;
+  saveLocal();render();
+  flash('Saved website copy loaded'+(cloudSession.canEdit?'.':' — view only.'));
+ }catch(err){if(generation===sessionVersion)flash('Could not load the website copy: '+err.message,true);}
+ finally{cloudLoading=false;syncCloudControls();}
+}
+async function ensureCloud(){
+ if(!cloudInit)cloudInit=import('./cloud.mjs?v=team-access-20261209-1').then(module=>{
+  cloud=module;
+  cloud.observe(session=>{
+   const wasAllowed=cloudSession.canView,previousUid=cloudUser?.uid;
+   cloudSession=session;cloudUser=session.user;
+   if(previousUid!==cloudUser?.uid||wasAllowed!==session.canView){sessionVersion++;revision=null;cloudPlanId='';autoLoadedFor='';}
+   syncCloudControls();
+   if(session.canView&&!plan&&autoLoadedFor!==cloudUser.uid){autoLoadedFor=cloudUser.uid;void loadWebsiteCopy(true);}
+  });
+  return cloud;
+ }).catch(error=>{cloudInit=null;throw error;});
+ return cloudInit;
+}
 $('login').onclick=async()=>{try{await ensureCloud();if(cloudUser){await cloud.logout();flash('Signed out. The browser draft is still saved on this device.');}else $('login-dialog').showModal();}catch(err){flash('Website sign-in unavailable: '+err.message,true);}};
-$('cancel-login').onclick=()=>$('login-dialog').close();$('login-form').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await ensureCloud();await cloud.login(str(f,'email'),String(f.get('password')??''));$('login-dialog').close();ev.target.reset();$('login-error').textContent='';flash('Signed in. Load the website copy before overwriting an existing plan.');}catch(err){$('login-error').textContent=err.message;}};
-$('cloud-save').onclick=async()=>{if(!plan)return;const snapshot=clone(plan);$('cloud-save').disabled=true;try{const result=await cloud.save(snapshot,cloudPlanId===snapshot.id?revision:null);revision=result;cloudPlanId=snapshot.id;$('save-state').textContent='Private website copy saved at '+new Date().toLocaleTimeString()+(plan.updatedAt!==snapshot.updatedAt?'. Newer browser edits still need saving.':'.');}catch(err){flash(err.message,true);}finally{$('cloud-save').disabled=!cloudUser;}};
-$('cloud-load').onclick=async()=>{try{const result=await cloud.load('december-2026-load-test');if(!result){flash('No website copy yet. Import your prepared tracker, then choose Save to website.');return;}if(plan&&!confirm('Load the saved website copy and replace this browser draft? Download a backup first if needed.'))return;plan=validate(result.plan);revision=result.revision;cloudPlanId=plan.id;saveLocal();render();flash('Private website copy loaded.');}catch(err){flash('Could not load the website copy: '+err.message,true);}};
+$('cancel-login').onclick=()=>$('login-dialog').close();
+$('login-form').onsubmit=async ev=>{
+ ev.preventDefault();const f=new FormData(ev.target),submit=ev.target.querySelector('[type="submit"]');submit.disabled=true;$('login-error').textContent='';
+ try{await ensureCloud();await cloud.login(str(f,'email'),String(f.get('password')??''));$('login-dialog').close();ev.target.reset();if(plan)flash('Your browser draft was kept. Choose Load website copy to replace it with the saved shared copy.');}
+ catch(err){$('login-error').textContent=err.message;}
+ finally{submit.disabled=false;}
+};
+$('cloud-save').onclick=async()=>{
+ if(!plan||!cloudSession.canEdit||cloudSaving||cloudLoading)return;
+ const snapshot=clone(plan),generation=sessionVersion;cloudSaving=true;syncCloudControls();
+ try{const result=await cloud.save(snapshot,cloudPlanId===snapshot.id?revision:null);if(generation!==sessionVersion)return;revision=result;cloudPlanId=snapshot.id;$('save-state').textContent='Private website copy saved at '+new Date().toLocaleTimeString()+(plan.updatedAt!==snapshot.updatedAt?'. Newer browser edits still need saving.':'.');}
+ catch(err){flash(err.message,true);}
+ finally{cloudSaving=false;syncCloudControls();}
+};
+$('cloud-load').onclick=()=>loadWebsiteCopy();
+
 try{const saved=localStorage.getItem(LOCAL);if(saved){plan=validate(JSON.parse(saved));render();$('save-state').textContent='Restored the draft saved on this browser. Website saving is manual.';}}catch(err){flash('The browser draft could not be opened. Import a valid backup. '+err.message,true);}
 
 $('contact-import').onchange=uploadTracker;
@@ -141,11 +203,11 @@ function previewUpload(source){
  $('upload-changes').innerHTML=(additions.length?'<h3>New information</h3><p>New records are selected. Uncheck any you do not want to add.</p>'+rows(additions):'')+(changes.length?'<h3>Different values - keep yours by default</h3><p>Select a value here only if you intend to replace your current entry.</p>'+rows(changes):'')+(!preview.changes.length?'<p>No new records or different values were found.</p>':'')+(preview.skipped.length?'<p>'+preview.skipped.length+' previously removed contacts or participants were kept removed.</p>':'');
  $('upload-error').textContent='';uploadSelection();if(!$('upload-dialog').open)$('upload-dialog').showModal();
 }
-async function uploadTracker(ev){const file=ev.target.files[0];if(!file)return;try{if(file.size>800000)throw Error('Choose a tracker JSON file smaller than 800 KB.');const incoming=validate(JSON.parse(await file.text()));if(plan)previewUpload(incoming);else{plan=incoming;revision=null;cloudPlanId='';saveLocal();render();flash('Tracker opened. Future uploads will preview updates and keep your current entries by default.');}}catch(err){flash('Upload failed: '+err.message,true);}finally{ev.target.value='';}}
+async function uploadTracker(ev){const file=ev.target.files[0];if(!file)return;try{requireDraftEdit();if(file.size>800000)throw Error('Choose a tracker JSON file smaller than 800 KB.');const incoming=validate(JSON.parse(await file.text()));if(plan)previewUpload(incoming);else{plan=incoming;revision=null;cloudPlanId='';saveLocal();render();flash('Tracker opened. Future uploads will preview updates and keep your current entries by default.');}}catch(err){flash('Upload failed: '+err.message,true);}finally{ev.target.value='';}}
 $('upload-changes').addEventListener('change',uploadSelection);
 $('cancel-upload').onclick=()=>{pendingUpload=null;$('upload-dialog').close();};
 $('upload-dialog').addEventListener('cancel',()=>{pendingUpload=null;});
-$('apply-upload').onclick=()=>{try{
+$('apply-upload').onclick=()=>{try{requireDraftEdit();
  if(!pendingUpload)return;
  if(JSON.stringify(plan)!==pendingUpload.base){const source=pendingUpload.source;previewUpload(source);$('upload-error').textContent='Your current tracker changed. Review this refreshed comparison before applying.';return;}
  const keys=[...$('upload-changes').querySelectorAll('input[data-upload-key]:checked')].map(x=>x.dataset.uploadKey);if(!keys.length)return;
@@ -155,6 +217,8 @@ $('apply-upload').onclick=()=>{try{
  flash(summary.added+' new records added; '+summary.changed+' replacements you selected applied; '+summary.kept+' current values kept. A before-upload recovery copy is available.');
  }catch(err){$('upload-error').textContent=err.message;}};
 $('recovery-download').onclick=()=>{const saved=recoveryCopy();if(saved)download(JSON.stringify(saved.plan,null,2),'Load_Test_Before_Upload.json','application/json');};
-$('undo-upload').onclick=()=>{try{const saved=recoveryCopy();if(!saved)return;if(!confirm('Restore the copy saved immediately before the last upload? Changes made after that upload will also be undone. Download your current backup first if you want to keep those changes.'))return;const restored=validate(saved.plan);restored.updatedAt=new Date().toISOString();localStorage.setItem(LOCAL,JSON.stringify(restored));plan=restored;localStorage.removeItem(RECOVERY);contactReturn=null;render();$('save-state').textContent='Before-upload copy restored on this browser. Choose Save to website to save the restored copy.';flash('Restored the copy from before the last upload.');}catch(err){flash('Could not restore the recovery copy: '+err.message,true);}};
+$('undo-upload').onclick=()=>{try{requireDraftEdit();const saved=recoveryCopy();if(!saved)return;if(!confirm('Restore the copy saved immediately before the last upload? Changes made after that upload will also be undone. Download your current backup first if you want to keep those changes.'))return;const restored=validate(saved.plan);restored.updatedAt=new Date().toISOString();localStorage.setItem(LOCAL,JSON.stringify(restored));plan=restored;localStorage.removeItem(RECOVERY);contactReturn=null;render();$('save-state').textContent='Before-upload copy restored on this browser. Choose Save to website to save the restored copy.';flash('Restored the copy from before the last upload.');}catch(err){flash('Could not restore the recovery copy: '+err.message,true);}};
 refreshRecovery();
 
+
+void ensureCloud().catch(error=>{syncCloudControls();flash('Could not connect to website sign-in. Check your connection and tap Sign in to retry. '+error.message,true);});
