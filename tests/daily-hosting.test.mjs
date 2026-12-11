@@ -65,3 +65,37 @@ test('malformed dates, non-whole delegate counts and duplicate slot identifiers 
 test('Excel includes day totals, meeting names, congregation names, availability and transparent assumptions',()=>{
  const p=setup(),d=fixture();p.slots=[validSlot('one')];const sheets=hostingSheets(p,d);assert.equal(sheets.length,4);assert.equal(sheets[0].rows.length,7);assert.equal(sheets[1].rows[0][1],'Denver hall');assert.equal(sheets[1].rows[0][3],'Local central');assert.equal(sheets[2].rows.length,4);assert.ok(sheets[3].rows.some(r=>String(r[1]).includes('not driving times')));
 });
+test('SMPW reduces the correct pickup areas before suggestions and remaining assignments',()=>{
+ const plan=setup(SERVICE_DATES[0],200,60),data=fixture();
+ Object.assign(plan.days[0],{smpw:40,smpwDtc:15});
+ plan.slots=[validSlot('existing',{delegates:30})];
+ const day=hostingReport(plan,data).days[0];
+ assert.deepEqual(day.demand,{ccc:115,dtc:45});
+ assert.equal(day.forCongregations,160);assert.equal(day.stillToAssign,130);
+ assert.deepEqual(day.shortfall,{ccc:85,dtc:45});
+ const otherArea=hostingReport({...plan,slots:[validSlot('extra',{hub:'dtc',delegates:50})]},data).days[0];
+ assert.equal(otherArea.excess.dtc,5);assert.equal(otherArea.stillToAssign,115);
+ const next=suggestHosting(plan,data,SERVICE_DATES[0]);
+ assert.equal(next.slots.find(s=>s.hub==='dtc').delegates,45);
+ assert.deepEqual(hostingSheets(plan,data)[0].rows[0].slice(-4),[40,15,160,130]);
+});
+test('all-SMPW days need no host slots; invalid counts flag only the affected day',()=>{
+ const plan=setup(SERVICE_DATES[0],100,30),data=fixture();
+ Object.assign(plan.days[0],{smpw:100,smpwDtc:30});
+ assert.deepEqual(suggestHosting(plan,data,SERVICE_DATES[0]),{slots:[],remaining:{ccc:0,dtc:0}});
+ for(const [smpw,smpwDtc,pattern] of [[101,30,/cannot exceed the daily total/],[20,25,/cannot exceed either/],[40,31,/cannot exceed either/],[80,0,/At least 10/]]){
+  Object.assign(plan.days[0],{smpw,smpwDtc});const [day,following]=hostingReport(plan,data).days;
+  assert.deepEqual(day.demand,{ccc:null,dtc:null});assert.equal(day.stillToAssign,null);
+  assert.match(day.issues.join(' '),pattern);assert.deepEqual(following.issues,[]);
+  assert.throws(()=>suggestHosting(plan,data,SERVICE_DATES[0]),pattern);
+ }
+ plan.days[0].total=null;plan.days[0].smpw=5;assert.equal(hostingReport(plan,data).days[0].forCongregations,null);
+ for(const count of [-1,1.5]){plan.days[0].smpw=count;assert.throws(()=>cleanHostingPlan(plan),/whole number/);}
+});
+test('legacy plans default to zero SMPW and current counts round-trip in shared plan payloads',()=>{
+ const plan=setup();delete plan.days[0].smpw;delete plan.days[0].smpwDtc;
+ assert.deepEqual(hostingReport(plan,fixture()).days[0].demand,{ccc:50,dtc:50});
+ Object.assign(plan.days[0],{smpw:30,smpwDtc:10});
+ const saved=readHostingRecord({...hostingPayload(plan),id:'example',revision:1});
+ assert.deepEqual(saved.plan.days[0],plan.days[0]);
+});

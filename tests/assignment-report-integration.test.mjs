@@ -34,7 +34,7 @@ function fixture() {
     locations: [{id: 'point', name: 'Meeting location'}], assignmentFor: id => assignments.get(id),
     serviceDaysFor: id => readServiceDays(profiles.get(id)), assignments, serviceDayProfiles: profiles,
     languageProfiles: new Map(), languageType: 'congregation-language', rosterById: new Map(congregations.map(c => [c.id, c])),
-    participationRecords:new Map(), PARTICIPATION_TYPE:'congregation-participation', publicLocationData: new Map(), addressProfiles: new Map(), SERVICE_DAYS_TYPE, hostingPlanner: {update() {}},
+    participationRecords:new Map(), PARTICIPATION_TYPE:'congregation-participation', publicLocationData: new Map(), addressProfiles: new Map(), SERVICE_DAYS_TYPE, hostingPlanner: {update() {},getCoverageSheet:()=>({name:'Daily delegate coverage'})},
     reportDataLoaded: false, reportDataError: '', publicReady: false, excelExportBusy: false, pdfExportBusy: false,
     assignmentsUnsubscribe: null, selectedMeetingPointId: '', selectedCongregations: new Set(['c']),
     db: {}, collection: (_db, name) => name,
@@ -137,6 +137,7 @@ test('Excel revalidates the assumption after asynchronous preparation and export
   await f.excel();
   assert.equal(f.downloads.length, 1);
   const exported = f.downloads[0];
+  assert.equal(exported.hostingCoverage.name,'Daily delegate coverage');
   assert.equal(exported.delegatesPerCongregation, 75);
   assert.equal(exported.congregations.length, 3);
   assert.equal(exported.visible.length, 1);

@@ -5,7 +5,7 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {initHostingPlanner} from './hosting-app.mjs?v=scenarios-20261126-1';
+import {initHostingPlanner} from './hosting-app.mjs?v=smpw-20261211';
 import {isApprovedMeeting} from './hosting-model.mjs';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -33,7 +33,7 @@ import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, sugge
 import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=language-20261130';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
-import {downloadAssignmentWorkbook} from './excel-export.mjs?v=backup-20261210';
+import {downloadAssignmentWorkbook} from './excel-export.mjs?v=smpw-20261211';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
 import {printAssignmentReport} from './report-pdf.mjs?v=reports-20261115-1';
@@ -1072,7 +1072,7 @@ document.getElementById('exportAssignments').addEventListener('click',async()=>{
     await loadDrives(selectedMeetingPointId);
     await prepareAssignmentDrives({congregations:CONGREGATIONS,locations,assignmentFor,resolveHome,drives,onProgress:(done,total)=>{button.textContent='Checking assigned travel '+done+' / '+total+'…';}});
     const delegatesPerCongregation=reportExportFactor();
-    downloadAssignmentWorkbook({congregations:CONGREGATIONS,visible:filteredCongregations(),selected:selectedCongregations,locations,resolveHome,assignmentFor,driveState,point,serviceDaysFor,sharedReady:publicReady,delegatesPerCongregation});
+    downloadAssignmentWorkbook({congregations:CONGREGATIONS,visible:filteredCongregations(),selected:selectedCongregations,locations,resolveHome,assignmentFor,driveState,point,serviceDaysFor,hostingCoverage:hostingPlanner?.getCoverageSheet(),sharedReady:publicReady,delegatesPerCongregation});
     toast('Excel export ready. By meeting location lists each location, its congregations, driving time and road miles. Overview has the charts; edit C5 there to adjust delegates.');
   }catch(error){toast('Excel export failed: '+error.message,true);}finally{excelExportBusy=false;updateReportExportButtons();button.textContent='Export Excel';}
 });

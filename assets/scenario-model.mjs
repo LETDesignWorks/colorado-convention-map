@@ -1,7 +1,7 @@
 import {calculateSchedule,validatePlan} from '../travel-routes/model.mjs';
 import {parseDenver,denverInput} from '../routes/travel-plan.mjs';
 import {validPoint} from '../assignments/location-model.mjs';
-import {SERVICE_DATES,cleanHostingPlan,suggestHosting,hostingReport,isApprovedMeeting} from '../assignments/hosting-model.mjs?v=scenarios-20261126-1';
+import {SERVICE_DATES,cleanHostingPlan,suggestHosting,hostingReport,isApprovedMeeting} from '../assignments/hosting-model.mjs?v=smpw-20261211';
 export const pointKey=p=>String(p.group||p.locationType||'')+'|'+String(p.id);
 const norm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const integer=(n,label,min=0,max=10000)=>{n=Number(n);if(!Number.isInteger(n)||n<min||n>max)throw Error(label+' must be a whole number from '+min+' to '+max+'.');return n;};

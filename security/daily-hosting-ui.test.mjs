@@ -58,3 +58,20 @@ test('Excel gets the full seven-day plan and map actions use the chosen real loc
 test('names and notes are rendered as text, not executable markup',()=>{
  const a=setup();a.source.congregations[0].name='<img src=x onerror=alert(1)>';a.ui.setData(structuredClone(a.source));a.click('[data-action="profile"][data-id="central"]');a.change('[data-profile="notes"]','</textarea><svg onload=alert(1)>');assert.equal(a.root.querySelector('img'),null);assert.equal(a.root.querySelector('svg'),null);
 });
+test('SMPW entries update host demand, invalidate old suggestions and survive a device save',()=>{
+ const a=setup(),field=key=>'[data-date="2027-05-23"] [data-day-field="'+key+'"]';
+ const row='[data-hp-days] tr[data-date="2027-05-23"] ';
+ a.demand(100,40);a.click('[data-action="suggest"]');assert.ok(a.$('[data-action="accept"]'));
+ a.change(field('smpw'),'30');a.change(field('smpwDtc'),'10');
+ assert.equal(a.$('[data-action="accept"]'),null);
+ assert.match(a.$(row+'[data-coverage="total"]').textContent,/70 still to assign/);
+ assert.deepEqual(a.ui.getReport().days[0].demand,{ccc:40,dtc:30});
+ a.click('[data-action="save-device"]');a.change(field('smpwDtc'),'');a.change(field('smpw'),'');
+ assert.equal(a.ui.getReport().days[0].forCongregations,100);
+ a.click('[data-action="load-device"]');a.click('[data-action="confirm-load"]');
+ assert.equal(a.$(field('smpw')).value,'30');assert.equal(a.$(field('smpwDtc')).value,'10');
+ a.click('[data-action="suggest"]');a.click('[data-action="accept"]');
+ assert.match(a.$(row+'[data-coverage="total"]').textContent,/0 still to assign/);
+ a.change(field('smpw'),'100');a.change(field('smpwDtc'),'40');a.click('[data-action="suggest"]');
+ assert.match(a.$('[data-hp-preview]').textContent,/needs for this day are covered/);
+});
