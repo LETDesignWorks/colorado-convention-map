@@ -317,3 +317,22 @@ button.coverage-count{cursor:pointer}.coverage-count.missing,.address-chip.missi
 @media screen and (max-width:360px){
   #dailyHosting [data-hp-days].hp-table tbody tr{grid-template-columns:1fr}
 }
+
+.assignment-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#assignmentActions{max-width:100%}
+#assignmentActions summary{min-height:44px;padding:12px 0;color:#164b78;cursor:pointer;font-weight:650;font-size:14px}
+#assignmentActions summary:focus-visible{outline:3px solid #2074a8;outline-offset:2px}
+@media screen and (min-width:1101px){#assignmentActions[open]>summary{display:none}}
+@media screen and (max-width:1100px){
+  #assignmentActions{width:100%}
+  .toolbar:has(#assignmentActions){gap:4px;padding-block:6px}
+  .toolbar .stats:empty{display:none}
+}
+#directory .directory-info{margin-bottom:10px}
+#directory:has(#searchInput:not(:placeholder-shown)) {display:flex;flex-direction:column}
+#directory:has(#searchInput:not(:placeholder-shown)) .directory-info{order:1;margin:12px 0 0}
+#directory:has(#searchInput:not(:placeholder-shown)) .directory-tools{margin-bottom:0}
+#directory .address-warning:empty{display:none}
+@media screen and (min-width:821px) and (max-width:1100px){
+  .map-area .map-assignment-tools:not([hidden])~.zoom-homes{top:auto;bottom:110px}
+}

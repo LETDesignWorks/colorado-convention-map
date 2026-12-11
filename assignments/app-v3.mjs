@@ -951,6 +951,11 @@ function jumpToAssignmentTool(id) {
   focus.focus({preventScroll:true});
   section.scrollIntoView({block:'start'});
 }
+const actionLayout = window.matchMedia('(max-width: 1100px)');
+const sizeActions = () => { document.getElementById('assignmentActions').open = !actionLayout.matches; };
+sizeActions();
+actionLayout.addEventListener?.('change', sizeActions);
+
 document.getElementById('assignmentTool').addEventListener('change', event => {
   const id = event.target.value;
   event.target.value = '';

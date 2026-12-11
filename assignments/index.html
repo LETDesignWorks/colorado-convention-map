@@ -58,11 +58,15 @@
 
 <section class="toolbar">
   <div class="stats" id="stats" aria-live="polite"></div>
-  
-<a class="btn outline" href="../activity-planning/#delegateCounts">Delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
+  <details id="assignmentActions" open>
+    <summary>Export, travel &amp; unassign all</summary>
+    <div class="assignment-actions">
+  <a class="btn outline" href="../activity-planning/#delegateCounts">Activity delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
   <button class="btn outline" id="exportAssignmentPdf" type="button" disabled>Print / Save PDF</button>
   <button class="btn danger" id="resetAllAssignments" type="button" aria-describedby="resetAssignmentHelp" title="Unassign congregations from every meeting location using the main account" disabled>Unassign all</button>
   <span class="sr-only" id="resetAssignmentHelp">Remove congregation assignments from every meeting location. The main account can download a backup and confirm.</span>
+    </div>
+  </details>
   <span id="resetAssignmentStatus" role="status"></span>
 </section>
 
@@ -93,7 +97,7 @@
       <div class="directory-tools">
   <div class="search-field">
     <label for="searchInput">Search congregations</label>
-    <input id="searchInput" type="search" placeholder="Name, address or meeting point"/>
+    <input id="searchInput" type="search" placeholder="Name, address or meeting point" aria-controls="congregationList"/>
   </div>
         <details id="directoryFilters">
           <summary>Filters <span id="filterCount"></span></summary>
@@ -116,6 +120,7 @@
         </details>
         <button type="button" id="clearDirectoryFilters" class="text-button">Clear search &amp; filters</button>
       </div>
+      <div class="directory-info">
       <div class="progress-wrap" aria-label="Assignment progress">
         <div class="progress-bar"><span id="progressBar"></span></div>
         <div class="progress-text" id="progressText"></div>
@@ -123,6 +128,7 @@
       <p id="driveTimeStatus" class="intro-copy" role="status"></p><button id="retryDriveTimes" class="text-button" type="button" hidden>Retry unavailable travel times</button><p id="selectionTravelStatus" class="address-warning" role="status"></p>
       <p id="directoryOrder" class="intro-copy" role="status"></p><button class="text-button" id="clearNearestSort" type="button" hidden>Return to alphabetical order</button>
       <label class="directory-visibility"><input id="showAssignedDirectory" type="checkbox"> Show assigned congregations in directory</label><p class="intro-copy">Search includes assigned congregations. Select a name to view its meeting point and address.</p>
+      </div>
       <div class="congregation-list" id="congregationList" tabindex="0" role="region" aria-label="Congregation results"></div>
     </section>
 
