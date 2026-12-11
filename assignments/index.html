@@ -9,14 +9,14 @@
 <link rel="preconnect" href="https://unpkg.com"/>
 <link rel="preconnect" href="https://tile.openstreetmap.org"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<link rel="stylesheet" href="styles.css?v=replan-20261130-1"/>
+<link rel="stylesheet" href="styles.css?v=quick-20261211"/>
 <link rel="stylesheet" href="publisher.css?v=20261210"/>
 <link rel="stylesheet" href="report.css?v=reports-20261115-1"/>
 <link rel="stylesheet" href="hosting.css?v=teams-20261211"/>
 <link rel="stylesheet" href="parking.css?v=rtd-parking-20261122-1"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script type="module" src="../assets/branding.js?v=navigation-20261115-2"></script>
-<script type="module" src="../assets/site-navigation.mjs?v=replan-20261130-1"></script>
+<script type="module" src="../assets/branding.js?v=quick-20261211"></script>
+<script type="module" src="../assets/site-navigation.mjs?v=quick-20261211"></script>
 <link rel="stylesheet" href="../assets/travel-register.css?v=suitability-20261115-1"></head>
 <body>
 <div class="app">
@@ -24,7 +24,7 @@
   <div class="topbar-inner">
     <div class="brand">
       <h1>Congregation Meeting-Point Assignments</h1>
-      <p>Map congregation addresses, review nearby suggestions, and choose or change meeting-point assignments.</p>
+      <p>Choose a congregation to assign a meeting point. Use Daily hosting to plan delegate groups by date.</p>
     </div>
     <nav class="navlinks" aria-label="Planning website navigation">
       <a class="btn ghost" href="../">Full Planning Map</a>
@@ -33,15 +33,71 @@
       
       <button class="btn white" id="loginButton" type="button">Sign In</button>
       <button class="btn ghost" id="signOutButton" hidden type="button">Sign Out</button>
-    <a class="btn ghost" href="../travel-routes/">Travel Routes</a></nav>
+    </nav>
   </div>
 </header>
 
+<div class="assignment-shortcuts" role="group" aria-label="Jump to an assignment task">
+  <a href="#map">Map</a>
+  <a href="#directory">Find a congregation</a>
+  <a href="#dailyHosting">Daily hosting</a>
+  <select id="assignmentTool" aria-label="More assignment tools">
+    <option value="">More tools…</option>
+    <option value="expectedDelegatesTitle">Daily delegate counts &amp; SMPW</option>
+    <option value="meetingPoints">Meeting points</option>
+    <option value="assignGroup">Assign selected congregations</option>
+    <option value="congregationDetail">Selected congregation</option>
+    <option value="serviceDaysCard">Service days</option>
+    <option value="participationCard">Attendance by date</option>
+    <option value="publisherCoverage">Publisher coverage</option>
+    <option value="assignmentReport">Progress and reports</option>
+    <option value="travelAreasCard">Travel areas</option>
+    <option value="assignmentTravelRegister">Travel routes</option>
+  </select>
+</div>
+
 <section class="toolbar">
+  <div class="stats" id="stats" aria-live="polite"></div>
+  
+<a class="btn outline" href="../activity-planning/#delegateCounts">Delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
+  <button class="btn outline" id="exportAssignmentPdf" type="button" disabled>Print / Save PDF</button>
+  <button class="btn danger" id="resetAllAssignments" type="button" aria-describedby="resetAssignmentHelp" title="Unassign congregations from every meeting location using the main account" disabled>Unassign all</button>
+  <span class="sr-only" id="resetAssignmentHelp">Remove congregation assignments from every meeting location. The main account can download a backup and confirm.</span>
+  <span id="resetAssignmentStatus" role="status"></span>
+</section>
+
+<main class="workspace">
+  <section class="map-area" aria-label="Meeting point map">
+    <div id="map" role="application" aria-label="Interactive congregation meeting-point assignment map" tabindex="0"></div>
+    <div class="map-assignment-tools" hidden aria-label="Assign congregations on map"><strong id="mapSelectionCount">0 selected</strong><p id="mapSelectionNames"></p><p id="mapAssignmentDestination">Click a meeting-point marker to choose the destination.</p><div class="button-row"><button id="mapAssignSelected" class="btn primary" type="button" disabled>Assign selected</button><button id="mapUnassignSelected" class="btn danger" type="button" disabled>Unassign selected</button><button id="mapClearSelection" class="btn outline" type="button">Clear</button></div><p id="mapAssignmentStatus" role="status"></p></div>
+    <div class="zoom-homes"><button class="btn outline" id="showAllHomes" type="button">Fit all pins</button>
+  <button class="btn outline" id="showSelectedHomes" type="button">Fit selection</button></div>
+    <div class="map-legend">
+      <strong>Congregations & meeting points</strong>
+      <div><span class="home-legend" aria-hidden="true">⌂</span>Unassigned congregations</div>
+      <div><span class="legend-selected">●</span>Blue highlight: selected / viewing</div><div><span class="legend-assigned" aria-hidden="true">⌂</span>Magenta + green check: assigned</div>
+      <div><span class="legend-marker hall"></span>Current Kingdom Hall</div>
+      <div><span class="legend-marker added-hall"></span>Added Kingdom Hall</div>
+      <div><span class="legend-marker meeting"></span>Other meeting area</div>
+      <label class="rail-meeting-toggle"><input id="showRailMeetingPoints" type="checkbox" checked> 🚆 Rail station meeting points</label><label class="parking-toggle"><input id="showNearbyParking" type="checkbox" disabled> P Nearby car parking</label><div><span class="count-sample">4</span>Assigned congregation count</div>
+    </div>
+    <div class="map-note" id="assignmentMapNote" role="status">Select a point to zoom to its area. Press Esc to clear the current selection and choose something else. Saved assignments stay in place.</div>
+  </section>
+
+  <aside class="side-panel">
+    <section id="directory" class="card congregation-card" tabindex="-1">
+      <div class="card-heading compact">
+        <div><span class="eyebrow">CONGREGATION DIRECTORY</span><h2>Congregations</h2></div>
+        <span class="count-chip" id="visibleCount" role="status">0 shown</span>
+      </div>
+      <div class="directory-tools">
   <div class="search-field">
-    <label class="sr-only" for="searchInput">Search congregations</label>
-    <input id="searchInput" type="search" placeholder="Search congregation, home address, or assigned meeting point"/>
+    <label for="searchInput">Search congregations</label>
+    <input id="searchInput" type="search" placeholder="Name, address or meeting point"/>
   </div>
+        <details id="directoryFilters">
+          <summary>Filters <span id="filterCount"></span></summary>
+          <div class="filter-grid">
   <select id="planningRoleFilter" aria-label="Filter by congregation planning role"><option value="all">All planning roles</option><option value="invited">Invited congregations</option><option value="volunteer-only">Volunteer only</option><option value="unlisted">Role unverified</option></select>
   <select id="statusFilter" aria-label="Filter by assignment status">
     <option value="all">All congregations</option>
@@ -56,38 +112,20 @@
   <select id="addressFilter" aria-label="Filter by address status">
     <option value="all">All address statuses</option><option value="missing">Missing address</option><option value="pin-needed">Address needs map pin</option><option value="review">Address needs review</option><option value="mapped">Mapped addresses</option>
   </select>
-  <button class="btn outline" id="showAllHomes" type="button">Show all congregations</button>
-  <button class="btn outline" id="showSelectedHomes" type="button">Show selected on map</button><a class="btn outline" href="#publisherCoverage">Publisher coverage</a><a class="btn outline" href="#dailyHosting">Daily hosting plan</a><a class="btn outline" href="../activity-planning/#delegateCounts">Delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
-  <button class="btn outline" id="exportAssignmentPdf" type="button" disabled>Print / Save PDF</button>
-  <button class="btn danger" id="resetAllAssignments" type="button" aria-describedby="resetAssignmentHelp" title="Unassign congregations from every meeting location using the main account" disabled>Unassign all</button>
-  <span class="sr-only" id="resetAssignmentHelp">Remove congregation assignments from every meeting location. The main account can download a backup and confirm.</span>
-  <div class="stats" id="stats" aria-live="polite"></div>
-  <span id="resetAssignmentStatus" role="status"></span>
-</section>
+          </div>
+        </details>
+        <button type="button" id="clearDirectoryFilters" class="text-button">Clear search &amp; filters</button>
+      </div>
+      <div class="progress-wrap" aria-label="Assignment progress">
+        <div class="progress-bar"><span id="progressBar"></span></div>
+        <div class="progress-text" id="progressText"></div>
+      </div>
+      <p id="driveTimeStatus" class="intro-copy" role="status"></p><button id="retryDriveTimes" class="text-button" type="button" hidden>Retry unavailable travel times</button><p id="selectionTravelStatus" class="address-warning" role="status"></p>
+      <p id="directoryOrder" class="intro-copy" role="status"></p><button class="text-button" id="clearNearestSort" type="button" hidden>Return to alphabetical order</button>
+      <label class="directory-visibility"><input id="showAssignedDirectory" type="checkbox"> Show assigned congregations in directory</label><p class="intro-copy">Search includes assigned congregations. Select a name to view its meeting point and address.</p>
+      <div class="congregation-list" id="congregationList" tabindex="0" role="region" aria-label="Congregation results"></div>
+    </section>
 
-<section id="publisherCoverage" aria-label="Publisher coverage"></section>
-
-<section id="dailyHosting" aria-label="Daily field service hosting planner"></section>
-
-<section id="assignmentReport" aria-label="Congregation assignment reports"></section>
-
-<main class="workspace">
-  <section class="map-area" aria-label="Meeting point map">
-    <div id="map" role="application" aria-label="Interactive congregation meeting-point assignment map" tabindex="0"></div>
-    <div class="map-assignment-tools" hidden aria-label="Assign congregations on map"><strong id="mapSelectionCount">0 selected</strong><p id="mapSelectionNames"></p><p id="mapAssignmentDestination">Click a meeting-point marker to choose the destination.</p><div class="button-row"><button id="mapAssignSelected" class="btn primary" type="button" disabled>Assign selected</button><button id="mapUnassignSelected" class="btn danger" type="button" disabled>Unassign selected</button><button id="mapClearSelection" class="btn outline" type="button">Clear</button></div><p id="mapAssignmentStatus" role="status"></p></div>
-    <div class="map-legend">
-      <strong>Congregations & meeting points</strong>
-      <div><span class="home-legend" aria-hidden="true">⌂</span>Unassigned congregations</div>
-      <div><span class="legend-selected">●</span>Blue highlight: selected / viewing</div><div><span class="legend-assigned" aria-hidden="true">⌂</span>Magenta + green check: assigned</div>
-      <div><span class="legend-marker hall"></span>Current Kingdom Hall</div>
-      <div><span class="legend-marker added-hall"></span>Added Kingdom Hall</div>
-      <div><span class="legend-marker meeting"></span>Other meeting area</div>
-      <label class="rail-meeting-toggle"><input id="showRailMeetingPoints" type="checkbox" checked> 🚆 Rail station meeting points</label><label class="parking-toggle"><input id="showNearbyParking" type="checkbox" disabled> P Nearby car parking</label><div><span class="count-sample">4</span>Assigned congregation count</div>
-    </div>
-    <div class="map-note" id="assignmentMapNote" role="status">Select a point to zoom to its area. Press Esc to clear the current selection and choose something else. Saved assignments stay in place.</div>
-  </section>
-
-  <aside class="side-panel">
     <section class="card" id="travelAreasCard"></section>
     <section class="card address-summary">
       <div class="card-heading"><div><span class="eyebrow">ADDRESS COVERAGE</span><h2>Congregations on the map</h2></div></div>
@@ -100,7 +138,7 @@
       <span class="eyebrow">CONGREGATION & SUGGESTED MEETING POINT</span><h2>Select a congregation</h2><p class="intro-copy">Choose a purple home icon or a congregation name below to review its address, suggestions and assignment.</p>
     </section>
     <section class="card" id="serviceDaysCard"></section><section class="card" id="participationCard"></section>
-    <section class="card assignment-controls">
+    <section class="card assignment-controls" id="assignGroup" tabindex="-1">
       <div class="card-heading">
         <div>
           <span class="eyebrow">ASSIGNMENT CONTROL</span>
@@ -157,7 +195,7 @@
 
     <section class="card parking-card" id="nearbyParking" aria-label="Nearby car parking for selected RTD station" hidden></section>
 
-    <section class="card meeting-points-card">
+    <section class="card meeting-points-card" id="meetingPoints" tabindex="-1">
       <div class="card-heading compact">
         <div><span class="eyebrow">CURRENT MAP LOCATIONS</span><h2>Meeting Points</h2></div>
         <span class="count-chip" id="meetingPointCount">0</span><button id="toggleMeetingPointList" type="button" class="text-button" aria-controls="meetingPointListContent" aria-expanded="true">Minimize list</button>
@@ -165,23 +203,17 @@
       <div id="meetingPointListContent"><label class="meeting-list-rail-filter"><input id="showRailMeetingList" type="checkbox" checked aria-controls="meetingPointList railMeetingDetails"> Show light rail stations in this list</label><label class="sr-only" for="meetingPointSearch">Search meeting points</label><input id="meetingPointSearch" type="search" placeholder="Search halls, meeting areas or rail stations"><div id="railMeetingDetails"><p id="railMeetingStatus" class="intro-copy" role="status">Loading rail station meeting points…</p><button id="retryRailMeetingPoints" type="button" class="text-button" hidden>Retry rail stations</button></div><div class="meeting-point-list" id="meetingPointList"></div></div>
     </section>
 
-    <section class="card congregation-card">
-      <div class="card-heading compact">
-        <div><span class="eyebrow">CONGREGATION DIRECTORY</span><h2>Congregations</h2></div>
-        <span class="count-chip" id="visibleCount">0 shown</span>
-      </div>
-      <div class="progress-wrap" aria-label="Assignment progress">
-        <div class="progress-bar"><span id="progressBar"></span></div>
-        <div class="progress-text" id="progressText"></div>
-      </div>
-      <p id="driveTimeStatus" class="intro-copy" role="status"></p><button id="retryDriveTimes" class="text-button" type="button" hidden>Retry unavailable travel times</button><p id="selectionTravelStatus" class="address-warning" role="status"></p>
-      <p id="directoryOrder" class="intro-copy" role="status"></p><button class="text-button" id="clearNearestSort" type="button" hidden>Return to alphabetical order</button>
-      <label class="directory-visibility"><input id="showAssignedDirectory" type="checkbox"> Show assigned congregations in directory</label><p class="intro-copy">Assigned congregations stay on the map. Click one to reveal it here, even with this box unchecked. Clear selections to hide those entries again.</p>
-      <div class="congregation-list" id="congregationList"></div>
-    </section>
     <section class="card" id="assignmentTravelRegister"></section>
   </aside>
 </main>
+
+<section id="publisherCoverage" aria-label="Publisher coverage"></section>
+
+<section id="dailyHosting" aria-label="Daily field service hosting planner"></section>
+
+<section id="assignmentReport" aria-label="Congregation assignment reports"></section>
+
+
 </div>
 
 <div class="modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
@@ -236,7 +268,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=teams-20261211"></script>
+<script type="module" src="app-v3.mjs?v=quick-20261211"></script>
 </body>
 </html>
 

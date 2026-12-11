@@ -1,4 +1,4 @@
-import {mountSiteNavigation} from './site-navigation.mjs?v=loadtest-20261121-1';
+import {mountSiteNavigation} from './site-navigation.mjs?v=quick-20261211';
 import {PDF_BUILDER_URL,openPdfBuilderWindow} from './pdf-tools-link.mjs?v=packets-20261107-1';
 import { mountPrintRibbons } from './pdf-ribbons.mjs?v=ribbons-20261107-1';
 import './denver-2027-circular-nav.js?v=access-20261114-1';
@@ -125,7 +125,8 @@ function insertBeforeRouteOrBus(nav, link) {
   const links = Array.from(nav.querySelectorAll('a'));
   const routeLink = links.find(item => /\/(?:routes|route-planner)\/?$/.test(new URL(item.href, location.href).pathname));
   const busAccessLink = links.find(item => /\/bus-access\/?$/.test(new URL(item.href, location.href).pathname));
-  nav.insertBefore(link, routeLink || busAccessLink || null);
+  const before = routeLink || busAccessLink;
+  nav.insertBefore(link, before?.parentElement === nav ? before : null);
 }
 
 function linkClassForCurrentPage(extraClass) {

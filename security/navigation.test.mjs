@@ -33,3 +33,63 @@ test('selected meeting context and page-specific controls survive navigation upd
  assert.equal(dom.window.document.querySelectorAll('#signOut').length,1);
  dom.window.close();
 });
+
+test('the three main links stay visible and More sections restores keyboard focus on Escape',()=>{
+ const dom=new JSDOM(read('assignments/index.html'),{url:'https://letdesignworks.github.io/colorado-convention-map/assignments/',runScripts:'outside-only'});
+ const {document,KeyboardEvent}=dom.window;
+ const context=dom.getInternalVMContext();
+ vm.runInContext(moduleSource,context);
+ vm.runInContext('mountSiteNavigation()',context);
+ const nav=document.querySelector('.convention-navigation');
+ assert.deepEqual([...nav.querySelectorAll(':scope > [data-site-tab]')].map(a=>a.dataset.siteTab),['home','assignments/','territories/']);
+ assert.equal(nav.querySelector('[aria-current="page"]').dataset.siteTab,'assignments/');
+ assert.equal(nav.querySelectorAll('.sections-toggle').length,1);
+ const toggle=nav.querySelector('.sections-toggle'),panel=document.getElementById(toggle.getAttribute('aria-controls'));
+ assert.equal(panel.querySelectorAll('a').length,11);
+ assert(panel.hidden);
+ toggle.click();
+ assert(!panel.hidden);
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ const link=panel.querySelector('a');
+ link.focus();
+ link.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ assert(panel.hidden);
+ assert.equal(toggle.getAttribute('aria-expanded'),'false');
+ assert.equal(document.activeElement,toggle);
+ assert.equal(nav.querySelector('#loginButton').closest('[hidden]'),null);
+ dom.window.close();
+});
+
+test('territory shortcuts open minimized tools without changing saved preferences and filter saved work by hall or congregation',async()=>{
+ const dom=new JSDOM(read('territories/template.html'),{url:'https://letdesignworks.github.io/colorado-convention-map/territories/',runScripts:'outside-only'});
+ const {document,Event,HTMLElement,localStorage}=dom.window;
+ HTMLElement.prototype.scrollIntoView=()=>{};
+ vm.runInContext(read('territories/collapsible-menus.js'),dom.getInternalVMContext());
+ const select=document.getElementById('territoryTool');
+ const key='denver2027-territory-menu-state-v1';
+ document.querySelector('.planner-menu-controls button').click();
+ const minimized=localStorage.getItem(key);
+ for(const selector of ['#savedTerritoriesCard','#savedWorkBackup','.grouping-card']){
+  select.value=selector;
+  select.dispatchEvent(new Event('change'));
+  assert.equal(document.querySelector(selector).closest('.planner-menu-collapsed'),null);
+  assert.equal(select.value,'');
+ }
+ assert(document.getElementById('savedWorkBackup').open);
+ assert.equal(localStorage.getItem(key),minimized);
+ document.querySelector('[data-tool=".saved-card"]').click();
+ const list=document.getElementById('savedWorkList');
+ list.innerHTML='<article class="saved-work-location"><h3>Hall 17</h3><div class="saved-work-plan">North</div><div class="saved-work-plan">East</div></article>';
+ await new Promise(resolve=>setImmediate(resolve));
+ const search=document.getElementById('findSavedWork');
+ assert(!search.parentElement.hidden);
+ for(const [query,count] of [['north',1],['Hall 17',2],['missing',0],['',2]]){
+  search.value=query;
+  search.dispatchEvent(new Event('input'));
+  assert.equal(list.querySelectorAll('.saved-work-plan:not([hidden])').length,count);
+  assert.equal(list.firstElementChild.hidden,!count);
+ }
+ assert.equal(list.querySelectorAll('.saved-work-plan').length,2);
+ await new Promise(resolve=>setImmediate(resolve));
+ dom.window.close();
+});

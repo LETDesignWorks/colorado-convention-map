@@ -1,7 +1,7 @@
 const STORAGE_KEY = 'denver2027-territory-menu-state-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch {}
-const selector = '.side-panel .card, .map-column > .overview-card, .map-column > .source-card';
+const selector = '.side-panel .card, .map-column > .overview-card, .map-column > .source-card, #bulkAddressCard, #avoidWorkflowCard';
 function persist() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch {} }
 function setExpanded(card, expanded, remember = true) {
   card.classList.toggle('planner-menu-collapsed', !expanded);
@@ -69,3 +69,86 @@ new MutationObserver(() => {
     }
   });
 }).observe(document.querySelector('.workspace'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+
+const shortcuts = document.querySelector('.territory-shortcuts');
+const feedback = document.getElementById('toolFeedback');
+
+function revealTool(target) {
+  if (!target) {
+    delete feedback.dataset.state;
+    feedback.setAttribute('role', 'status');
+    feedback.textContent = 'This tool is still loading. Try again shortly.';
+    return;
+  }
+  if (!feedback.dataset.state) feedback.textContent = '';
+  enhance();
+  for (let parent = target; parent; parent = parent.parentElement) {
+    if (parent.matches('details')) parent.open = true;
+    if (parent.classList.contains('territory-workflow-hidden')) parent.classList.add('planner-quick-target');
+    if (parent.classList.contains('planner-menu-collapsed')) setExpanded(parent, true, false);
+  }
+  const focus = target.matches('details') ? target.querySelector('summary') :
+    target.querySelector(':scope > .planner-menu-heading .planner-menu-toggle') || target;
+  if (!focus.matches('summary,button')) focus.tabIndex = -1;
+  focus.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+}
+
+function followToolLink() {
+  if (!location.hash) return;
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.closest('.workspace')) revealTool(target);
+}
+
+if (shortcuts) {
+  shortcuts.addEventListener('click', event => {
+    const button = event.target.closest('[data-tool]');
+    if (button) revealTool(document.querySelector(button.dataset.tool));
+  });
+  document.getElementById('territoryTool').addEventListener('change', event => {
+    const selector = event.target.value;
+    event.target.value = '';
+    if (selector) revealTool(document.querySelector(selector));
+  });
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-workflow-mode], #territoryWorkflowShowAll')) {
+      document.querySelectorAll('.planner-quick-target').forEach(card => card.classList.remove('planner-quick-target'));
+    }
+    const anchor = event.target.closest('a[href^="#"]');
+    if (anchor && anchor.hash === location.hash) followToolLink();
+  });
+  window.addEventListener('hashchange', followToolLink);
+  followToolLink();
+  const save = document.getElementById('planSaveMessage');
+  new MutationObserver(() => {
+    const labels = {working:'Saving…', success:'Last save confirmed', error:'Save needs attention'};
+    feedback.dataset.state = save.dataset.state || '';
+    feedback.textContent = labels[save.dataset.state] || '';
+  }).observe(save, {attributes:true, attributeFilter:['data-state'], childList:true});
+}
+
+const findSaved = document.getElementById('findSavedWork');
+const savedList = document.getElementById('savedWorkList');
+function filterSavedWork() {
+  const rows = savedList.querySelectorAll('.saved-work-plan');
+  findSaved.parentElement.hidden = !rows.length;
+  if (!rows.length) findSaved.value = '';
+  const query = findSaved.value.trim().toLowerCase();
+  let count = 0;
+  for (const group of savedList.querySelectorAll('.saved-work-location')) {
+    const hall = group.querySelector('h3').textContent.toLowerCase();
+    let any = false;
+    for (const row of group.querySelectorAll('.saved-work-plan')) {
+      row.hidden = !hall.includes(query) && !row.textContent.toLowerCase().includes(query);
+      if (!row.hidden) { any = true; count++; }
+    }
+    group.hidden = !any;
+  }
+  document.getElementById('savedWorkMatches').textContent = !query ? '' :
+    count ? count + ' of ' + rows.length + ' saved plans shown' : 'No matches. Try a different name or clear the search.';
+}
+if (findSaved && savedList) {
+  findSaved.addEventListener('input', filterSavedWork);
+  new MutationObserver(filterSavedWork).observe(savedList, {childList:true});
+  filterSavedWork();
+}

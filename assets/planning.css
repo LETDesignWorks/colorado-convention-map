@@ -22,3 +22,29 @@ body.travel-routes .denver-2027-map-brand{display:none!important}
 @media(max-width:900px){.travel-routes .planner-layout{grid-template-columns:300px minmax(0,1fr)}}
 @media(max-width:760px){.travel-routes #map{height:65dvh;min-height:420px}.travel-routes .map-toolbar{gap:8px}.travel-map-expanded #map{height:70dvh}}
 @media print{.travel-routes #map{height:350px;min-height:350px}#routeRegister{display:none}}
+
+.full-map-layout .map-finder label,.full-map-layout summary{font:700 16px/1.4 system-ui,sans-serif;margin:0}
+.full-map-layout summary{cursor:pointer;padding:4px 0}
+.full-map-layout summary span{font-size:13px;color:#405c74;font-weight:500;margin-left:6px}
+.full-map-layout .map-layer-panel[open] summary{margin-bottom:14px}
+.full-map-layout .button-row{gap:6px;margin-bottom:15px}
+.full-map-layout .button-row button{font-size:13px;padding:9px;flex:auto}
+.full-map-layout .hint{font-size:13px;margin:8px 0 0}
+.full-map-layout #searchFeedback:empty{display:none}
+.full-map-layout .layer-list label{font-size:14px;min-height:44px;cursor:pointer}
+.full-map-layout .layer-list input{width:18px;height:18px;flex-shrink:0}
+.full-map-layout .lookup-results{max-height:35vh;overflow:auto}
+.full-map-layout .lookup-results :is(a,button){display:block;margin:6px 0;padding:10px;border-radius:7px;overflow-wrap:anywhere;font-size:14px;line-height:1.35}
+.full-map-layout .lookup-results small{display:block;font-size:13px;font-weight:400;color:#485e70}
+.full-map-layout .map-card>.denver-2027-map-brand{display:none}
+.full-map-layout .map-toolbar a{font-weight:650}
+@media screen and (max-width:760px){
+  .full-map-layout .planner-sidebar{display:contents}
+  .full-map-layout .map-access{order:1}
+  .full-map-layout .panel,.full-map-layout .map-card{width:100%;box-sizing:border-box;padding:12px;margin:0}
+  .full-map-layout .map-card{padding:0}
+  .full-map-layout .map-toolbar{gap:8px;padding:10px}
+  .full-map-layout .map-toolbar button{padding:9px;font-size:13px}
+  .full-map-layout :is(input,select){font-size:16px}
+  .full-map-layout #map{height:55dvh}
+}

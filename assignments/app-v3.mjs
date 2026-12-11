@@ -579,8 +579,8 @@ function filteredCongregations({forMap=false}={}) {
     if(role !== 'all' && role !== congregation.planningRole)return false;
     const assignment = assignmentFor(congregation.id);
     if(focusedMeetingPointId&&String(assignment?.meetingPointId)!==focusedMeetingPointId)return false;
-    if(!forMap&&(revealedCongregations.has(congregation.id)||selectedCongregations.has(congregation.id)))return true;
-    if(!forMap&&assignment&&!document.getElementById('showAssignedDirectory').checked&&!focusedMeetingPointId&&status!=='assigned'&&meeting==='all')return false;
+    if(!query&&!forMap&&(revealedCongregations.has(congregation.id)||selectedCongregations.has(congregation.id)))return true;
+    if(!query&&!forMap&&assignment&&!document.getElementById('showAssignedDirectory').checked&&!focusedMeetingPointId&&status!=='assigned'&&meeting==='all')return false;
     const point = meetingPointForAssignment(assignment);
     const isAssigned = Boolean(assignment);
     const dayFilter=document.getElementById('serviceDayFilter').value;
@@ -656,6 +656,8 @@ function renderSelectionControls() {
 function renderCongregationList() {
   if(!selectedMeetingPointId)void loadMeetingCoverage();
   const visible = filteredCongregations();
+  const filterCount = [...document.querySelectorAll('#directoryFilters select')].filter(field => field.value && field.value !== 'all').length;
+  document.getElementById('filterCount').textContent = filterCount ? '(' + filterCount + ' active)' : '';
   els.visibleCount.textContent = `${visible.length} shown`;
   const near=locations.find(p=>p.id===nearestMeetingPointId);
   document.getElementById('directoryOrder').textContent=near?'Closest to '+markerLabel(near)+' — '+near.name+' · straight-line distance; addresses without pins appear last.':'Alphabetical order. Select a meeting point to list congregations nearest to it.';
@@ -830,6 +832,7 @@ function exitSelection(){
 
 function handleSelectionEscape(event){
   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.repeat)return;
+  if (event.target?.closest?.('.convention-navigation')) return;
   if(els.loginModal.classList.contains('open')){
     event.preventDefault();closeLogin();els.loginButton.focus();return;
   }
@@ -837,6 +840,11 @@ function handleSelectionEscape(event){
     event.preventDefault();return;
   }
   event.preventDefault();
+  if (event.target === els.searchInput && els.searchInput?.value) {
+    els.searchInput.value = '';
+    renderCongregationList();
+    return;
+  }
   exitSelection();
   document.getElementById('map').focus({preventScroll:true});
 }
@@ -926,7 +934,52 @@ document.getElementById('mapUnassignSelected').addEventListener('click',clearSel
 document.getElementById('mapClearSelection').addEventListener('click',clearSelection);
 document.getElementById('clearNearestSort').addEventListener('click',()=>{nearestMeetingPointId='';renderCongregationList();});
 document.getElementById('addressFilter').addEventListener('change',renderCongregationList);
-els.searchInput.addEventListener('input', renderCongregationList);
+function jumpToAssignmentTool(id) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  const details = section.querySelector(':scope > details');
+  if (details && id !== 'directory') details.open = true;
+  if (id === 'meetingPoints' && document.getElementById('meetingPointListContent').hidden) {
+    document.getElementById('toggleMeetingPointList').click();
+  }
+  if (id === 'expectedDelegatesTitle') {
+    const toggle = document.querySelector('[data-hp-days-toggle]');
+    if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
+  }
+  const focus = id === 'directory' ? els.searchInput : section;
+  if (focus === section && !section.hasAttribute('tabindex')) section.tabIndex = -1;
+  focus.focus({preventScroll:true});
+  section.scrollIntoView({block:'start'});
+}
+document.getElementById('assignmentTool').addEventListener('change', event => {
+  const id = event.target.value;
+  event.target.value = '';
+  if (id) jumpToAssignmentTool(id);
+});
+document.querySelector('.assignment-shortcuts').addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+  jumpToAssignmentTool(link.hash.slice(1));
+});
+document.getElementById('clearDirectoryFilters').addEventListener('click', () => {
+  els.searchInput.value = '';
+  document.querySelectorAll('#directoryFilters select').forEach(field => field.value = 'all');
+  nearestMeetingPointId = '';
+  clearMeetingFocus();
+  els.congregationList.scrollTop = 0;
+  els.searchInput.focus({preventScroll:true});
+});
+els.searchInput.addEventListener('input', () => {
+  renderCongregationList();
+  els.congregationList.scrollTop = 0;
+});
+document.getElementById('directoryFilters').addEventListener('change', () => {
+  els.congregationList.scrollTop = 0;
+});
+const initialSearch = new URLSearchParams(location.search).get('find');
+if (initialSearch) els.searchInput.value = initialSearch;
 document.getElementById('planningRoleFilter').addEventListener('change', renderCongregationList);
 els.statusFilter.addEventListener('change', renderCongregationList);
 els.meetingFilter.addEventListener('change', () => {
@@ -985,6 +1038,7 @@ document.addEventListener('keydown',handleSelectionEscape,true);
 populateMeetingPointOptions();
 renderAll();
 void loadRailMeetingPoints();
+if (location.hash === '#directory') jumpToAssignmentTool('directory');
 
 try {
   app = initializeApp(firebaseConfig);
@@ -992,6 +1046,7 @@ try {
   db = getFirestore(app);
   await setPersistence(auth, browserLocalPersistence);
   hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
+  if (location.hash === '#dailyHosting') jumpToAssignmentTool('dailyHosting');
   registerScenarioContext('assignments',{
    getData:hostingData,getSelectedIds:()=>[...selectedCongregations],getHostingPlan:()=>hostingPlanner.getPlan(),
    useHostingPlan:plan=>{hostingPlanner.applyScenarioPlan(plan);document.getElementById('dailyHosting').scrollIntoView({behavior:'smooth',block:'start'});},

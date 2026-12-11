@@ -29,12 +29,19 @@ const definitions=[
 ];
 let prefs={};try{prefs=JSON.parse(localStorage.getItem('denver2027.full-map.layers')||'{}');}catch{}
 for(const [id,,,on] of definitions){const layer=L.featureGroup();layers.set(id,layer);if(prefs[id]??on)layer.addTo(map);}
+if (window.matchMedia('(max-width: 760px)').matches) document.querySelector('.map-layer-panel').open = false;
+let congregationResults = [];
 let halls=[],locations=catalog(),rail=null,unsubs=[],accessRevision=0;
 function message(text){$('mapStatus').textContent=text;}
+function updateLayerCount() {
+ const count = definitions.filter(([id]) => map.hasLayer(layers.get(id))).length;
+ $('layerCount').textContent = count ? count + ' on' : 'All layers hidden';
+}
 function controls(){
+ updateLayerCount();
  $('layers').innerHTML=definitions.map(([id,label,color])=>'<label><input type="checkbox" data-layer="'+id+'" '+(map.hasLayer(layers.get(id))?'checked':'')+'><span><i class="layer-dot" style="background:'+color+'"></i>'+esc(label)+'</span><small>'+esc(statusByLayer.get(id)||layers.get(id).getLayers().length)+'</small></label>').join('');
 }
-$('layers').onchange=e=>{const id=e.target.dataset.layer;if(!id)return;const layer=layers.get(id);if(e.target.checked)layer.addTo(map);else map.removeLayer(layer);prefs[id]=e.target.checked;try{localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs));}catch{}};
+$('layers').onchange=e=>{const id=e.target.dataset.layer;if(!id)return;const layer=layers.get(id);if(e.target.checked)layer.addTo(map);else map.removeLayer(layer);prefs[id]=e.target.checked;updateLayerCount();try{localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs));}catch{}};
 function pointMarker(p,layer,symbol,color,text=''){if(!validPoint(p.lat,p.lng))return;return L.marker([Number(p.lat),Number(p.lng)],{icon:tagMeetingIcon(landmarkIcon(p,{step:symbol,fallback:icon(symbol,color)}),p)}).addTo(layers.get(layer)).bindPopup('<b>'+esc(p.name||'Location')+'</b><br>'+esc(p.address||'')+text);}
 function link(path,label){return '<br><a href="'+new URL('../'+path,import.meta.url).href+'">'+label+'</a>';}
 function renderPublic(){
@@ -51,6 +58,11 @@ function renderPublic(){
  const profiles=new Map(halls.filter(p=>p.recordType==='congregation-address').map(p=>[String(p.congregationId),p]));
  const selected=CONGREGATIONS.filter(c=>(!filter||String(assignments.get(c.id)?.meetingPointId)===filter));
  const resolve=c=>homeFor(c,profiles.get(c.id),[...locations,...HOME_POINTS]);
+ congregationResults = CONGREGATIONS.map(c => {
+  const home = resolve(c);
+  return {...home.point, name:c.name, address:home.address, group:'Congregation', congregationId:c.id};
+ });
+ if ($('search').value) searchLocations();
  let missing=0;for(const c of selected)if(!resolve(c).point)missing++;
  for(const home of groupHomes(selected,resolve)){
   const assigned=home.congregations.filter(c=>assignments.has(c.id)),color=assigned.length?'#b42391':'#7c3aed';
@@ -96,14 +108,61 @@ function renderPrivate(){
 }
 $('meeting').onchange=()=>renderPublic();
 $('fitVisible').onclick=()=>{const visible=definitions.filter(([id])=>map.hasLayer(layers.get(id))).flatMap(([id])=>layers.get(id).getLayers());if(visible.length){const bounds=L.featureGroup(visible).getBounds();if(bounds.isValid())map.fitBounds(bounds,{padding:[30,30],maxZoom:15});}};
-$('showAll').onclick=()=>{for(const [id]of definitions){layers.get(id).addTo(map);prefs[id]=true;}try{localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs));}catch{}controls();};
-$('hideAll').onclick=()=>{for(const [id]of definitions){map.removeLayer(layers.get(id));prefs[id]=false;}try{localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs));}catch{}controls();};
+function setLayers(enabled) {
+ for (const [id,,,initial] of definitions) {
+  const layer = layers.get(id);
+  prefs[id] = enabled ?? initial;
+  if (prefs[id]) layer.addTo(map);
+  else map.removeLayer(layer);
+ }
+ try { localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs)); } catch {}
+ controls();
+}
+$('showAll').onclick = () => setLayers(true);
+$('hideAll').onclick = () => setLayers(false);
+$('resetLayers').onclick = () => {
+ $('meeting').value = '';
+ setLayers(null);
+ renderPublic();
+ $('fitVisible').click();
+};
 $('printMap').onclick=()=>window.print();
-$('search').oninput=()=>{
- const q=$('search').value.trim().toLowerCase();if(q.length<2){$('searchResults').innerHTML='';return;}
- const results=[...locations,...(rail?.stations||[])].filter(p=>validPoint(p.lat,p.lng)&&(p.name+' '+p.address).toLowerCase().includes(q)).slice(0,12);
- $('searchResults').innerHTML=results.map((p,i)=>'<button class="secondary" data-result="'+i+'">'+esc(p.name)+'</button>').join('');
- $('searchResults').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=results[Number(b.dataset.result)];map.setView([p.lat,p.lng],15);L.popup().setLatLng([p.lat,p.lng]).setContent('<b>'+esc(p.name)+'</b><br>'+esc(p.address)).openOn(map);});
+function searchLocations() {
+ const query = $('search').value.trim().toLowerCase();
+ const list = $('searchResults');
+ list.replaceChildren();
+ $('searchFeedback').textContent = query.length === 1 ? 'Type at least two characters.' : '';
+ if (query.length < 2) return;
+ const candidates = [...congregationResults, ...locations, ...(rail?.stations || [])];
+ const matches = candidates.filter(p => (p.congregationId || validPoint(p.lat,p.lng)) &&
+   [p.name,p.address].some(value => String(value || '').toLowerCase().includes(query)));
+ matches.sort((a,b) => Number(String(b.name || '').toLowerCase().startsWith(query)) - Number(String(a.name || '').toLowerCase().startsWith(query)));
+ $('searchFeedback').textContent = !matches.length ? 'No matches. Try part of a name or street.' :
+   matches.length > 12 ? 'Showing the first 12 of ' + matches.length + ' matches.' :
+   matches.length + (matches.length === 1 ? ' match' : ' matches');
+ for (const p of matches.slice(0,12)) {
+  const mapped = validPoint(p.lat,p.lng);
+  const item = document.createElement(mapped ? 'button' : 'a');
+  item.className = 'secondary';
+  item.textContent = p.name || p.address || 'Location';
+  const detail = document.createElement('small');
+  detail.textContent = mapped ? [p.group || 'Rail station',p.address].filter(Boolean).join(' · ') : 'No map pin · Open congregation directory';
+  item.append(detail);
+  const directory = 'assignments/?find=' + encodeURIComponent(p.name) + '#directory';
+  if (!mapped) item.href = new URL('../' + directory,import.meta.url).href;
+  else item.onclick = () => {
+   map.setView([p.lat,p.lng],15);
+   const popup = '<b>' + esc(p.name || 'Location') + '</b><br>' + esc(p.address || '') +
+     (p.congregationId ? link(directory,'Open in Congregation Assignments') : '');
+   L.popup().setLatLng([p.lat,p.lng]).setContent(popup).openOn(map);
+   if (window.matchMedia('(max-width: 760px)').matches) $('map').scrollIntoView({block:'center'});
+  };
+  list.append(item);
+ }
+}
+$('search').oninput = searchLocations;
+$('search').onkeydown = event => {
+ if (event.key === 'Enter' && !event.isComposing) $('searchResults').firstElementChild?.click();
 };
 renderPublic();
 watchHalls(list=>{halls=list;renderPublic();message('Shared meeting places, assignments and location updates are loaded. Toggle layers to build your view.');},()=>message('Shared location updates could not load. Showing reference locations; assignments may be unavailable.'));

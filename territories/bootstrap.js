@@ -1,4 +1,4 @@
-const version = 'manual-upload-count-20261204-1';
+const version = 'quick-20261211';
 
 async function fetchText(path) {
   const response = await fetch(`${path}?v=${version}`, { cache: 'no-store' });
@@ -17,7 +17,7 @@ try {
   style.textContent = `${styles}\n${circleNavStyles}\n${savedWorkStyles}`;
   document.head.appendChild(style);
   document.body.innerHTML = template;
-  await import('./collapsible-menus.js?v=territory-menus-20261130-1');
+  await import('./collapsible-menus.js?v=quick-20261211');
   // Start independently: other optional tools must not delay this visible card.
   import('./territory-checkout-ui.js?v=ribbons-20261107-1')
     .then(module => module.initializeCheckoutSheet())
@@ -28,7 +28,7 @@ try {
       notice.textContent='Territory check-out / check-in sheet could not load. Save any unsaved work, then refresh the planner to retry.';
       document.getElementById('savedTerritoriesCard')?.before(notice);
     });
-  await import('../assets/branding.js?v=navigation-20261115-2');
+  await import('../assets/branding.js?v=quick-20261211');
   await import('./app-main.js?v=manual-upload-count-20261204-1');
   await import('./address-duplicates-ui.js?v=address-controls-20261202-1');
   await import('./directions.js?v=zoom-escape-20261115-1');

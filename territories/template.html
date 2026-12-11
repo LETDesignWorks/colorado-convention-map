@@ -4,19 +4,45 @@
     <div class="topbar-inner">
       <div class="brand">
         <h1>Ministry Territory Planner</h1>
-        <p>Build congregation-area boundaries, load public assessor/GIS address points, and organize compact field-service territories.</p>
+        <p>Choose a meeting place and congregation to start, or open saved work to continue.</p>
       </div>
       <nav class="navlinks" aria-label="Convention planning navigation">
         <a class="btn ghost" href="../">Full Planning Map</a>
         <a class="btn ghost" href="../assignments/">Congregation Assignments</a>
         <a class="btn ghost" href="../bus-access/">Bus Access Review</a>
         <a class="btn ghost" href="../travel-routes/">Travel Routes</a>
-        <a class="btn ghost" href="../travel-routes/">Travel Routes</a>
         <button class="btn white" id="loginButton" type="button">Sign In</button>
         <button class="btn ghost" id="signOutButton" type="button" hidden>Sign Out</button>
       </nav>
     </div>
   </header>
+
+  <div class="territory-shortcuts" role="group" aria-label="Territory planner shortcuts">
+    <button type="button" data-tool=".setup-card">Set up</button>
+    <button type="button" data-tool=".saved-card">Saved work</button>
+    <button type="button" data-tool=".map-card">Map</button>
+    <select id="territoryTool" aria-label="Jump to a territory tool">
+      <option value="">Find a tool…</option>
+      <optgroup label="Addresses and boundaries">
+        <option value="#territoryWorkflowCard">Choose how to start</option>
+        <option value="#bulkAddressCard">Upload an address list</option>
+        <option value="#avoidWorkflowCard">Addresses to avoid</option>
+        <option value=".boundary-card">Draw or edit a boundary</option>
+        <option value=".address-card">Load or add addresses</option>
+        <option value=".house-list-card">Search addresses</option>
+      </optgroup>
+      <optgroup label="Territories">
+        <option value=".grouping-card">Create territories</option>
+        <option value="#currentTerritoriesCard">Edit current territories</option>
+        <option value="#savedTerritoriesCard">View saved territories</option>
+        <option value="#territoryDirectionsCard">Get directions</option>
+        <option value="#territoryCheckoutSheet">Check out or return territories</option>
+        <option value="#savedWorkBackup">Older plans and PDFs</option>
+      </optgroup>
+    </select>
+    <button type="button" data-tool=".save-card">Save &amp; export</button>
+    <span id="toolFeedback"></span>
+  </div>
 
   <main class="workspace">
     <section class="map-column">
@@ -43,6 +69,9 @@
             <button class="btn danger admin-control" id="deleteEditingTerritoryButton" type="button">Delete Territory</button>
           </div>
         </div>
+      </div>
+      <details class="territory-map-key">
+        <summary>Map symbols and address information</summary>
         <div class="map-legend">
           <div><span class="legend-symbol hall-symbol">H</span>Kingdom Hall / meeting point</div>
           <div><span class="legend-symbol house-symbol">•</span>Included house or address</div>
@@ -52,7 +81,7 @@
           <div><span class="legend-fill territory-fill"></span>Territory boundary — automatic or manually edited</div>
         </div>
         <div class="map-note">Planning tool only. County assessor and GIS data can contain outdated, nonresidential, multi-unit, duplicate, or incomplete records. Confirm territory limits and individual addresses locally before use.</div>
-      </div>
+      </details>
 
       <section class="card overview-card">
         <div class="card-heading">
@@ -367,7 +396,7 @@
         <div class="card-heading">
           <div><span class="eyebrow">ADDRESS DIRECTORY</span><h2>Search and select houses</h2></div>
         </div>
-        <input id="houseSearch" type="search" placeholder="Search address or territory"/>
+        <input id="houseSearch" type="search" aria-label="Search address or territory" placeholder="Search address or territory"/>
         <div id="houseList" class="house-list"><div class="empty">No addresses loaded.</div></div>
       </section>
 
@@ -397,6 +426,10 @@
           <span class="private-chip">Administrator only</span>
         </div>
         <p class="section-copy">Load the latest complete saved work for each meeting location and congregation. All addresses, avoid information, and created territories are restored together.</p>
+        <label class="saved-work-search" hidden>Find saved work
+          <input type="search" placeholder="Meeting place, congregation or plan" id="findSavedWork"/>
+          <small id="savedWorkMatches" role="status"></small>
+        </label>
         <div id="savedWorkList" class="saved-list"><div class="empty">Sign in to load your saved work.</div></div>
         <details id="savedWorkBackup" class="saved-work-backup">
           <summary>Backup — older plans, boundaries, and PDFs</summary>

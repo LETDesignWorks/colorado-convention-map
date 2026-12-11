@@ -15,6 +15,54 @@ export const SITE_TABS = [
 ];
 const base = new URL('../', import.meta.url);
 const pathOf = value => new URL(value, location.href).pathname.replace(/index\.html$/, '').replace(/\/$/, '');
+// Keep the most common destinations one tap away, including on small screens.
+const sections = [
+  ['Field service', ['load-test-tracker/', 'smpw/', 'team/']],
+  ['Locations and travel', ['bus-access/', 'travel-routes/', 'activity-planning/', 'convention-center/', 'south-dtc-rail/']],
+  ['Tools and access', ['pdf-tools/', 'map-fullscreen.html', 'access/']]
+];
+
+function organizeSections(nav, links) {
+  let toggle = nav.querySelector('.sections-toggle');
+  let panel = nav.querySelector('.sections-panel');
+  if (!toggle) {
+    toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'sections-toggle';
+    toggle.setAttribute('aria-controls', 'planningSections');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.textContent = 'More sections';
+    panel = document.createElement('div');
+    panel.id = 'planningSections';
+    panel.className = 'sections-panel';
+    panel.hidden = true;
+    toggle.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    });
+    nav.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !panel.hidden) {
+        event.stopPropagation();
+        toggle.click();
+        toggle.focus();
+      }
+    });
+  }
+  panel.replaceChildren();
+  for (const [title, paths] of sections) {
+    const group = document.createElement('div');
+    const heading = document.createElement('strong');
+    heading.textContent = title;
+    group.append(heading);
+    for (const path of paths) {
+      group.append(links.get(path));
+      links.delete(path);
+    }
+    panel.append(group);
+  }
+  nav.prepend(...links.values(), toggle, panel);
+}
+
 export function mountSiteNavigation() {
   let nav = document.querySelector('.convention-navigation') || document.querySelector('.header-actions, .top-actions, header .navlinks, header .actions, header .site-nav, header nav, body > nav[aria-label]');
   if (!nav) {
@@ -39,7 +87,7 @@ export function mountSiteNavigation() {
     }
   }
   const existing = [...nav.querySelectorAll('a[href]')];
-  const fragment = document.createDocumentFragment();
+  const links = new Map();
   for (const [path, label] of SITE_TABS) {
     const url = new URL(path, base);
     const matches = existing.filter(a => pathOf(a.href) === pathOf(url));
@@ -48,12 +96,10 @@ export function mountSiteNavigation() {
     // Keep contextual links (for example a selected territory meeting place).
     if (!link.hasAttribute('href')) link.href = url.href;
     link.textContent = label;
-    link.className = 'btn light convention-tab';
+    link.className = 'convention-tab';
     link.dataset.siteTab = path || 'home';
     const active = pathOf(location.href) === pathOf(url) || (path === 'team/' && location.pathname.includes('/team/'));
     link.classList.toggle('is-current-page', active);
-    // The legacy circular navigation gives non-white buttons white text.
-    link.classList.toggle('white', active);
     if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     if (path === 'pdf-tools/' && !link.dataset.pdfNavBound) {
       link.href = PDF_BUILDER_URL;
@@ -64,16 +110,20 @@ export function mountSiteNavigation() {
       });
       link.dataset.pdfNavBound = '1';
     }
-    fragment.append(link);
+    links.set(path, link);
   }
-  nav.prepend(fragment);
+  organizeSections(nav, links);
   nav.closest('header')?.classList.add('convention-navigation-header');
   if(typeof mountScenarioPanel==='function')mountScenarioPanel();
 }
 function start() {
-  const css = document.createElement('link'); css.rel = 'stylesheet';
-  css.href = new URL('./site-navigation.css?v=travel-20261114-1', import.meta.url).href;
-  document.head.append(css);
+  if (!document.querySelector('link[data-planning-navigation]')) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.dataset.planningNavigation = '';
+    css.href = new URL('./site-navigation.css?v=quick-20261211', import.meta.url).href;
+    document.head.append(css);
+  }
   mountSiteNavigation();
   // Branding adds links synchronously at DOMContentLoaded; reconcile once after it.
   setTimeout(mountSiteNavigation, 0);
