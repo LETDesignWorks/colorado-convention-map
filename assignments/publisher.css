@@ -9,6 +9,7 @@
 .publisher-scroll thead th {position:sticky;top:0;background:#edf3f7}
 .publisher-scroll small {display:block}
 .publisher-picker {display:flex;align-items:end;gap:.75rem;flex-wrap:wrap}
+.publisher-picker [hidden] {display:none}
 .publisher-picker label {display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem;min-width:0;max-width:100%}
 .publisher-picker select {width:100%;min-width:0;max-width:100%}
 .publisher-picker input {width:6rem}

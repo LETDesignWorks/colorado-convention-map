@@ -18,8 +18,9 @@ export function publisherLabel(c) {
   return knownPublishers(c) ? c.publishers + ' publishers' : 'Publisher count unknown';
 }
 
-export function publisherPool(records, groups = 1) {
+export function publisherPool(records, groups = 1, backupLimit = null) {
   if (!Number.isSafeInteger(groups) || groups < 1 || groups > 1000) throw Error('Enter 1 to 1,000 delegate groups.');
+  if (backupLimit !== null && (!Number.isSafeInteger(backupLimit) || backupLimit < 0)) throw Error('Enter a whole number of backup helpers, or leave it blank.');
   const primary = [], reserve = [], pending = [];
   let publishers = 0, reservePublishers = 0;
   for (const c of new Map(records.map(c => [c.id, c])).values()) {
@@ -34,7 +35,10 @@ export function publisherPool(records, groups = 1) {
   }
   const ministryTarget = groups * MINISTRY_PER_GROUP;
   const combinedTarget = ministryTarget + groups * HOSPITALITY_PER_GROUP;
-  return {primary, reserve, pending, publishers, reservePublishers, ministryTarget, combinedTarget,
+  const backupUsed = Math.min(reservePublishers, backupLimit ?? reservePublishers, ministryTarget, Math.max(0, combinedTarget - publishers));
+  return {primary, reserve, pending, publishers, reservePublishers, ministryTarget, combinedTarget, backupUsed,
+    ministryGapWithBackup: Math.max(0, ministryTarget - publishers - backupUsed),
+    combinedGapWithBackup: Math.max(0, combinedTarget - publishers - backupUsed),
     ministryGap: Math.max(0, ministryTarget - publishers), combinedGap: Math.max(0, combinedTarget - publishers)};
 }
 

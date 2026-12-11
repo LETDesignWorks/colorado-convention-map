@@ -15,6 +15,16 @@ test('meeting pools combine invited congregations once and keep standby and unve
   assert.deepEqual([50,99,100].map(n=>publisherPool([c('A',n)]).combinedGap),[50,1,0]);
   assert.throws(()=>publisherPool([one],0));
 });
+test('assigned or selected backup helps with ministry only, including a partial call-up',()=>{
+  const base=c('Invited',40);
+  const p=publisherPool([base,standby],1,20);
+  assert.deepEqual([p.backupUsed,p.ministryGapWithBackup,p.combinedGapWithBackup],[20,0,40]);
+  const onlyBackup=publisherPool([standby]);
+  assert.deepEqual([onlyBackup.backupUsed,onlyBackup.ministryGapWithBackup,onlyBackup.combinedGapWithBackup],[50,0,50]);
+  assert.equal(publisherPool([base,standby],1,0).combinedGapWithBackup,60);
+  assert.equal(publisherPool([one,two,standby]).backupUsed,0);
+  assert.throws(()=>publisherPool([standby],1,-2));
+});
 test('locations and days remain independent, including unknown days',()=>{
   const placed=(c,loc,days)=>({...c,meetingPointId:loc,meetingPointName:'Shared name',days});
   const meetings=publisherMeetings([placed(one,'A',['Monday','Tuesday']),placed(two,'A',['Monday']),placed(standby,'A',['Tuesday']),placed(one,'B',[]),placed(two,'',['Tuesday'])]);
@@ -27,6 +37,8 @@ test('workbook includes a colored reserve list, full-roster coverage and editabl
   assert.deepEqual(reserve.rows.map(r=>r[0]),['On call']);assert.equal(coverage.rows[0][3],104);
   assert.deepEqual(coverage.rows[0].slice(7,10),['Review','On call',89]);
   assert.equal(coverage.rows[0][5].formula,'MAX(0,E2*50-D2)');assert.equal(coverage.rows[0][6].formula,'MAX(0,E2*100-D2)');
+  assert.equal(coverage.rows[0][11].value,89);assert.equal(coverage.rows[0][12].formula,'MAX(0,MIN(J2,L2,E2*50,E2*100-D2))');
+  assert.equal(coverage.rows[0][14].formula,'MAX(0,G2-M2)');
   assert.equal(sheets[0].rows[sheets[0].reserveRows[0]][2],'On call');
   const buffer=Buffer.from(workbookBytes(sheets)).toString('utf8');
   assert.match(buffer,/FFF0E8FF/);assert.match(buffer,/<c r="A2" s="10" t="inlineStr"><is><t xml:space="preserve">On call/);

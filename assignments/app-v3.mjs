@@ -1,4 +1,4 @@
-import {mountPublisherPlanning} from './publisher-ui.mjs';
+import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
 import {publisherLabel,roleLabel} from './publisher-planning.mjs';
 import {mountTravelAreas} from './travel-areas-ui.mjs?v=replan-20261130-1';
 import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
@@ -33,7 +33,7 @@ import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, sugge
 import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=language-20261130';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
-import {downloadAssignmentWorkbook} from './excel-export.mjs?v=publisher-20261210';
+import {downloadAssignmentWorkbook} from './excel-export.mjs?v=backup-20261210';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
 import {printAssignmentReport} from './report-pdf.mjs?v=reports-20261115-1';
