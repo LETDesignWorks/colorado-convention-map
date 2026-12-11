@@ -1,0 +1,18 @@
+#publisherCoverage {margin:1rem auto;padding:1rem 1.25rem;background:white;border:1px solid #d8e1e9;border-radius:12px;max-width:1400px;color:#18344c}
+#publisherCoverage h2 {margin:0}
+#publisherCoverage p {line-height:1.45}
+#publisherCoverage details {padding:.65rem 0;border-top:1px solid #d8e1e9}
+#publisherCoverage summary {cursor:pointer;font-weight:700}
+.publisher-scroll {max-height:24rem;overflow:auto}
+.publisher-scroll table {width:100%;border-collapse:collapse}
+.publisher-scroll th,.publisher-scroll td {text-align:left;vertical-align:top;padding:.55rem;border-bottom:1px solid #d8e1e9}
+.publisher-scroll thead th {position:sticky;top:0;background:#edf3f7}
+.publisher-scroll small {display:block}
+.publisher-picker {display:flex;align-items:end;gap:.75rem;flex-wrap:wrap}
+.publisher-picker label {display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem;min-width:0;max-width:100%}
+.publisher-picker select {width:100%;min-width:0;max-width:100%}
+.publisher-picker input {width:6rem}
+#publisherCoverage .reserve-section,.reserve-tag,.congregation-row.reserve-congregation,.assigned-name.reserve-congregation {background:#f0e8ff;color:#41246a}
+.reserve-tag {display:block;padding:.2rem .4rem;border-radius:4px;font-weight:600}
+#publisherCoverage .reserve-section {padding:.65rem;border-radius:6px}
+.publisher-group-title {margin:.6rem 0 .15rem;font-size:1rem}

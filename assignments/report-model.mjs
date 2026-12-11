@@ -41,7 +41,8 @@ export function buildAssignmentReport({
     const days = SERVICE_DAYS.filter(day => Array.isArray(savedDays) && savedDays.includes(day));
     const point = points.get(meetingPointId);
     records.push({
-      id, number: congregation.number ?? '', name: congregation.name || id,
+      id, publishers: congregation.publishers, planningRole: congregation.planningRole, publisherCountNeedsReview: congregation.publisherCountNeedsReview,
+      number: congregation.number ?? '', name: congregation.name || id,
       meetingPointId, meetingPointName: meetingPointId ? point?.name || assignment?.meetingPointName || 'Saved meeting location' : '',
       assigned: Boolean(meetingPointId), days
     });
@@ -67,3 +68,4 @@ export function buildAssignmentReport({
     days, records, sharedReady: Boolean(sharedReady), generatedAt: new Date(now).toISOString()
   };
 }
+

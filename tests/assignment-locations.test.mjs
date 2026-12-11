@@ -4,13 +4,15 @@ import {CONGREGATIONS,CONGREGATION_SOURCE} from '../assignments/congregations-da
 import {HOME_POINTS} from '../assignments/home-points.mjs';
 import {homeFor,addressKey,validPoint,suggestionsFor,groupHomes,addressPayload,addressCandidates} from '../assignments/location-model.mjs';
 import fs from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const c={id:'C001',name:'Example',homeAddress:'123 Main St, Denver CO 80202'};
 const points=[{id:'a',name:'Hall',address:c.homeAddress,lat:39.7,lng:-104.9},{id:'b',name:'Meeting area',address:'Elsewhere',lat:39.8,lng:-104.9}];
-test('spreadsheet contains all 211 unique congregation numbers and retains original IDs',()=>{
- assert.equal(CONGREGATION_SOURCE.spreadsheetCount,211);assert.equal(CONGREGATIONS.length,214);assert.equal(new Set(CONGREGATIONS.map(c=>c.id)).size,214);assert.equal(new Set(CONGREGATIONS.map(c=>c.number).filter(Boolean)).size,211);
+test('spreadsheet contains all 218 unique congregation numbers and retains original IDs',()=>{
+ assert.equal(CONGREGATION_SOURCE.spreadsheetCount,218);assert.equal(CONGREGATIONS.length,219);assert.equal(new Set(CONGREGATIONS.map(c=>c.id)).size,219);assert.equal(new Set(CONGREGATIONS.map(c=>c.number).filter(Boolean)).size,218);
  for(let n=1;n<=96;n++)assert.ok(CONGREGATIONS.some(c=>c.id===`C${String(n).padStart(3,'0')}`));
  assert.equal(CONGREGATIONS.find(c=>c.number==='123281').homeAddress,'16300 E Costilla Ave, Foxfield CO 80016');
- assert.equal(CONGREGATIONS.filter(c=>!c.homeAddress).length,117);
+ assert.equal(CONGREGATIONS.filter(c=>!c.homeAddress).length,122);
 });
 test('missing and unresolved addresses are distinct; edits never inherit stale coordinates',()=>{
  assert.equal(homeFor(c,null,points).status,'mapped');assert.equal(homeFor(c,{homeAddress:''},points).status,'missing');assert.equal(homeFor(c,{homeAddress:'456 New St'},points).status,'pin-needed');
@@ -57,7 +59,7 @@ test('unreachable routes, distant snapped pins, and lookup errors remain blocked
 });
 test('Excel includes saved assignments separately from unsaved selection and preserves unknown times',()=>{
  const context={congregations:[c],visible:[c],selected:new Set([c.id]),locations:points,resolveHome:()=>homeFor(c,null,points),assignmentFor:()=>({meetingPointId:'b'}),driveState:()=>driveResult(null),point:points[0],sharedReady:true,now:new Date('2026-11-13T12:00:00Z')};
- const sheets=assignmentSheets(context),directory=sheets.find(sheet=>sheet.name==='Current directory');assert.equal(sheets.length,7);assert.equal(directory.rows[0][5],'Yes');assert.equal(directory.rows[0][6],'Meeting area');assert.equal(directory.rows[0][10],'');
- const bytes=workbookBytes(sheets);assert.equal(bytes[0],80);fs.writeFileSync('/tmp/assignment-export-test.xlsx',bytes);
- fs.writeFileSync('/tmp/excel-string-test.xlsx',workbookBytes([{name:'Strings',headers:['Name'],rows:[['=HYPERLINK("x")'],['Á < > &']]}]));
+ const sheets=assignmentSheets(context),directory=sheets.find(sheet=>sheet.name==='Current directory');assert.equal(sheets.length,9);assert.equal(directory.rows[0][5],'Yes');assert.equal(directory.rows[0][6],'Meeting area');assert.equal(directory.rows[0][10],'');
+ const bytes=workbookBytes(sheets);assert.equal(bytes[0],80);fs.writeFileSync(join(tmpdir(),'assignment-export-test.xlsx'),bytes);
+ fs.writeFileSync(join(tmpdir(),'excel-string-test.xlsx'),workbookBytes([{name:'Strings',headers:['Name'],rows:[['=HYPERLINK("x")'],['Á < > &']]}]));
 });

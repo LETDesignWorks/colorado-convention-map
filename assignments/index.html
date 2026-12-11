@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://tile.openstreetmap.org"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="styles.css?v=replan-20261130-1"/>
+<link rel="stylesheet" href="publisher.css?v=20261210"/>
 <link rel="stylesheet" href="report.css?v=reports-20261115-1"/>
 <link rel="stylesheet" href="hosting.css?v=display-controls-20261122-1"/>
 <link rel="stylesheet" href="parking.css?v=rtd-parking-20261122-1"/>
@@ -41,6 +42,7 @@
     <label class="sr-only" for="searchInput">Search congregations</label>
     <input id="searchInput" type="search" placeholder="Search congregation, home address, or assigned meeting point"/>
   </div>
+  <select id="planningRoleFilter" aria-label="Filter by congregation planning role"><option value="all">All planning roles</option><option value="invited">Invited congregations</option><option value="volunteer-only">Volunteer only</option><option value="unlisted">Role unverified</option></select>
   <select id="statusFilter" aria-label="Filter by assignment status">
     <option value="all">All congregations</option>
     <option value="unassigned">Unassigned only</option>
@@ -55,13 +57,15 @@
     <option value="all">All address statuses</option><option value="missing">Missing address</option><option value="pin-needed">Address needs map pin</option><option value="review">Address needs review</option><option value="mapped">Mapped addresses</option>
   </select>
   <button class="btn outline" id="showAllHomes" type="button">Show all congregations</button>
-  <button class="btn outline" id="showSelectedHomes" type="button">Show selected on map</button><a class="btn outline" href="#dailyHosting">Daily hosting plan</a><a class="btn outline" href="../activity-planning/#delegateCounts">Delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
+  <button class="btn outline" id="showSelectedHomes" type="button">Show selected on map</button><a class="btn outline" href="#publisherCoverage">Publisher coverage</a><a class="btn outline" href="#dailyHosting">Daily hosting plan</a><a class="btn outline" href="../activity-planning/#delegateCounts">Delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
   <button class="btn outline" id="exportAssignmentPdf" type="button" disabled>Print / Save PDF</button>
   <button class="btn danger" id="resetAllAssignments" type="button" aria-describedby="resetAssignmentHelp" title="Unassign congregations from every meeting location using the main account" disabled>Unassign all</button>
   <span class="sr-only" id="resetAssignmentHelp">Remove congregation assignments from every meeting location. The main account can download a backup and confirm.</span>
   <div class="stats" id="stats" aria-live="polite"></div>
   <span id="resetAssignmentStatus" role="status"></span>
 </section>
+
+<section id="publisherCoverage" aria-label="Publisher coverage"></section>
 
 <section id="dailyHosting" aria-label="Daily field service hosting planner"></section>
 
@@ -232,8 +236,9 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=language-20261130"></script>
+<script type="module" src="app-v3.mjs?v=publisher-20261210"></script>
 </body>
 </html>
+
 
 

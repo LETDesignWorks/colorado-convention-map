@@ -30,7 +30,7 @@ function fixture() {
     update: (report, options) => updates.push({report, ...options})
   };
   context = vm.createContext({
-    document: {getElementById: element}, reportUi, buildAssignmentReport, CONGREGATIONS: congregations,
+    document: {getElementById: element}, updatePublisherCoverage() {}, reportUi, buildAssignmentReport, CONGREGATIONS: congregations,
     locations: [{id: 'point', name: 'Meeting location'}], assignmentFor: id => assignments.get(id),
     serviceDaysFor: id => readServiceDays(profiles.get(id)), assignments, serviceDayProfiles: profiles,
     languageProfiles: new Map(), languageType: 'congregation-language', rosterById: new Map(congregations.map(c => [c.id, c])),
@@ -178,3 +178,4 @@ test('Excel waits for all assigned destination checks before creating the workbo
  assert.deepEqual(checked,[['point',true],['second',true]]);assert.equal(f.downloads.length,0);
  finish();await exporting;assert.equal(f.downloads.length,1);
 });
+

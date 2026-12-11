@@ -6,7 +6,9 @@ export const CONGREGATIONS = [
     "sourceName": "Alameda Spanish - Denver CO (USA)",
     "homeAddress": "13607 W 8th Ave, Golden CO 80401",
     "number": "86520",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 118,
+    "planningRole": "invited"
   },
   {
     "id": "C029",
@@ -14,7 +16,9 @@ export const CONGREGATIONS = [
     "sourceName": "Loretto Heights Spanish - Denver CO (USA)",
     "homeAddress": "6767 E Orchard Rd, Greenwood Village CO 80111",
     "number": "136986",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 108,
+    "planningRole": "invited"
   },
   {
     "id": "C093",
@@ -22,7 +26,9 @@ export const CONGREGATIONS = [
     "sourceName": "Oro Blanco Spanish - Colorado Springs CO (USA)",
     "homeAddress": "7580 Ponca Rd, Colorado Springs CO 80908",
     "number": "908889",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 122,
+    "planningRole": "invited"
   },
   {
     "id": "C095",
@@ -30,7 +36,9 @@ export const CONGREGATIONS = [
     "sourceName": "Pikes Peak Spanish - Colorado Springs CO (USA)",
     "homeAddress": "819 E Vermijo Ave, Colorado Springs CO 80903",
     "number": "97857",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 116,
+    "planningRole": "invited"
   },
   {
     "id": "C008",
@@ -38,7 +46,9 @@ export const CONGREGATIONS = [
     "sourceName": "Ruby Hill Spanish - Denver CO (USA)",
     "homeAddress": "2779 W Wesley Ave, Denver CO 80219",
     "number": "916908",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 132,
+    "planningRole": "invited"
   },
   {
     "id": "C051",
@@ -46,7 +56,9 @@ export const CONGREGATIONS = [
     "sourceName": "Southwest Spanish - Denver CO (USA)",
     "homeAddress": "4287 S Eldridge St, Morrison CO 80465",
     "number": "106641",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 126,
+    "planningRole": "invited"
   },
   {
     "id": "C026",
@@ -54,7 +66,9 @@ export const CONGREGATIONS = [
     "sourceName": "Eagle Creek - Commerce City CO (USA)",
     "homeAddress": "10480 Heinz Way, Commerce City CO 80022",
     "number": "28191",
-    "language": "English"
+    "language": "English",
+    "publishers": 170,
+    "planningRole": "invited"
   },
   {
     "id": "C010",
@@ -62,7 +76,9 @@ export const CONGREGATIONS = [
     "sourceName": "Federal Heights - CO (USA)",
     "homeAddress": "951 Milky Way, Thornton CO 80260",
     "number": "28522",
-    "language": "English"
+    "language": "English",
+    "publishers": 118,
+    "planningRole": "invited"
   },
   {
     "id": "C034",
@@ -70,7 +86,9 @@ export const CONGREGATIONS = [
     "sourceName": "Green Valley English - Denver CO (USA)",
     "homeAddress": "14500 Andrews Dr, Denver, CO 80239",
     "number": "118281",
-    "language": "English"
+    "language": "English",
+    "publishers": 105,
+    "planningRole": "invited"
   },
   {
     "id": "C020",
@@ -78,7 +96,9 @@ export const CONGREGATIONS = [
     "sourceName": "Monaco Parkway - Denver CO (USA)",
     "homeAddress": "10081 E 25th Ave, Aurora CO 80010",
     "number": "28340",
-    "language": "English"
+    "language": "English",
+    "publishers": 144,
+    "planningRole": "invited"
   },
   {
     "id": "C041",
@@ -86,7 +106,9 @@ export const CONGREGATIONS = [
     "sourceName": "Morris Heights - Aurora CO (USA)",
     "homeAddress": "350 Laredo St, Aurora CO 80011",
     "number": "85613",
-    "language": "English"
+    "language": "English",
+    "publishers": 135,
+    "planningRole": "invited"
   },
   {
     "id": "C001",
@@ -94,7 +116,9 @@ export const CONGREGATIONS = [
     "sourceName": "Park Avenue - Denver CO (USA)",
     "homeAddress": "2135 E 22nd Ave, Denver CO 80205",
     "number": "28373",
-    "language": "English"
+    "language": "English",
+    "publishers": 85,
+    "planningRole": "invited"
   },
   {
     "id": "C035",
@@ -102,7 +126,9 @@ export const CONGREGATIONS = [
     "sourceName": "Parkfield English - Denver CO (USA)",
     "homeAddress": "14500 Andrews Dr, Denver, CO 80239",
     "number": "92320",
-    "language": "English"
+    "language": "English",
+    "publishers": 111,
+    "planningRole": "invited"
   },
   {
     "id": "C011",
@@ -110,7 +136,9 @@ export const CONGREGATIONS = [
     "sourceName": "Sherrelwood - Denver CO (USA)",
     "homeAddress": "951 Milky Way, Thornton CO 80260",
     "number": "28399",
-    "language": "English"
+    "language": "English",
+    "publishers": 169,
+    "planningRole": "invited"
   },
   {
     "id": "C002",
@@ -118,7 +146,9 @@ export const CONGREGATIONS = [
     "sourceName": "Skyline - Denver CO (USA)",
     "homeAddress": "2135 E 22nd Ave, Denver CO 80205",
     "number": "28407",
-    "language": "English"
+    "language": "English",
+    "publishers": 97,
+    "planningRole": "invited"
   },
   {
     "id": "C054",
@@ -126,7 +156,9 @@ export const CONGREGATIONS = [
     "sourceName": "Smoky Hill - Aurora CO (USA)",
     "homeAddress": "17701 E Yale Ave, Aurora CO 80013",
     "number": "87551",
-    "language": "English"
+    "language": "English",
+    "publishers": 141,
+    "planningRole": "invited"
   },
   {
     "id": "C043",
@@ -134,7 +166,9 @@ export const CONGREGATIONS = [
     "sourceName": "Spring Hill - Aurora CO (USA)",
     "homeAddress": "350 Laredo St, Aurora CO 80011",
     "number": "111070",
-    "language": "English"
+    "language": "English",
+    "publishers": 108,
+    "planningRole": "invited"
   },
   {
     "id": "C044",
@@ -142,7 +176,9 @@ export const CONGREGATIONS = [
     "sourceName": "Sunridge - Aurora CO (USA)",
     "homeAddress": "350 Laredo St, Aurora CO 80011",
     "number": "115881",
-    "language": "English"
+    "language": "English",
+    "publishers": 192,
+    "planningRole": "invited"
   },
   {
     "id": "C015",
@@ -150,7 +186,9 @@ export const CONGREGATIONS = [
     "sourceName": "Barnum - Denver CO (USA)",
     "homeAddress": "13607 W 8th Ave, Golden CO 80401",
     "number": "130260",
-    "language": "English"
+    "language": "English",
+    "publishers": 115,
+    "planningRole": "invited"
   },
   {
     "id": "C017",
@@ -158,7 +196,9 @@ export const CONGREGATIONS = [
     "sourceName": "English - Wheat Ridge CO (USA)",
     "homeAddress": "7891 W 44th Ave, Wheat Ridge CO 80033",
     "number": "29116",
-    "language": "English"
+    "language": "English",
+    "publishers": 98,
+    "planningRole": "invited"
   },
   {
     "id": "C016",
@@ -166,7 +206,9 @@ export const CONGREGATIONS = [
     "sourceName": "Golden - CO (USA)",
     "homeAddress": "13607 W 8th Ave, Golden CO 80401",
     "number": "28613",
-    "language": "English"
+    "language": "English",
+    "publishers": 143,
+    "planningRole": "invited"
   },
   {
     "id": "C007",
@@ -174,7 +216,9 @@ export const CONGREGATIONS = [
     "sourceName": "Ralston Creek - Denver CO (USA)",
     "homeAddress": "2685 W 56th Ave, Denver CO 80221",
     "number": "28332",
-    "language": "English"
+    "language": "English",
+    "publishers": 114,
+    "planningRole": "invited"
   },
   {
     "id": "C050",
@@ -182,7 +226,9 @@ export const CONGREGATIONS = [
     "sourceName": "Red Rocks - CO (USA)",
     "homeAddress": "4287 S Eldridge St, Morrison CO 80465",
     "number": "130146",
-    "language": "English"
+    "language": "English",
+    "publishers": 86,
+    "planningRole": "invited"
   },
   {
     "id": "C003",
@@ -190,7 +236,9 @@ export const CONGREGATIONS = [
     "sourceName": "Sloans Lake English - Denver CO (USA)",
     "homeAddress": "2675 W 56th Ave, Denver CO 80221",
     "number": "28415",
-    "language": "English"
+    "language": "English",
+    "publishers": 176,
+    "planningRole": "invited"
   },
   {
     "id": "C036",
@@ -198,7 +246,9 @@ export const CONGREGATIONS = [
     "sourceName": "Standley Lake - Arvada CO (USA)",
     "homeAddress": "11650 W 76th Ave, Arvada CO 80005",
     "number": "27854",
-    "language": "English"
+    "language": "English",
+    "publishers": 154,
+    "planningRole": "invited"
   },
   {
     "id": "C037",
@@ -206,7 +256,9 @@ export const CONGREGATIONS = [
     "sourceName": "West - Arvada CO (USA)",
     "homeAddress": "11650 W 76th Ave, Arvada CO 80005",
     "number": "27862",
-    "language": "English"
+    "language": "English",
+    "publishers": 95,
+    "planningRole": "invited"
   },
   {
     "id": "C075",
@@ -214,7 +266,9 @@ export const CONGREGATIONS = [
     "sourceName": "Berthoud - CO (USA)",
     "homeAddress": "309 N County Rd 21, Berthoud CO 80513",
     "number": "92858",
-    "language": "English"
+    "language": "English",
+    "publishers": 124,
+    "planningRole": "invited"
   },
   {
     "id": "C076",
@@ -222,7 +276,9 @@ export const CONGREGATIONS = [
     "sourceName": "Central - Loveland CO (USA)",
     "homeAddress": "628 Ptarmigan Run, Loveland CO 80538",
     "number": "105494",
-    "language": "English"
+    "language": "English",
+    "publishers": 103,
+    "planningRole": "invited"
   },
   {
     "id": "C031",
@@ -230,7 +286,9 @@ export const CONGREGATIONS = [
     "sourceName": "Coal Creek - Broomfield CO (USA)",
     "homeAddress": "11580 Sheridan Blvd, Westminster CO 80020",
     "number": "130336",
-    "language": "English"
+    "language": "English",
+    "publishers": 164,
+    "planningRole": "invited"
   },
   {
     "id": "C065",
@@ -238,7 +296,9 @@ export const CONGREGATIONS = [
     "sourceName": "Foothills - Boulder CO (USA)",
     "homeAddress": "5885 Jay Rd, Boulder CO 80301",
     "number": "27946",
-    "language": "English"
+    "language": "English",
+    "publishers": 112,
+    "planningRole": "invited"
   },
   {
     "id": "C072",
@@ -246,7 +306,9 @@ export const CONGREGATIONS = [
     "sourceName": "Longs Peak - Longmont CO (USA)",
     "homeAddress": "2218 17th Ave, Longmont CO 80501",
     "number": "28803",
-    "language": "English"
+    "language": "English",
+    "publishers": 152,
+    "planningRole": "invited"
   },
   {
     "id": "C032",
@@ -254,7 +316,9 @@ export const CONGREGATIONS = [
     "sourceName": "North - Westminster CO (USA)",
     "homeAddress": "11580 Sheridan Blvd, Westminster CO 80020",
     "number": "29090",
-    "language": "English"
+    "language": "English",
+    "publishers": 115,
+    "planningRole": "invited"
   },
   {
     "id": "C047",
@@ -262,7 +326,9 @@ export const CONGREGATIONS = [
     "sourceName": "Northglenn - CO (USA)",
     "homeAddress": "12760 Quebec St, Brighton CO 80601",
     "number": "130179",
-    "language": "English"
+    "language": "English",
+    "publishers": 133,
+    "planningRole": "invited"
   },
   {
     "id": "C083",
@@ -270,7 +336,9 @@ export const CONGREGATIONS = [
     "sourceName": "Pheasant Run - Greeley CO (USA)",
     "homeAddress": "4702 W 3rd St, Greeley CO 80634",
     "number": "28662",
-    "language": "English"
+    "language": "English",
+    "publishers": 159,
+    "planningRole": "invited"
   },
   {
     "id": "C060",
@@ -278,7 +346,9 @@ export const CONGREGATIONS = [
     "sourceName": "Platte Valley - Brighton CO (USA)",
     "homeAddress": "1955 Jennifer Ct, Brighton CO 80601",
     "number": "130351",
-    "language": "English"
+    "language": "English",
+    "publishers": 158,
+    "planningRole": "invited"
   },
   {
     "id": "C066",
@@ -286,7 +356,9 @@ export const CONGREGATIONS = [
     "sourceName": "South - Boulder CO (USA)",
     "homeAddress": "5885 Jay Rd, Boulder CO 80301",
     "number": "27953",
-    "language": "English"
+    "language": "English",
+    "publishers": 89,
+    "planningRole": "invited"
   },
   {
     "id": "C086",
@@ -294,7 +366,9 @@ export const CONGREGATIONS = [
     "sourceName": "South English - Greeley CO (USA)",
     "homeAddress": "3408 W 34th St Rd, Greeley CO 80634",
     "number": "28670",
-    "language": "English"
+    "language": "English",
+    "publishers": 151,
+    "planningRole": "invited"
   },
   {
     "id": "C069",
@@ -302,7 +376,9 @@ export const CONGREGATIONS = [
     "sourceName": "Sunset Park - Longmont CO (USA)",
     "homeAddress": "1531 Vista View Dr, Longmont CO 80504",
     "number": "28811",
-    "language": "English"
+    "language": "English",
+    "publishers": 121,
+    "planningRole": "invited"
   },
   {
     "id": "C048",
@@ -310,7 +386,9 @@ export const CONGREGATIONS = [
     "sourceName": "Thorncreek - Thornton CO (USA)",
     "homeAddress": "12760 Quebec St, Brighton CO 80601",
     "number": "906495",
-    "language": "English"
+    "language": "English",
+    "publishers": 108,
+    "planningRole": "invited"
   },
   {
     "id": "C049",
@@ -318,7 +396,9 @@ export const CONGREGATIONS = [
     "sourceName": "Welby Hills - Thornton CO (USA)",
     "homeAddress": "12760 Quebec St, Brighton CO 80601",
     "number": "100313",
-    "language": "English"
+    "language": "English",
+    "publishers": 124,
+    "planningRole": "invited"
   },
   {
     "id": "C078",
@@ -326,7 +406,9 @@ export const CONGREGATIONS = [
     "sourceName": "Westlake - Loveland CO (USA)",
     "homeAddress": "628 Ptarmigan Run, Loveland CO 80538",
     "number": "28837",
-    "language": "English"
+    "language": "English",
+    "publishers": 112,
+    "planningRole": "invited"
   },
   {
     "id": "C089",
@@ -334,7 +416,9 @@ export const CONGREGATIONS = [
     "sourceName": "Acacia - Colorado Springs CO (USA)",
     "homeAddress": "4415 Buckingham Dr, Colorado Springs CO 80907",
     "number": "130310",
-    "language": "English"
+    "language": "English",
+    "publishers": 142,
+    "planningRole": "invited"
   },
   {
     "id": "C091",
@@ -342,7 +426,9 @@ export const CONGREGATIONS = [
     "sourceName": "Black Forest - Colorado Springs CO (USA)",
     "homeAddress": "7580 Ponca Rd, Colorado Springs CO 80908",
     "number": "132290",
-    "language": "English"
+    "language": "English",
+    "publishers": 192,
+    "planningRole": "invited"
   },
   {
     "id": "C070",
@@ -350,7 +436,9 @@ export const CONGREGATIONS = [
     "sourceName": "Castlewood Canyon - Castle Rock CO (USA)",
     "homeAddress": "1203 Lake Gulch Rd, Castle Rock CO 80104",
     "number": "915751",
-    "language": "English"
+    "language": "English",
+    "publishers": 143,
+    "planningRole": "invited"
   },
   {
     "id": "C090",
@@ -358,7 +446,9 @@ export const CONGREGATIONS = [
     "sourceName": "Central - Colorado Springs CO (USA)",
     "homeAddress": "4415 Buckingham Dr, Colorado Springs CO 80907",
     "number": "28084",
-    "language": "English"
+    "language": "English",
+    "publishers": 161,
+    "planningRole": "invited"
   },
   {
     "id": "C092",
@@ -366,7 +456,9 @@ export const CONGREGATIONS = [
     "sourceName": "Falcon - CO (USA)",
     "homeAddress": "7580 Ponca Rd, Colorado Springs CO 80908",
     "number": "134593",
-    "language": "English"
+    "language": "English",
+    "publishers": 131,
+    "planningRole": "invited"
   },
   {
     "id": "C096",
@@ -374,7 +466,9 @@ export const CONGREGATIONS = [
     "sourceName": "Foothills - Colorado Springs CO (USA)",
     "homeAddress": "2609 Bott Ave, Colorado Springs CO 80904",
     "number": "130302",
-    "language": "English"
+    "language": "English",
+    "publishers": 133,
+    "planningRole": "invited"
   },
   {
     "id": "C094",
@@ -382,7 +476,9 @@ export const CONGREGATIONS = [
     "sourceName": "Hillside - Colorado Springs CO (USA)",
     "homeAddress": "819 E Vermijo Ave, Colorado Springs CO 80903",
     "number": "130294",
-    "language": "English"
+    "language": "English",
+    "publishers": 145,
+    "planningRole": "invited"
   },
   {
     "id": "C071",
@@ -390,7 +486,9 @@ export const CONGREGATIONS = [
     "sourceName": "Plum Creek - Castle Rock CO (USA)",
     "homeAddress": "1203 Lake Gulch Rd, Castle Rock CO 80104",
     "number": "114876",
-    "language": "English"
+    "language": "English",
+    "publishers": 125,
+    "planningRole": "invited"
   },
   {
     "id": "C055",
@@ -398,7 +496,9 @@ export const CONGREGATIONS = [
     "sourceName": "Centennial - CO (USA)",
     "homeAddress": "16300 E Costilla Ave, Foxfield CO 80016",
     "number": "111757",
-    "language": "English"
+    "language": "English",
+    "publishers": 178,
+    "planningRole": "invited"
   },
   {
     "id": "C022",
@@ -406,7 +506,9 @@ export const CONGREGATIONS = [
     "sourceName": "Central - Aurora CO (USA)",
     "homeAddress": "10251 E Jewell Ave, Aurora CO 80247",
     "number": "27896",
-    "language": "English"
+    "language": "English",
+    "publishers": 165,
+    "planningRole": "invited"
   },
   {
     "id": "C023",
@@ -414,7 +516,9 @@ export const CONGREGATIONS = [
     "sourceName": "Cherry Creek South - Denver CO (USA)",
     "homeAddress": "10251 E Jewell Ave, Aurora CO 80247",
     "number": "115915",
-    "language": "English"
+    "language": "English",
+    "publishers": 135,
+    "planningRole": "invited"
   },
   {
     "id": "C028",
@@ -422,7 +526,9 @@ export const CONGREGATIONS = [
     "sourceName": "Greenwood Village - CO (USA)",
     "homeAddress": "6767 E Orchard Rd, Greenwood Village CO 80111",
     "number": "28795",
-    "language": "English"
+    "language": "English",
+    "publishers": 121,
+    "planningRole": "invited"
   },
   {
     "id": "C057",
@@ -430,7 +536,9 @@ export const CONGREGATIONS = [
     "sourceName": "Highlands Ranch - CO (USA)",
     "homeAddress": "8200 S Ogden Cir, Littleton CO 80122",
     "number": "917104",
-    "language": "English"
+    "language": "English",
+    "publishers": 156,
+    "planningRole": "invited"
   },
   {
     "id": "C052",
@@ -438,7 +546,9 @@ export const CONGREGATIONS = [
     "sourceName": "Meadowood Park - Aurora CO (USA)",
     "homeAddress": "17701 E Yale Ave, Aurora CO 80013",
     "number": "27904",
-    "language": "English"
+    "language": "English",
+    "publishers": 148,
+    "planningRole": "invited"
   },
   {
     "id": "C063",
@@ -446,7 +556,9 @@ export const CONGREGATIONS = [
     "sourceName": "Parker - CO (USA)",
     "homeAddress": "7075 Talon Trl, Parker CO 80138",
     "number": "91371",
-    "language": "English"
+    "language": "English",
+    "publishers": 128,
+    "planningRole": "invited"
   },
   {
     "id": "C045",
@@ -454,7 +566,9 @@ export const CONGREGATIONS = [
     "sourceName": "Platte Canyon - Littleton CO (USA)",
     "homeAddress": "8740 W Chatfield Ave, Littleton CO 80128",
     "number": "28779",
-    "language": "English"
+    "language": "English",
+    "publishers": 144,
+    "planningRole": "invited"
   },
   {
     "id": "C056",
@@ -463,7 +577,9 @@ export const CONGREGATIONS = [
     "homeAddress": "16300 E Costilla Ave, Foxfield CO 80016",
     "number": "925040",
     "language": "English",
-    "addressNeedsReview": true
+    "addressNeedsReview": true,
+    "publishers": 131,
+    "planningRole": "invited"
   },
   {
     "id": "C058",
@@ -471,7 +587,9 @@ export const CONGREGATIONS = [
     "sourceName": "Southpark - Littleton CO (USA)",
     "homeAddress": "8200 S Ogden Cir, Littleton CO 80122",
     "number": "97287",
-    "language": "English"
+    "language": "English",
+    "publishers": 95,
+    "planningRole": "invited"
   },
   {
     "id": "C009",
@@ -479,7 +597,9 @@ export const CONGREGATIONS = [
     "sourceName": "Westwood - Denver CO (USA)",
     "homeAddress": "2779 W Wesley Ave, Denver CO 80219",
     "number": "28464",
-    "language": "English"
+    "language": "English",
+    "publishers": 88,
+    "planningRole": "invited"
   },
   {
     "id": "C046",
@@ -487,7 +607,9 @@ export const CONGREGATIONS = [
     "sourceName": "Eastlake Spanish - Thornton CO (USA)",
     "homeAddress": "12760 Quebec St, Brighton CO 80601",
     "number": "931022",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 109,
+    "planningRole": "invited"
   },
   {
     "id": "C006",
@@ -495,7 +617,9 @@ export const CONGREGATIONS = [
     "sourceName": "North Spanish - Denver CO (USA)",
     "homeAddress": "2685 W 56th Ave, Denver CO 80221",
     "number": "138628",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 125,
+    "planningRole": "invited"
   },
   {
     "id": "C073",
@@ -503,7 +627,9 @@ export const CONGREGATIONS = [
     "sourceName": "North Spanish - Longmont CO (USA)",
     "homeAddress": "2218 17th Ave, Longmont CO 80501",
     "number": "87817",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 64,
+    "planningRole": "invited"
   },
   {
     "id": "C004",
@@ -511,7 +637,9 @@ export const CONGREGATIONS = [
     "sourceName": "Sloans Lake Spanish - Denver CO (USA)",
     "homeAddress": "2675 W 56th Ave, Denver CO 80221",
     "number": "122150",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 106,
+    "planningRole": "invited"
   },
   {
     "id": "C068",
@@ -519,7 +647,9 @@ export const CONGREGATIONS = [
     "sourceName": "South Spanish - Longmont CO (USA)",
     "homeAddress": "1531 Vista View Dr, Longmont CO 80504",
     "number": "908178",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 80,
+    "planningRole": "invited"
   },
   {
     "id": "C067",
@@ -527,7 +657,9 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Boulder CO (USA)",
     "homeAddress": "5885 Jay Rd, Boulder CO 80301",
     "number": "137901",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 65,
+    "planningRole": "invited"
   },
   {
     "id": "C033",
@@ -535,7 +667,9 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Broomfield CO (USA)",
     "homeAddress": "11580 Sheridan Blvd, Westminster CO 80020",
     "number": "928309",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 136,
+    "planningRole": "invited"
   },
   {
     "id": "C080",
@@ -543,7 +677,9 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Fort Collins CO (USA)",
     "homeAddress": "2104 Kechter Rd, Fort Collins CO 80528",
     "number": "136788",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 103,
+    "planningRole": "invited"
   },
   {
     "id": "C012",
@@ -551,7 +687,9 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Westminster CO (USA)",
     "homeAddress": "951 Milky Way, Thornton CO 80260",
     "number": "919480",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 116,
+    "planningRole": "invited"
   },
   {
     "id": "C018",
@@ -559,7 +697,9 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Wheat Ridge CO (USA)",
     "homeAddress": "7891 W 44th Ave, Wheat Ridge CO 80033",
     "number": "910786",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 110,
+    "planningRole": "invited"
   },
   {
     "id": "C013",
@@ -567,7 +707,9 @@ export const CONGREGATIONS = [
     "sourceName": "Welby Spanish - Thornton CO (USA)",
     "homeAddress": "951 Milky Way, Thornton CO 80260",
     "number": "122416",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 106,
+    "planningRole": "invited"
   },
   {
     "id": "C005",
@@ -575,7 +717,9 @@ export const CONGREGATIONS = [
     "sourceName": "West Spanish - Denver CO (USA)",
     "homeAddress": "2675 W 56th Ave, Denver CO 80221",
     "number": "28456",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 108,
+    "planningRole": "invited"
   },
   {
     "id": "C074",
@@ -583,7 +727,9 @@ export const CONGREGATIONS = [
     "sourceName": "Westview Spanish - Longmont CO (USA)",
     "homeAddress": "2218 17th Ave, Longmont CO 80501",
     "number": "936740",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 64,
+    "planningRole": "invited"
   },
   {
     "id": "C079",
@@ -591,7 +737,9 @@ export const CONGREGATIONS = [
     "sourceName": "Poudre Valley - Fort Collins CO (USA)",
     "homeAddress": "2104 Kechter Rd, Fort Collins CO 80528",
     "number": "28548",
-    "language": "English"
+    "language": "English",
+    "publishers": 129,
+    "planningRole": "invited"
   },
   {
     "id": "C077",
@@ -599,7 +747,9 @@ export const CONGREGATIONS = [
     "sourceName": "Silver Lake - Loveland CO (USA)",
     "homeAddress": "628 Ptarmigan Run, Loveland CO 80538",
     "number": "28829",
-    "language": "English"
+    "language": "English",
+    "publishers": 104,
+    "planningRole": "invited"
   },
   {
     "id": "C088",
@@ -607,7 +757,9 @@ export const CONGREGATIONS = [
     "sourceName": "Terry Lake - Fort Collins CO (USA)",
     "homeAddress": "2217 W Vine Dr, Fort Collins CO 80521",
     "number": "28530",
-    "language": "English"
+    "language": "English",
+    "publishers": 129,
+    "planningRole": "invited"
   },
   {
     "id": "C081",
@@ -615,7 +767,9 @@ export const CONGREGATIONS = [
     "sourceName": "Warren Lake - Fort Collins CO (USA)",
     "homeAddress": "2104 Kechter Rd, Fort Collins CO 80528",
     "number": "136077",
-    "language": "English"
+    "language": "English",
+    "publishers": 130,
+    "planningRole": "invited"
   },
   {
     "id": "C038",
@@ -623,7 +777,9 @@ export const CONGREGATIONS = [
     "sourceName": "Altura Spanish - Aurora CO (USA)",
     "homeAddress": "350 Laredo St, Aurora CO 80011",
     "number": "139873",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 149,
+    "planningRole": "invited"
   },
   {
     "id": "C019",
@@ -631,7 +787,9 @@ export const CONGREGATIONS = [
     "sourceName": "Central Park Spanish - Denver CO (USA)",
     "homeAddress": "10081 E 25th Ave, Aurora CO 80010",
     "number": "929737",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 100,
+    "planningRole": "invited"
   },
   {
     "id": "C024",
@@ -639,7 +797,9 @@ export const CONGREGATIONS = [
     "sourceName": "Cherry Creek Spanish - Denver CO (USA)",
     "homeAddress": "10251 E Jewell Ave, Aurora CO 80247",
     "number": "136689",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 118,
+    "planningRole": "invited"
   },
   {
     "id": "C085",
@@ -647,7 +807,9 @@ export const CONGREGATIONS = [
     "sourceName": "East Spanish - Greeley CO (USA)",
     "homeAddress": "3408 W 34th St Rd, Greeley CO 80634",
     "number": "922658",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 103,
+    "planningRole": "invited"
   },
   {
     "id": "C039",
@@ -655,7 +817,9 @@ export const CONGREGATIONS = [
     "sourceName": "Green Valley Spanish - Denver CO (USA)",
     "homeAddress": "350 Laredo St, Aurora CO 80011",
     "number": "908939",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 148,
+    "planningRole": "invited"
   },
   {
     "id": "C025",
@@ -663,7 +827,9 @@ export const CONGREGATIONS = [
     "sourceName": "Havana Spanish - Aurora CO (USA)",
     "homeAddress": "10251 E Jewell Ave, Aurora CO 80247",
     "number": "924860",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 111,
+    "planningRole": "invited"
   },
   {
     "id": "C040",
@@ -671,7 +837,9 @@ export const CONGREGATIONS = [
     "sourceName": "Laredo Spanish - Aurora CO (USA)",
     "homeAddress": "350 Laredo St, Aurora CO 80011",
     "number": "117218",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 127,
+    "planningRole": "invited"
   },
   {
     "id": "C021",
@@ -679,7 +847,9 @@ export const CONGREGATIONS = [
     "sourceName": "Montbello Spanish - Denver CO (USA)",
     "homeAddress": "10081 E 25th Ave, Aurora CO 80010",
     "number": "124792",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 139,
+    "planningRole": "invited"
   },
   {
     "id": "C059",
@@ -687,7 +857,9 @@ export const CONGREGATIONS = [
     "sourceName": "North Spanish - Brighton CO (USA)",
     "homeAddress": "1955 Jennifer Ct, Brighton CO 80601",
     "number": "139865",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 140,
+    "planningRole": "invited"
   },
   {
     "id": "C082",
@@ -695,7 +867,9 @@ export const CONGREGATIONS = [
     "sourceName": "North Spanish - Greeley CO (USA)",
     "homeAddress": "4702 W 3rd St, Greeley CO 80634",
     "number": "136200",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 114,
+    "planningRole": "invited"
   },
   {
     "id": "C053",
@@ -703,7 +877,9 @@ export const CONGREGATIONS = [
     "sourceName": "Olympia Spanish - Aurora CO (USA)",
     "homeAddress": "17701 E Yale Ave, Aurora CO 80013",
     "number": "904508",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 122,
+    "planningRole": "invited"
   },
   {
     "id": "C061",
@@ -711,7 +887,9 @@ export const CONGREGATIONS = [
     "sourceName": "South Spanish - Brighton CO (USA)",
     "homeAddress": "1955 Jennifer Ct, Brighton CO 80601",
     "number": "917567",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 105,
+    "planningRole": "invited"
   },
   {
     "id": "C062",
@@ -719,7 +897,9 @@ export const CONGREGATIONS = [
     "sourceName": "South Spanish - Fort Lupton CO (USA)",
     "homeAddress": "1955 Jennifer Ct, Brighton CO 80601",
     "number": "936724",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 114,
+    "planningRole": "invited"
   },
   {
     "id": "C087",
@@ -727,7 +907,9 @@ export const CONGREGATIONS = [
     "sourceName": "South Spanish - Greeley CO (USA)",
     "homeAddress": "3408 W 34th St Rd, Greeley CO 80634",
     "number": "86090",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 84,
+    "planningRole": "invited"
   },
   {
     "id": "C064",
@@ -735,7 +917,9 @@ export const CONGREGATIONS = [
     "sourceName": "South Spanish - Parker CO (USA)",
     "homeAddress": "7075 Talon Trl, Parker CO 80138",
     "number": "948075",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 72,
+    "planningRole": "invited"
   },
   {
     "id": "C027",
@@ -743,7 +927,9 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Commerce City CO (USA)",
     "homeAddress": "10480 Heinz Way, Commerce City CO 80022",
     "number": "134973",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 115,
+    "planningRole": "invited"
   },
   {
     "id": "N900035",
@@ -751,7 +937,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "900035",
     "sourceName": "Sierra Linda Spanish - Colorado Springs CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 110,
+    "planningRole": "invited"
   },
   {
     "id": "N919134",
@@ -759,7 +947,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "919134",
     "sourceName": "Spanish - Carbondale CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 41,
+    "planningRole": "invited"
   },
   {
     "id": "N125112",
@@ -767,7 +957,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "125112",
     "sourceName": "Spanish - Delta CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 59,
+    "planningRole": "invited"
   },
   {
     "id": "N134213",
@@ -775,7 +967,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "134213",
     "sourceName": "Spanish - Edwards CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 66,
+    "planningRole": "invited"
   },
   {
     "id": "N116418",
@@ -783,7 +977,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "116418",
     "sourceName": "Spanish - Glenwood Springs CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 46,
+    "planningRole": "invited"
   },
   {
     "id": "N102525",
@@ -791,7 +987,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "102525",
     "sourceName": "Spanish - Grand Junction CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 84,
+    "planningRole": "invited"
   },
   {
     "id": "N120808",
@@ -799,7 +997,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "120808",
     "sourceName": "Spanish - Monte Vista CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 44,
+    "planningRole": "invited"
   },
   {
     "id": "N910778",
@@ -807,7 +1007,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "910778",
     "sourceName": "Spanish - Montrose CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 50,
+    "planningRole": "invited"
   },
   {
     "id": "N28993",
@@ -815,7 +1017,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28993",
     "sourceName": "Spanish - Pueblo CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 109,
+    "planningRole": "invited"
   },
   {
     "id": "N901678",
@@ -823,7 +1027,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "901678",
     "sourceName": "Spanish - Rifle CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 87,
+    "planningRole": "invited"
   },
   {
     "id": "N132134",
@@ -831,7 +1037,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "132134",
     "sourceName": "Spanish - Silverthorne CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 83,
+    "planningRole": "invited"
   },
   {
     "id": "N38349",
@@ -839,7 +1047,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "38349",
     "sourceName": "English - Garden City KS (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 68,
+    "planningRole": "invited"
   },
   {
     "id": "N38562",
@@ -847,7 +1057,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "38562",
     "sourceName": "English - Liberal KS (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 64,
+    "planningRole": "invited"
   },
   {
     "id": "N112482",
@@ -855,7 +1067,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "112482",
     "sourceName": "East Spanish - Garden City KS (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 74,
+    "planningRole": "invited"
   },
   {
     "id": "N922427",
@@ -863,7 +1077,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "922427",
     "sourceName": "North Spanish - Liberal KS (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 55,
+    "planningRole": "invited"
   },
   {
     "id": "N132530",
@@ -871,7 +1087,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "132530",
     "sourceName": "South Spanish - Liberal KS (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 71,
+    "planningRole": "invited"
   },
   {
     "id": "N904896",
@@ -879,7 +1097,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "904896",
     "sourceName": "Spanish - Ulysses KS (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 70,
+    "planningRole": "invited"
   },
   {
     "id": "N930404",
@@ -887,7 +1107,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "930404",
     "sourceName": "West Spanish - Garden City KS (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 65,
+    "planningRole": "invited"
   },
   {
     "id": "N27870",
@@ -895,7 +1117,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27870",
     "sourceName": "Aspen - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 33,
+    "planningRole": "invited"
   },
   {
     "id": "N98962",
@@ -903,7 +1127,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "98962",
     "sourceName": "Basalt - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 76,
+    "planningRole": "invited"
   },
   {
     "id": "N28621",
@@ -911,7 +1137,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28621",
     "sourceName": "Bookcliff Heights - Grand Junction CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 112,
+    "planningRole": "invited"
   },
   {
     "id": "N130161",
@@ -919,7 +1147,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130161",
     "sourceName": "Cedaredge - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 99,
+    "planningRole": "invited"
   },
   {
     "id": "N28068",
@@ -927,7 +1157,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28068",
     "sourceName": "Clifton - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 129,
+    "planningRole": "invited"
   },
   {
     "id": "N28217",
@@ -935,7 +1167,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28217",
     "sourceName": "Craig - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 104,
+    "planningRole": "invited"
   },
   {
     "id": "N130187",
@@ -943,7 +1177,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130187",
     "sourceName": "East - Montrose CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 145,
+    "planningRole": "invited"
   },
   {
     "id": "N130120",
@@ -951,7 +1187,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130120",
     "sourceName": "East - Rifle CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 159,
+    "planningRole": "invited"
   },
   {
     "id": "N28035",
@@ -959,7 +1197,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28035",
     "sourceName": "English - Carbondale CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 47,
+    "planningRole": "invited"
   },
   {
     "id": "N28233",
@@ -967,7 +1207,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28233",
     "sourceName": "English - Delta CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 70,
+    "planningRole": "invited"
   },
   {
     "id": "N28605",
@@ -975,7 +1217,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28605",
     "sourceName": "English - Glenwood Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 92,
+    "planningRole": "invited"
   },
   {
     "id": "N28688",
@@ -983,7 +1227,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28688",
     "sourceName": "English - Gunnison CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 46,
+    "planningRole": "invited"
   },
   {
     "id": "N97642",
@@ -991,7 +1237,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "97642",
     "sourceName": "Fruitvale - Grand Junction CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 144,
+    "planningRole": "invited"
   },
   {
     "id": "N28928",
@@ -999,7 +1247,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28928",
     "sourceName": "Hotchkiss - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 60,
+    "planningRole": "invited"
   },
   {
     "id": "N28845",
@@ -1007,7 +1257,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28845",
     "sourceName": "Meeker - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 53,
+    "planningRole": "invited"
   },
   {
     "id": "N28639",
@@ -1015,7 +1267,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28639",
     "sourceName": "Monument Valley - Grand Junction CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 136,
+    "planningRole": "invited"
   },
   {
     "id": "N130138",
@@ -1023,7 +1277,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130138",
     "sourceName": "Norwood - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 35,
+    "planningRole": "invited"
   },
   {
     "id": "N904540",
@@ -1031,7 +1287,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "904540",
     "sourceName": "Redlands - Grand Junction CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 143,
+    "planningRole": "invited"
   },
   {
     "id": "N28654",
@@ -1039,7 +1297,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28654",
     "sourceName": "South - Grand Junction CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 129,
+    "planningRole": "invited"
   },
   {
     "id": "N113282",
@@ -1047,7 +1307,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "113282",
     "sourceName": "West - Montrose CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 128,
+    "planningRole": "invited"
   },
   {
     "id": "N28563",
@@ -1055,7 +1317,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28563",
     "sourceName": "English - Fort Morgan CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 55,
+    "planningRole": "invited"
   },
   {
     "id": "N29132",
@@ -1063,7 +1327,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "29132",
     "sourceName": "English - Yuma CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 41,
+    "planningRole": "invited"
   },
   {
     "id": "N27912",
@@ -1071,7 +1337,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27912",
     "sourceName": "Montbello English - Denver CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 91,
+    "planningRole": "invited"
   },
   {
     "id": "N27920",
@@ -1079,7 +1347,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27920",
     "sourceName": "Montview English - Aurora CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 94,
+    "planningRole": "invited"
   },
   {
     "id": "N29066",
@@ -1087,7 +1357,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "29066",
     "sourceName": "Sterling - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 43,
+    "planningRole": "invited"
   },
   {
     "id": "N28050",
@@ -1095,7 +1367,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28050",
     "sourceName": "Clear Creek - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 33,
+    "planningRole": "invited"
   },
   {
     "id": "N28480",
@@ -1103,7 +1377,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28480",
     "sourceName": "English - Edwards CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 73,
+    "planningRole": "invited"
   },
   {
     "id": "N28753",
@@ -1111,7 +1387,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28753",
     "sourceName": "English - Leadville CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 37,
+    "planningRole": "invited"
   },
   {
     "id": "N28597",
@@ -1119,7 +1397,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28597",
     "sourceName": "English - Silverthorne CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 37,
+    "planningRole": "invited"
   },
   {
     "id": "N29058",
@@ -1127,7 +1407,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "29058",
     "sourceName": "English - Steamboat Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 63,
+    "planningRole": "invited"
   },
   {
     "id": "N28514",
@@ -1135,7 +1417,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28514",
     "sourceName": "Evergreen - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 59,
+    "planningRole": "invited"
   },
   {
     "id": "N28316",
@@ -1143,7 +1427,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28316",
     "sourceName": "Green Mountain - Lakewood CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 78,
+    "planningRole": "invited"
   },
   {
     "id": "N28852",
@@ -1151,7 +1437,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28852",
     "sourceName": "Hot Sulphur Springs - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 42,
+    "planningRole": "invited"
   },
   {
     "id": "N113225",
@@ -1159,7 +1447,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "113225",
     "sourceName": "Pine - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 63,
+    "planningRole": "invited"
   },
   {
     "id": "N130369",
@@ -1167,7 +1457,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130369",
     "sourceName": "Alamosa - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 123,
+    "planningRole": "invited"
   },
   {
     "id": "N28936",
@@ -1175,7 +1467,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28936",
     "sourceName": "Belmont - Pueblo CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 77,
+    "planningRole": "invited"
   },
   {
     "id": "N905851",
@@ -1183,7 +1477,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "905851",
     "sourceName": "Colorado City - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 89,
+    "planningRole": "invited"
   },
   {
     "id": "N945584",
@@ -1191,7 +1487,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "945584",
     "sourceName": "Eagleridge - Pueblo CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 92,
+    "planningRole": "invited"
   },
   {
     "id": "N28712",
@@ -1199,7 +1497,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28712",
     "sourceName": "English - La Junta CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 94,
+    "planningRole": "invited"
   },
   {
     "id": "N130211",
@@ -1207,7 +1507,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130211",
     "sourceName": "English - Lamar CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 37,
+    "planningRole": "invited"
   },
   {
     "id": "N130195",
@@ -1215,7 +1517,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130195",
     "sourceName": "English - Monte Vista CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 102,
+    "planningRole": "invited"
   },
   {
     "id": "N28589",
@@ -1223,7 +1527,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28589",
     "sourceName": "Fowler - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 50,
+    "planningRole": "invited"
   },
   {
     "id": "N28985",
@@ -1231,7 +1537,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28985",
     "sourceName": "Highland Park - Pueblo CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 97,
+    "planningRole": "invited"
   },
   {
     "id": "N93591",
@@ -1239,7 +1547,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "93591",
     "sourceName": "Lakeview - Pueblo CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 88,
+    "planningRole": "invited"
   },
   {
     "id": "N125104",
@@ -1247,7 +1557,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "125104",
     "sourceName": "Liberty Point - Pueblo West CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 89,
+    "planningRole": "invited"
   },
   {
     "id": "N28944",
@@ -1255,7 +1567,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28944",
     "sourceName": "Mesa - Pueblo CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 90,
+    "planningRole": "invited"
   },
   {
     "id": "N28969",
@@ -1263,7 +1577,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28969",
     "sourceName": "Minnequa - Pueblo CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 90,
+    "planningRole": "invited"
   },
   {
     "id": "N28977",
@@ -1271,7 +1587,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28977",
     "sourceName": "North - Pueblo West CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 84,
+    "planningRole": "invited"
   },
   {
     "id": "N130112",
@@ -1279,7 +1597,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130112",
     "sourceName": "Poncha Springs - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 89,
+    "planningRole": "invited"
   },
   {
     "id": "N119453",
@@ -1287,7 +1607,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "119453",
     "sourceName": "Skyline - Canon City CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 95,
+    "planningRole": "invited"
   },
   {
     "id": "N28027",
@@ -1295,7 +1617,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28027",
     "sourceName": "South - Canon City CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 140,
+    "planningRole": "invited"
   },
   {
     "id": "N130153",
@@ -1303,7 +1627,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130153",
     "sourceName": "Sunset Park - Pueblo CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 112,
+    "planningRole": "invited"
   },
   {
     "id": "N29074",
@@ -1311,7 +1637,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "29074",
     "sourceName": "Trinidad - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 85,
+    "planningRole": "invited"
   },
   {
     "id": "N28159",
@@ -1319,7 +1647,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28159",
     "sourceName": "Cherokee Ridge - Colorado Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 123,
+    "planningRole": "invited"
   },
   {
     "id": "N114496",
@@ -1327,7 +1657,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "114496",
     "sourceName": "Cheyenne Hills - Colorado Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 130,
+    "planningRole": "invited"
   },
   {
     "id": "N28571",
@@ -1335,7 +1667,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28571",
     "sourceName": "Fountain - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 138,
+    "planningRole": "invited"
   },
   {
     "id": "N28761",
@@ -1343,7 +1677,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28761",
     "sourceName": "Limon - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 35,
+    "planningRole": "invited"
   },
   {
     "id": "N130286",
@@ -1351,7 +1687,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130286",
     "sourceName": "Mesa - Colorado Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 98,
+    "planningRole": "invited"
   },
   {
     "id": "N94789",
@@ -1359,7 +1697,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "94789",
     "sourceName": "Monument Hill - Monument CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 88,
+    "planningRole": "invited"
   },
   {
     "id": "N112359",
@@ -1367,7 +1707,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "112359",
     "sourceName": "Palmer Park - Colorado Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 111,
+    "planningRole": "invited"
   },
   {
     "id": "N130278",
@@ -1375,7 +1717,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130278",
     "sourceName": "Pikes Peak Park - Colorado Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 129,
+    "planningRole": "invited"
   },
   {
     "id": "N29124",
@@ -1383,7 +1727,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "29124",
     "sourceName": "Twin Rocks - Woodland Park CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 134,
+    "planningRole": "invited"
   },
   {
     "id": "N132373",
@@ -1391,7 +1737,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "132373",
     "sourceName": "Widefield - Colorado Springs CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 132,
+    "planningRole": "invited"
   },
   {
     "id": "N28241",
@@ -1399,7 +1747,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28241",
     "sourceName": "Athmar - Denver CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 137,
+    "planningRole": "invited"
   },
   {
     "id": "N123281",
@@ -1407,7 +1757,9 @@ export const CONGREGATIONS = [
     "homeAddress": "16300 E Costilla Ave, Foxfield CO 80016",
     "number": "123281",
     "sourceName": "Tech Center - Denver CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 108,
+    "planningRole": "invited"
   },
   {
     "id": "N28423",
@@ -1415,7 +1767,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28423",
     "sourceName": "Valverde - Denver CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 109,
+    "planningRole": "invited"
   },
   {
     "id": "N90548",
@@ -1423,7 +1777,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "90548",
     "sourceName": "Bar-Nunn - Casper WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 136,
+    "planningRole": "invited"
   },
   {
     "id": "N44206",
@@ -1431,7 +1787,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "44206",
     "sourceName": "Custer - SD (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 73,
+    "planningRole": "invited"
   },
   {
     "id": "N27664",
@@ -1439,7 +1797,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27664",
     "sourceName": "Douglas - WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 58,
+    "planningRole": "invited"
   },
   {
     "id": "N27680",
@@ -1447,7 +1807,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27680",
     "sourceName": "English - Gillette WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 71,
+    "planningRole": "invited"
   },
   {
     "id": "N27615",
@@ -1455,7 +1817,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27615",
     "sourceName": "Hilltop - Casper WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 131,
+    "planningRole": "invited"
   },
   {
     "id": "N44248",
@@ -1463,7 +1827,10 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "44248",
     "sourceName": "Hot Springs - SD (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 112,
+    "planningRole": "invited",
+    "publisherCountNeedsReview": true
   },
   {
     "id": "N27730",
@@ -1471,7 +1838,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27730",
     "sourceName": "Newcastle - WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 60,
+    "planningRole": "invited"
   },
   {
     "id": "N44321",
@@ -1479,7 +1848,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "44321",
     "sourceName": "Prairie - Rapid City SD (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 130,
+    "planningRole": "invited"
   },
   {
     "id": "N102053",
@@ -1487,7 +1858,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "102053",
     "sourceName": "Skyline - Rapid City SD (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 137,
+    "planningRole": "invited"
   },
   {
     "id": "N937805",
@@ -1495,7 +1868,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "937805",
     "sourceName": "Frontier Spanish - Cheyenne WY (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 36,
+    "planningRole": "invited"
   },
   {
     "id": "N926030",
@@ -1503,7 +1878,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "926030",
     "sourceName": "Spanish - Casper WY (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 57,
+    "planningRole": "invited"
   },
   {
     "id": "N917039",
@@ -1511,7 +1888,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "917039",
     "sourceName": "Spanish - Gillette WY (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 28,
+    "planningRole": "volunteer-only"
   },
   {
     "id": "N139337",
@@ -1519,7 +1898,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "139337",
     "sourceName": "Spanish - Hot Sulphur Springs CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 25,
+    "planningRole": "volunteer-only"
   },
   {
     "id": "N136671",
@@ -1527,7 +1908,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "136671",
     "sourceName": "Spanish - Scottsbluff NE (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 58,
+    "planningRole": "invited"
   },
   {
     "id": "N902734",
@@ -1535,7 +1918,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "902734",
     "sourceName": "Spanish - Steamboat Springs CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 39,
+    "planningRole": "invited"
   },
   {
     "id": "N37523",
@@ -1543,7 +1928,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "37523",
     "sourceName": "Alliance - NE (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 46,
+    "planningRole": "invited"
   },
   {
     "id": "N27888",
@@ -1551,7 +1938,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27888",
     "sourceName": "Ault - CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 66,
+    "planningRole": "invited"
   },
   {
     "id": "N28555",
@@ -1559,7 +1948,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "28555",
     "sourceName": "City Park - Fort Collins CO (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 83,
+    "planningRole": "invited"
   },
   {
     "id": "N38042",
@@ -1567,7 +1958,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "38042",
     "sourceName": "English - Scottsbluff NE (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 91,
+    "planningRole": "invited"
   },
   {
     "id": "N37671",
@@ -1575,7 +1968,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "37671",
     "sourceName": "Gordon - NE (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 41,
+    "planningRole": "invited"
   },
   {
     "id": "N37747",
@@ -1583,7 +1978,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "37747",
     "sourceName": "Kimball - NE (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 58,
+    "planningRole": "invited"
   },
   {
     "id": "N27722",
@@ -1591,7 +1988,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27722",
     "sourceName": "Laramie - WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 75,
+    "planningRole": "invited"
   },
   {
     "id": "N37861",
@@ -1599,7 +1998,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "37861",
     "sourceName": "Ogallala - NE (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 70,
+    "planningRole": "invited"
   },
   {
     "id": "N27631",
@@ -1607,7 +2008,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27631",
     "sourceName": "Prairie Winds - Cheyenne WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 99,
+    "planningRole": "invited"
   },
   {
     "id": "N27763",
@@ -1615,7 +2018,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27763",
     "sourceName": "Rawlins - WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 73,
+    "planningRole": "invited"
   },
   {
     "id": "N128934",
@@ -1623,7 +2028,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "128934",
     "sourceName": "Sidney - NE (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 70,
+    "planningRole": "invited"
   },
   {
     "id": "N27649",
@@ -1631,7 +2038,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27649",
     "sourceName": "Skyline - Cheyenne WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 95,
+    "planningRole": "invited"
   },
   {
     "id": "N27813",
@@ -1639,7 +2048,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "27813",
     "sourceName": "Torrington - WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 51,
+    "planningRole": "invited"
   },
   {
     "id": "N130385",
@@ -1647,7 +2058,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "130385",
     "sourceName": "Wheatland - WY (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 37,
+    "planningRole": "invited"
   },
   {
     "id": "N950691",
@@ -1655,7 +2068,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "950691",
     "sourceName": "Central Spanish - Goodland KS (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 63,
+    "planningRole": "invited"
   },
   {
     "id": "N115576",
@@ -1663,7 +2078,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "115576",
     "sourceName": "Spanish - Fort Morgan CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 61,
+    "planningRole": "invited"
   },
   {
     "id": "N919324",
@@ -1671,7 +2088,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "919324",
     "sourceName": "Spanish - Lamar CO (USA)",
-    "language": "Spanish"
+    "language": "Spanish",
+    "publishers": 35,
+    "planningRole": "invited"
   },
   {
     "id": "N38224",
@@ -1679,7 +2098,9 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "38224",
     "sourceName": "Colby - KS (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 30,
+    "planningRole": "volunteer-only"
   },
   {
     "id": "N38364",
@@ -1687,25 +2108,84 @@ export const CONGREGATIONS = [
     "homeAddress": "",
     "number": "38364",
     "sourceName": "Goodland - KS (USA)",
-    "language": "English"
+    "language": "English",
+    "publishers": 54,
+    "planningRole": "invited"
   },
   {
     "id": "C030",
     "name": "Russian - Denver",
     "sourceName": "Russian - Denver CO (USA)",
-    "homeAddress": "6767 E Orchard Rd, Greenwood Village CO 80111"
+    "homeAddress": "6767 E Orchard Rd, Greenwood Village CO 80111",
+    "number": "902486",
+    "publishers": 92,
+    "planningRole": "invited"
   },
   {
     "id": "C042",
     "name": "Rocky Mountain Amharic - Aurora",
     "sourceName": "Rocky Mountain Amharic - Aurora CO (USA)",
-    "homeAddress": "350 Laredo St, Aurora CO 80011"
+    "homeAddress": "350 Laredo St, Aurora CO 80011",
+    "number": "1045897",
+    "publishers": 28,
+    "planningRole": "volunteer-only"
   },
   {
     "id": "C084",
     "name": "Union Colony - Greeley",
     "sourceName": "Union Colony - Greeley CO (USA)",
-    "homeAddress": "4702 W 3rd St, Greeley CO 80634"
+    "homeAddress": "4702 W 3rd St, Greeley CO 80634",
+    "planningRole": "unlisted"
+  },
+  {
+    "id": "N909234",
+    "name": "Sign Language - Colorado Springs",
+    "sourceName": "Sign Language - Colorado Springs CO (USA)",
+    "homeAddress": "",
+    "language": "ASL",
+    "number": "909234",
+    "publishers": 32,
+    "planningRole": "volunteer-only"
+  },
+  {
+    "id": "N944744",
+    "name": "Cherry Creek Mandarin Chinese - Denver",
+    "sourceName": "Cherry Creek Mandarin Chinese - Denver CO",
+    "homeAddress": "",
+    "language": "Chinese (Mandarin)",
+    "number": "944744",
+    "publishers": 33,
+    "planningRole": "volunteer-only"
+  },
+  {
+    "id": "N918870",
+    "name": "North Sign Language - Loveland",
+    "sourceName": "North Sign Language - Loveland CO (USA)",
+    "homeAddress": "",
+    "language": "ASL",
+    "number": "918870",
+    "publishers": 29,
+    "planningRole": "volunteer-only"
+  },
+  {
+    "id": "N944983",
+    "name": "Central Portuguese - Greenwood Village",
+    "sourceName": "Central Portuguese - Greenwood Village CO",
+    "homeAddress": "",
+    "language": "Portuguese",
+    "number": "944983",
+    "publishers": 38,
+    "planningRole": "invited"
+  },
+  {
+    "id": "N132803",
+    "name": "Central Sign Language - Denver",
+    "sourceName": "Central Sign Language - Denver CO (USA)",
+    "homeAddress": "",
+    "language": "ASL",
+    "number": "132803",
+    "publishers": 49,
+    "planningRole": "invited"
   }
 ];
-export const CONGREGATION_SOURCE = {"count": 214, "spreadsheetCount": 211, "file": "Congregations.xlsx", "importedDate": "2026-11-13", "addedCount": 118, "retainedCount": 3};
+export const CONGREGATION_SOURCE = {"count":219,"spreadsheetCount":218,"file":"Congregations.xlsx","importedDate":"2026-12-10","addedCount":5,"retainedCount":1};

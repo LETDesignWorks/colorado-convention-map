@@ -10,6 +10,12 @@ const slot=(id,overrides={})=>({id,date:SERVICE_DATES[0],congregationId:'Local c
 // IDs are deliberately independent of display names.
 function fixture(){const d=data();for(const c of d.congregations)c.id=c.id.replaceAll(' ','_');for(const p of d.locations)p.id=p.id.replaceAll(' ','_');return d;}
 const validSlot=(id,overrides={})=>({...slot(id),congregationId:'Local_central',meetingPointId:'Denver_hall',...overrides});
+test('automatic host suggestions keep on-call congregations in reserve',()=>{
+ const plan=setup(),data=fixture();
+ for(const congregation of data.congregations)congregation.planningRole='volunteer-only';
+ const result=suggestHosting(plan,data,SERVICE_DATES[0]);
+ assert.deepEqual(result.slots,[]);assert.deepEqual(result.remaining,{ccc:50,dtc:50});
+});
 test('the seven service dates exclude May 28–30 and include the two confirmed post-convention days',()=>{
  assert.deepEqual(SERVICE_DATES,['2027-05-23','2027-05-24','2027-05-25','2027-05-26','2027-05-27','2027-05-31','2027-06-01']);assert.match(dateLabel(SERVICE_DATES[0]),/Sun/);assert.equal(defaultHostingPlan().days[5].policy,'local-only');assert.equal(defaultHostingPlan().days[2].policy,'visiting-first');
 });
