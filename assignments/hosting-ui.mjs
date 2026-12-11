@@ -1,33 +1,38 @@
 import {SERVICE_DATES,POLICIES,dateLabel,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=smpw-20261211';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const storageKey='denver2027.dailyHosting.v1';
+import {hostingDraftStore} from './hosting-drafts.mjs?v=autosave-20261211';
 const uid=()=>crypto.randomUUID();
-export function mountHostingPlanner(root,{storage,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{}}={}){
+export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=650,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{}}={}){
  let plan=defaultHostingPlan(),data={congregations:[],locations:[],centers:[],assignments:[],ready:false},selectedDay=SERVICE_DATES[0],profileId='',preview=null,report=null,active=null,records=[],canRead=false,canWrite=false,fresh=false,supported=false,busy=false,generation=0,deleteId='',dirty=false;
+ let owner=initialOwner,drafts=hostingDraftStore(storage,owner),resumeId='',timer=null,writing=null,sharedError='',localMessage='',savedLocally=false,editedHere=false,editingShared=false;
+ const clock=root.ownerDocument.defaultView;
  root.classList.add('hosting-planner');
  root.innerHTML=`<div class="hp-heading"><div><span class="eyebrow">MAY 23–27 + MAY 31–JUNE 1, 2027</span><h2>Daily field service hosting</h2><p>Convention: May 28–30. Plan who hosts delegates each day, with separate demand for DTC and the rest of Denver.</p></div><a class="btn outline" href="../travel-routes/">Check travel routes</a></div>
- <p class="hp-note">All congregations remain involved in the ministry. This schedule tracks hosting delegates on specific dates. Your existing meeting-point assignments and weekday records remain available below.</p>
+ <div class="hp-note hp-host-guide"><p><strong>Local congregations have a Kingdom Hall within <span data-hp-radius>25</span> straight-line miles of the Colorado Convention Center. The planner assumes they can host on all service dates until you change their availability.</strong></p><p><strong>Visiting congregations have a Kingdom Hall beyond that radius. Enter the dates they will be in Denver so the planner can suggest them as hosts.</strong></p><p>“First” sets which hosts the planner tries first. “Local only” limits suggestions to local hosts. You can change an individual congregation’s classification under Congregation availability &amp; hosting coverage.</p></div>
  <fieldset data-hp-editor><legend class="sr-only">Daily hosting plan</legend><div class="hp-grid"><label>Plan name<input data-setting="name" maxlength="140"></label><label>Default delegates per host congregation<input data-setting="hostCapacity" type="number" min="0" max="100000"></label><label>Default delegates per meeting point / day<input data-setting="meetingCapacity" type="number" min="0" max="100000"></label><label>Local radius from Convention Center · miles<input data-setting="localMiles" type="number" min="1" max="200" step="any"></label></div>
- <p class="intro-copy">Local classification starts with straight-line distance and can be changed per congregation. Local availability is assumed until you confirm dates. Enter visiting congregations’ available dates in Denver. Suggestions are planning estimates, not driving-time calculations.</p>
- <div data-hp-summary class="hp-metrics"></div><div class="hp-collapsible-heading"><h3 id="expectedDelegatesTitle">Expected delegates by service day</h3><button type="button" class="btn outline" data-hp-days-toggle aria-controls="expectedDelegatesDetails" aria-expanded="true">Minimize</button></div><div id="expectedDelegatesDetails" role="region" aria-labelledby="expectedDelegatesTitle"><p class="intro-copy">Enter the total for the day, including delegates going out in SMPW. Under SMPW, enter how many will go and how many of those are from DTC. The remaining delegates need congregation hosts.</p><div class="hp-table" data-hp-days></div></div>
+ <div data-hp-summary class="hp-metrics"></div><div class="hp-collapsible-heading"><h3 id="expectedDelegatesTitle">Expected delegates by service day</h3><button type="button" class="btn outline" data-hp-days-toggle aria-controls="expectedDelegatesDetails" aria-expanded="true">Minimize</button></div><div class="hp-draft-bar"><p data-hp-save-note role="status" aria-live="polite"></p><button type="button" class="btn primary" data-action="save-shared">Save shared hosting plan</button></div><div id="expectedDelegatesDetails" role="region" aria-labelledby="expectedDelegatesTitle"><p class="intro-copy">Enter the total for the day, including delegates going out in SMPW. Under SMPW, enter how many will go and how many of those are from DTC. The remaining delegates need congregation hosts.</p><div class="hp-table" data-hp-days></div></div>
  <div class="hp-day-heading"><h3 data-hp-day-title></h3><label>Work on service date<select data-hp-day>${SERVICE_DATES.map(date=>'<option value="'+date+'">'+dateLabel(date)+(date>'2027-05-30'?' · after convention':'')+'</option>').join('')}</select></label></div>
  <div class="hp-actions"><button type="button" class="btn primary" data-action="suggest">Suggest hosts for this day</button><button type="button" class="btn outline" data-action="clear-day">Clear this day’s hosting slots</button></div><div data-hp-preview></div><div data-hp-slots></div>
  <details class="hp-details"><summary>Add or change a hosting slot manually</summary><p class="intro-copy">Choose a congregation that is available on the selected date and a currently approved meeting point. To move a slot, choose Edit in its row.</p><input type="hidden" data-manual="id"><div class="hp-grid"><label>Host congregation<select data-manual="congregationId"></select></label><label>Meeting for service · approved only<select data-manual="meetingPointId"></select></label><label>Delegate pickup area<select data-manual="hub"><option value="ccc">Convention Center / other Denver hotels</option><option value="dtc">DTC hotels / center</option></select></label><label>Delegates<input data-manual="delegates" type="number" min="1" max="100000" value="50"></label></div><button type="button" class="btn primary" data-action="manual-save">Add hosting slot</button><button type="button" class="btn outline" data-action="manual-cancel" hidden>Cancel edit</button><p data-hp-manual-note></p></details>
  <details class="hp-details" data-hp-availability><summary>Congregation availability &amp; hosting coverage</summary><p class="intro-copy">Every congregation stays in this directory, including those already assigned on the map. A missing hosting slot does not exclude a congregation from field ministry.</p><div class="hp-grid"><label>Search congregations<input data-hp-search type="search" placeholder="Congregation or home address"></label><label>Show<select data-hp-filter><option value="all">All congregations</option><option value="unplanned">Not yet scheduled to host</option><option value="available">Available on selected day</option><option value="visiting">Visiting / farther-away congregations</option><option value="unknown">Need address or classification</option></select></label></div><div data-hp-profile></div><div class="hp-table" data-hp-congregations></div></details>
  <details class="hp-details"><summary>Approved meeting locations &amp; daily capacities</summary><p class="intro-copy">Only locations marked Approved / Suitable can receive new assignments. Conditional, unsuitable and unreviewed locations are excluded. Review approval on the map. A shared meeting-point capacity prevents two host congregations or pickup areas from filling the same space twice.</p><div class="hp-table" data-hp-meetings></div></details></fieldset>
- <p class="hp-status" data-hp-status role="status" aria-live="polite"></p><div class="hp-actions"><button type="button" class="btn primary" data-action="save-shared">Save shared hosting plan</button><button type="button" class="btn outline" data-action="save-copy" hidden>Save as new shared plan</button><button type="button" class="btn outline" data-action="save-device">Save on this device</button><button type="button" class="btn outline" data-action="load-device">Load device plan</button><button type="button" class="btn outline" data-action="excel">Export hosting Excel</button><button type="button" class="btn outline" data-action="json">Export backup</button><button type="button" class="btn outline" data-action="import">Import backup</button></div><p data-hp-save-note class="intro-copy"></p><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
+ <p class="hp-status" data-hp-status role="status" aria-live="polite"></p><div class="hp-actions"><button type="button" class="btn outline" data-action="save-copy" hidden>Save as new shared plan</button><button type="button" class="btn outline" data-action="save-device">Save device checkpoint</button><button type="button" class="btn outline" data-action="load-device">Load device checkpoint</button><button type="button" class="btn outline" data-action="excel">Export hosting Excel</button><button type="button" class="btn outline" data-action="json">Export backup</button><button type="button" class="btn outline" data-action="import">Import backup</button></div><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
  const $=s=>root.querySelector(s),say=s=>{$('[data-hp-status]').textContent=s;};
  mountMeetingListToggle($('[data-hp-days-toggle]'),$('#expectedDelegatesDetails'),{storage,key:'denver2027.assignments.expected-delegates',expandedLabel:'Minimize',collapsedLabel:'Expand'});
  const textCount=n=>n===null?'Not entered':n;
  const locationOptions=()=>'<option value="">Choose an approved meeting point</option>'+report.approved.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
  function controls(){
   $('[data-hp-editor]').disabled=busy;
-  $('[data-action="save-shared"]').disabled=busy||!canWrite||!fresh||!supported||!data.ready;
+  $('[data-action="save-shared"]').disabled=busy||Boolean(writing)||!canWrite||!fresh||!supported||!data.ready;
   $('[data-action="save-copy"]').hidden=!active;$('[data-action="save-copy"]').disabled=$('[data-action="save-shared"]').disabled;
   for(const action of ['save-device','load-device','json','import'])$('[data-action="'+action+'"]').disabled=busy;
   $('[data-action="excel"]').disabled=busy||!data.ready||!report;
-  $('[data-hp-save-note]').textContent=(active?'Editing a shared hosting plan. ':'Device draft. ')+(dirty?'Changes have not been saved.':'')+' Save before leaving this page.';
+  $('[data-action="save-shared"]').textContent=active?'Save shared changes now':'Save shared hosting plan';
+  const deviceText=localMessage||(savedLocally?'Saved on this device.':'This browser automatically saves your draft as you type.');
+  const sharedText=sharedError?'Team save needs attention. '+sharedError:writing?'Saving to the team…':active?(dirty?(canWrite && editingShared?'Team update pending.':'Personal changes are on this device.'):'Shared plan is up to date.'):resumeId?'Waiting to reopen your shared plan.':(canWrite?'Use Save shared hosting plan to share this draft.':'Sign in with edit access to share this draft.');
+  const note=deviceText+' '+sharedText;
+  if($('[data-hp-save-note]').textContent!==note)$('[data-hp-save-note]').textContent=note;
   $('[data-hp-access]').innerHTML=!canRead?'Sign in with Congregation Assignments access to load shared hosting plans.':!supported?'Your main login can save now. Other logins need the updated hosting-plan permissions. <a href="../access/#hostingSetup">Enable hosting plans for other logins</a>.':!fresh?'Connecting to current shared hosting plans…':canWrite?'Shared saves use Congregation Assignments edit access.':'Shared plans are view-only for your login. You can try changes and save a device draft.';
   $('[data-hp-saved]').querySelectorAll('button').forEach(b=>{b.disabled=busy||(b.dataset.action==='delete'&&(!canWrite||!fresh));});
  }
@@ -71,6 +76,7 @@ export function mountHostingPlanner(root,{storage,saveShared,deleteShared,export
  function renderMeetings(){const center=id=>data.centers.find(p=>p.id===id);$('[data-hp-meetings]').innerHTML=report.approved.length?'<table><thead><tr><th>Approved meeting point</th><th>Address</th><th>Daily delegate capacity</th><th>Map</th></tr></thead><tbody>'+report.approved.map(p=>`<tr><th>${esc(p.name)}</th><td>${esc(p.address||'')}</td><td><input type="number" min="0" max="100000" aria-label="Daily capacity ${esc(p.name)}" data-meeting-limit="${esc(p.id)}" value="${meetingCapacity(plan,String(p.id))}"></td><td><button type="button" class="text-button" data-action="map" data-id="${esc(p.id)}">Show on map</button></td></tr>`).join('')+'</tbody></table>':'<p>No approved meeting points are available. Review suitability on the map first.</p>';}
  function render(){
   try{report=hostingReport(plan,data);}catch(error){say(error.message);controls();return;}
+  $('[data-hp-radius]').textContent=plan.localMiles;
   for(const field of ['name','localMiles','hostCapacity','meetingCapacity'])$('[data-setting="'+field+'"]').value=plan[field];
   $('[data-hp-summary]').innerHTML=`<div><strong>${report.totalCongregations}</strong>congregations involved</div><div><strong>${report.hostedCount}</strong>scheduled to host</div><div><strong>${report.unplanned.length}</strong>not yet scheduled to host</div><div><strong>${report.approved.length}</strong>approved meeting points</div>`;
   const legacy=(data.assignments||[]).filter(a=>!isApprovedMeeting(data.locations.find(p=>String(p.id)===String(a.meetingPointId))));
@@ -82,7 +88,7 @@ export function mountHostingPlanner(root,{storage,saveShared,deleteShared,export
   controls();
  }
  function refreshNumbers(){
-  report=hostingReport(plan,data);preview=null;
+  report=hostingReport(plan,data);preview=null;$('[data-hp-radius]').textContent=plan.localMiles;
   const metricValues=[report.totalCongregations,report.hostedCount,report.unplanned.length,report.approved.length];$('[data-hp-summary]').querySelectorAll('strong').forEach((node,i)=>node.textContent=metricValues[i]);
   for(const day of report.days){const row=$('[data-hp-days] tr[data-date="'+day.date+'"]');if(row)updateDayCoverage(row,day);}
   renderDay();
@@ -92,24 +98,110 @@ export function mountHostingPlanner(root,{storage,saveShared,deleteShared,export
   const body=$('[data-hp-congregations] tbody');if(body){for(const row of body.rows){const c=data.congregations.find(c=>c.id===row.querySelector('[data-action="profile"]')?.dataset.id);if(!c)continue;const p=report.profiles.get(c.id);row.cells[1].innerHTML=(p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away')+'<small>'+(p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles')+'</small>';row.cells[2].innerHTML=(p.available.map(dateLabel).join(', ')||'Enter available dates')+'<small>'+(p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered')+'</small>';row.cells[3].textContent=report.rows.filter(r=>r.valid&&r.congregationId===c.id).map(r=>dateLabel(r.date)).join(', ')||'Not yet scheduled to host';}}
   controls();
  }
- function change(editPlan,keepFields=false){const next=structuredClone(plan);editPlan(next);plan=cleanHostingPlan(next);dirty=true;preview=null;if(keepFields)refreshNumbers();else render();say('Draft updated. Save when you are ready.');}
+ function remember(){
+  try{drafts.write(plan,active,dirty,editingShared,writing?.snapshot);savedLocally=true;localMessage='';}
+  catch{savedLocally=false;localMessage='This browser could not save your draft. Export a backup before leaving.';}
+ }
+ function stopSync(){clock.clearTimeout(timer);timer=null;writing=null;sharedError='';}
+ function canSync(){return active && editingShared && dirty && canWrite && fresh && supported && data.ready && !busy && !writing;}
+ function schedule(restart=false){
+  if(restart){clock.clearTimeout(timer);timer=null;}
+  if(!canSync()||sharedError||timer!==null)return;
+  timer=clock.setTimeout(()=>{timer=null;void syncShared();},autosaveDelay);
+ }
+ async function syncShared(){
+  clock.clearTimeout(timer);timer=null;
+  if(!canSync()||sharedError)return;
+  const ref={...active},snapshot=plan,job={snapshot};writing=job;remember();controls();
+  try{
+   const saved=await saveShared(snapshot,ref);
+   if(writing!==job)return;
+   active=saved;dirty=plan!==snapshot;job.snapshot=null;remember();
+  }catch(error){if(writing===job)sharedError=error.message||'Try Save shared changes now.';}
+  finally{if(writing===job){writing=null;controls();schedule();}}
+ }
+ function markEdited(){editedHere=true;resumeId='';dirty=true;preview=null;remember();schedule(true);}
+ function change(editPlan,keepFields=false){
+  const next=structuredClone(plan);editPlan(next);plan=cleanHostingPlan(next);markEdited();
+  if(keepFields)refreshNumbers();else render();
+ }
  function editProfile(next){let p=next.profiles.find(p=>p.id===profileId);if(!p){p={id:profileId,kind:'auto',dates:null,capacity:null,notes:''};next.profiles.push(p);}return p;}
+ const isEditableField=el=>el.dataset.setting||el.dataset.dayField||el.dataset.profile||el.dataset.meetingLimit;
+ function applyField(el){
+  if(el.validity?.badInput)throw Error('Enter a valid number.');
+  const next=structuredClone(plan),key=el.dataset.dayField;
+  if(key){
+   const day=next.days.find(d=>d.date===el.closest('[data-date]').dataset.date);
+   day[key]=el.value==='' && ['dtc','smpw','smpwDtc'].includes(key)?0:el.value;
+  }else if(el.dataset.setting)next[el.dataset.setting]=el.value;
+  else if(el.dataset.profile)editProfile(next)[el.dataset.profile]=el.value;
+  else if(el.dataset.meetingLimit){
+   next.meetingLimits=next.meetingLimits.filter(x=>x.id!==el.dataset.meetingLimit);
+   next.meetingLimits.push({id:el.dataset.meetingLimit,capacity:el.value});
+  }
+  const updated=cleanHostingPlan(next);
+  if(JSON.stringify(updated)===JSON.stringify(plan))return false;
+  plan=updated;markEdited();return true;
+ }
+ root.addEventListener('input',event=>{
+  const el=event.target;if(busy||el.tagName==='SELECT'||!isEditableField(el))return;
+  try{
+   if(!applyField(el))return;
+   if(el.dataset.dayField){
+    report=hostingReport(plan,data);const row=el.closest('[data-date]');
+    updateDayCoverage(row,report.days.find(d=>d.date===row.dataset.date));renderDay();
+   }
+   if(el.dataset.setting==='localMiles')$('[data-hp-radius]').textContent=plan.localMiles;
+   controls();
+  }catch(error){$('[data-hp-save-note]').textContent=error.message+' The last valid entry is kept.';}
+ });
  root.addEventListener('change',event=>{const el=event.target;if(busy)return;try{
-  if(el.dataset.setting)change(p=>{p[el.dataset.setting]=el.value;},true);
-  else if(el.dataset.dayField)change(p=>{const day=p.days.find(d=>d.date===el.closest('[data-date]').dataset.date);const key=el.dataset.dayField;
-   if(el.validity?.badInput)throw Error('Enter a whole number of delegates.');
-   day[key]=(key==='smpw'||key==='smpwDtc') && el.value===''?0:el.value;},el.tagName!=='SELECT');
+  if(isEditableField(el)){applyField(el);if(el.tagName==='SELECT')render();else refreshNumbers();}
   else if(el.matches('[data-hp-day]')){selectedDay=el.value;preview=null;resetManual();renderDays();renderDay();renderAvailability();}
   else if(el.matches('[data-hp-filter]'))renderAvailability();
-  else if(el.dataset.profile)change(p=>{editProfile(p)[el.dataset.profile]=el.value;},el.tagName!=='SELECT');
   else if(el.dataset.profileDate)change(p=>{const profile=editProfile(p);profile.dates=profile.dates??[...report.profiles.get(profileId).available];profile.dates=el.checked?[...new Set([...profile.dates,el.dataset.profileDate])]:profile.dates.filter(d=>d!==el.dataset.profileDate);});
-  else if(el.dataset.meetingLimit)change(p=>{p.meetingLimits=p.meetingLimits.filter(x=>x.id!==el.dataset.meetingLimit);p.meetingLimits.push({id:el.dataset.meetingLimit,capacity:el.value});},true);
  }catch(error){render();say(error.message+' The previous value was kept.');}});
  $('[data-hp-search]').addEventListener('input',renderAvailability);
  function resetManual(){for(const field of ['id','congregationId','meetingPointId'])$('[data-manual="'+field+'"]').value='';$('[data-manual="delegates"]').value=plan.hostCapacity;$('[data-action="manual-save"]').textContent='Add hosting slot';$('[data-action="manual-cancel"]').hidden=true;$('[data-hp-manual-note]').textContent='';}
- function load(value,reference=null){plan=cleanHostingPlan(value);active=reference;profileId='';preview=null;dirty=false;resetManual();render();say('Hosting plan loaded. Approval, availability and capacity checks use current location data.');}
+ function openPlan(value,reference=null,pending=false){
+  stopSync();plan=cleanHostingPlan(value);active=reference;editingShared=Boolean(reference && canWrite);dirty=pending;resumeId='';profileId='';preview=null;pendingLoad=null;resetManual();render();
+ }
+ function load(value,reference=null){
+  const switching=reference && reference.id!==active?.id;
+  openPlan(value,reference);
+  if(switching && canRead && fresh){resumeId=reference.id;reconcileShared();}
+  remember();controls();say('Hosting plan loaded.');
+ }
+ function restoreDevice(){
+  savedLocally=false;localMessage='';resumeId='';editedHere=false;
+  try{
+   const saved=drafts.read();openPlan(saved?.plan||defaultHostingPlan());
+   savedLocally=Boolean(saved);resumeId=drafts.lastShared();
+  }catch{openPlan(defaultHostingPlan());localMessage='The device draft could not be opened. A saved checkpoint or backup can be loaded below.';}
+  controls();
+ }
+ function reconcileShared(){
+  if(!canRead||!fresh||busy||writing)return;
+  const id=resumeId||active?.id;if(!id)return;
+  const record=records.find(r=>r.id===id);
+  if(!record){if(active){openPlan(defaultHostingPlan());resumeId=id;}if(resumeId)localMessage='The previously opened shared plan is unavailable.';return;}
+  if(resumeId){
+   let saved;try{saved=drafts.read(id);}catch{localMessage='The device copy could not be read.';}
+   const pending=saved?.dirty && Number.isInteger(saved.revision) && JSON.stringify(saved.plan)!==JSON.stringify(record.plan);
+   const acknowledged=saved?.sent && saved.revision+1===record.revision && JSON.stringify(saved.sent)===JSON.stringify(record.plan);
+   openPlan(pending?saved.plan:record.plan,{id,revision:pending && !acknowledged?saved.revision:record.revision},Boolean(pending));
+   if(pending && saved.editing===false)editingShared=false;
+   remember();
+  }
+  if(record.revision>active.revision){
+   if(dirty && JSON.stringify(record.plan)!==JSON.stringify(plan)){
+    sharedError='Another editor updated this plan. Load the latest shared plan or save your edits as a new shared plan.';
+   }else{openPlan(record.plan,{id,revision:record.revision});remember();}
+  }
+  schedule();
+ }
  function savedList(){
-  $('[data-hp-saved]').innerHTML=canRead?records.map(r=>`<div class="hp-saved-row"><span><strong>${esc(r.plan.name)}</strong><small>${r.plan.slots.length} hosting slots</small></span><button type="button" class="btn outline" data-action="load-shared" data-id="${esc(r.id)}">Load</button>${canWrite?'<button type="button" class="text-button" data-action="delete" data-id="'+esc(r.id)+'">Delete</button>':''}</div>`).join(''):'';controls();
+  $('[data-hp-saved]').innerHTML=canRead?records.map(r=>`<div class="hp-saved-row"><span><strong>${esc(r.plan.name)}</strong><small>${r.plan.slots.length} hosting slots</small></span><button type="button" class="btn outline" data-action="load-shared" data-id="${esc(r.id)}">${canWrite?'Open to edit':'View plan'}</button>${canWrite?'<button type="button" class="text-button" data-action="delete" data-id="'+esc(r.id)+'">Delete</button>':''}</div>`).join(''):'';controls();
  }
  function confirmAction(label,action,id=''){deleteId=id;$('[data-hp-confirm]').innerHTML='<div class="hp-warning hp-confirm"><p>'+esc(label)+'</p><button class="btn primary" type="button" data-action="'+action+'">Confirm</button> <button class="btn outline" type="button" data-action="cancel-confirm">Cancel</button></div>';}
  let pendingLoad=null;
@@ -127,38 +219,53 @@ export function mountHostingPlanner(root,{storage,saveShared,deleteShared,export
   if(action==='manual-cancel'){resetManual();return;}
   if(action==='manual-save'){
    if(!data.ready)throw Error('Wait for current location data.');const slot={id:$('[data-manual="id"]').value||uid(),date:selectedDay};for(const field of ['congregationId','meetingPointId','hub','delegates'])slot[field]=$('[data-manual="'+field+'"]').value;
-   const candidate=cleanHostingPlan({...plan,slots:[...plan.slots.filter(s=>s.id!==slot.id),slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);if(!row.valid)throw Error(row.issues.join(' '));plan=candidate;dirty=true;preview=null;resetManual();render();say('Hosting slot updated. Save when ready.');return;
+   const candidate=cleanHostingPlan({...plan,slots:[...plan.slots.filter(s=>s.id!==slot.id),slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);if(!row.valid)throw Error(row.issues.join(' '));plan=candidate;markEdited();resetManual();render();say('Hosting slot updated.');return;
   }
   if(action==='remove-slot'){change(p=>{p.slots=p.slots.filter(s=>s.id!==el.dataset.id);});return;}
   if(action==='clear-day'){confirmAction('Remove all hosting slots for '+dateLabel(selectedDay)+' from this draft?','confirm-clear-day',selectedDay);return;}
   if(action==='confirm-clear-day'){change(p=>{p.slots=p.slots.filter(s=>s.date!==deleteId);});$('[data-hp-confirm]').replaceChildren();return;}
   if(action==='cancel-confirm'){pendingLoad=null;deleteId='';$('[data-hp-confirm]').replaceChildren();return;}
-  if(action==='save-device'){if(!storage)throw Error('Device storage is unavailable. Use Export backup.');storage.setItem(storageKey,JSON.stringify(cleanHostingPlan(plan)));dirty=false;controls();say('Hosting plan saved on this device.');return;}
+  if(action==='save-device'){drafts.checkpoint(plan);if(!active)dirty=false;remember();controls();say('Device checkpoint saved.');return;}
   if(action==='json'){await exportJson(cleanHostingPlan(plan));return;}
   if(action==='excel'){if(!data.ready)throw Error('Wait for current location data.');await exportExcel(plan,data);return;}
   if(action==='load-device'||action==='load-shared'||action==='import'){
-   let next;if(action==='load-device'){const raw=storage?.getItem(storageKey);if(!raw)throw Error('No daily hosting plan is saved on this device.');next={plan:cleanHostingPlan(JSON.parse(raw)),ref:null};}
+   let next;if(action==='load-device'){const saved=drafts.readCheckpoint();if(!saved)throw Error('No manual checkpoint has been saved on this device.');next={plan:saved,ref:null};}
    if(action==='load-shared'){const saved=records.find(r=>r.id===el.dataset.id);if(!saved||!canRead)return;next={plan:saved.plan,ref:{id:saved.id,revision:saved.revision}};}
    if(action==='import'){const raw=await importJson();if(!raw)return;next={plan:cleanHostingPlan(raw),ref:null};}
-   if(dirty){pendingLoad=next;confirmAction('Replace your current unsaved draft with this plan?','confirm-load');}else load(next.plan,next.ref);return;
+   if(dirty){
+    if(active && !sharedError && active.id!==next.ref?.id)void syncShared();
+    pendingLoad=next;confirmAction('Open this plan in place of your current draft?','confirm-load');
+   }else load(next.plan,next.ref);return;
   }
   if(action==='confirm-load'){if(pendingLoad){load(pendingLoad.plan,pendingLoad.ref);pendingLoad=null;}$('[data-hp-confirm]').replaceChildren();return;}
   if(action==='save-shared'||action==='save-copy'){
    if(!canWrite||!fresh||!supported||!data.ready)throw Error('Current shared data and Congregation Assignments edit access are required.');
-   const token=++generation,snapshot=cleanHostingPlan(plan);busy=true;controls();say('Saving shared hosting plan…');try{const saved=await saveShared(snapshot,action==='save-copy'?null:active);if(token!==generation)return;active=saved;dirty=false;say('Shared hosting plan saved.');}finally{if(token===generation){busy=false;controls();}}return;
+   stopSync();const token=++generation,snapshot=cleanHostingPlan(plan);busy=true;controls();say('Saving shared hosting plan…');try{const saved=await saveShared(snapshot,action==='save-copy'?null:active);if(token!==generation)return;active=saved;editingShared=true;dirty=false;resumeId='';remember();say('Shared hosting plan saved.');}catch(error){if(token===generation)sharedError=error.message;throw error;}finally{if(token===generation){busy=false;controls();}}return;
   }
   if(action==='delete'){confirmAction('Delete this shared hosting plan?','confirm-delete',el.dataset.id);return;}
   if(action==='confirm-delete'){
-   if(!canWrite||!fresh)return;const r=records.find(r=>r.id===deleteId);if(!r)return;const token=++generation;busy=true;controls();try{await deleteShared({id:r.id,revision:r.revision});if(token!==generation)return;if(active?.id===r.id)active=null;$('[data-hp-confirm]').replaceChildren();say('Shared plan deleted. Your open draft is still available.');}finally{if(token===generation){busy=false;controls();}}return;
+   if(!canWrite||!fresh)return;const r=records.find(r=>r.id===deleteId);if(!r)return;const token=++generation;busy=true;controls();try{await deleteShared({id:r.id,revision:r.revision});if(token!==generation)return;if(active?.id===r.id){stopSync();active=null;remember();}$('[data-hp-confirm]').replaceChildren();say('Shared plan deleted. Your open draft is still available.');}finally{if(token===generation){busy=false;controls();}}return;
   }
  }catch(error){say(error.message||'This action could not be completed.');}});
- render();say('Enter daily delegate estimates, review congregation availability, then suggest hosts.');
+ restoreDevice();say('Enter daily delegate estimates, review congregation availability, then suggest hosts.');
+ const flush=()=>{if(timer!==null)void syncShared();};
+ clock.addEventListener('pagehide',flush);
+ root.ownerDocument.addEventListener('visibilitychange',()=>{if(root.ownerDocument.hidden)flush();});
  return {getPlan:()=>structuredClone(plan),getReport:()=>report,loadPlan:load,
-  applyScenarioPlan(value){if(busy)throw Error('Wait for the current save to finish.');plan=cleanHostingPlan(value);active=null;profileId='';preview=null;dirty=true;pendingLoad=null;resetManual();render();say('Scenario opened as a new hosting draft. Review and save when ready.');},
-  setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();if(!data.ready)say('Waiting for current meeting approvals and congregation addresses.');}},
-  setShared({items=[],read=false,write=false,current=false,enabled=false,reset=false,note=''}={}){
-   if(reset||(!read&&canRead)){generation++;busy=false;pendingLoad=null;$('[data-hp-confirm]').replaceChildren();if(active){plan=defaultHostingPlan();active=null;dirty=false;profileId='';preview=null;resetManual();render();say('Shared plan closed because your access changed.');}}
-   records=items;canRead=read;canWrite=write;fresh=current;supported=enabled;savedList();if(note)say(note);
+  applyScenarioPlan(value){if(busy)throw Error('Wait for the current save to finish.');openPlan(value);markEdited();controls();say('Scenario opened as a new device draft.');},
+  setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();schedule();if(!data.ready)say('Waiting for current meeting approvals and congregation addresses.');}},
+  setShared({items=[],read=false,write=false,current=false,enabled=false,reset=false,note='',accountId=owner}={}){
+   if(reset||accountId!==owner||(!read&&canRead)){
+    generation++;busy=false;stopSync();pendingLoad=null;$('[data-hp-confirm]').replaceChildren();
+    if(accountId!==owner){
+     const guestEdit=!owner && editedHere && !active ? plan : null;
+     owner=accountId;drafts=hostingDraftStore(storage,owner);restoreDevice();
+     if(guestEdit&&!savedLocally&&!resumeId){openPlan(guestEdit);remember();}
+    }else if(active){const id=active.id;openPlan(defaultHostingPlan());resumeId=id;say('Shared plan closed while access is checked.');}
+   }
+   const reconnected=!fresh && current;
+   records=items;canRead=read;canWrite=write;fresh=current;supported=enabled;
+   if(reconnected)sharedError='';reconcileShared();savedList();if(note)say(note);
   }
  };
 }

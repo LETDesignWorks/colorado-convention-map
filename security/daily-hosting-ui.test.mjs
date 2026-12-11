@@ -75,3 +75,58 @@ test('SMPW entries update host demand, invalidate old suggestions and survive a 
  a.change(field('smpw'),'100');a.change(field('smpwDtc'),'40');a.click('[data-action="suggest"]');
  assert.match(a.$('[data-hp-preview]').textContent,/needs for this day are covered/);
 });
+const inputEvent=(a,selector,value)=>{const field=a.$(selector);field.value=value;field.dispatchEvent(new a.dom.window.Event('input',{bubbles:true}));};
+const dayField=key=>'[data-date="2027-05-23"] [data-day-field="'+key+'"]';
+const memory=()=>{const entries=new Map();return {getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v)};};
+const access=(plan,revision=1)=>({read:true,write:true,current:true,enabled:true,items:[{id:'shared',revision,plan}]});
+test('typing saves all daily counts before blur and restores zero, blank and the updated radius',()=>{
+ const storage=memory(),a=setup({storage});
+ inputEvent(a,dayField('total'),'120');inputEvent(a,dayField('dtc'),'20');inputEvent(a,dayField('smpw'),'30');inputEvent(a,dayField('smpwDtc'),'7');
+ inputEvent(a,'[data-setting="localMiles"]','32');
+ const b=setup({storage});assert.deepEqual(b.ui.getReport().days[0].demand,{ccc:77,dtc:13});
+ assert.match(b.$('.hp-host-guide strong').textContent,/32 straight-line miles/);
+ inputEvent(b,dayField('total'),'0');assert.equal(setup({storage}).ui.getPlan().days[0].total,0);
+ inputEvent(b,dayField('total'),'');assert.equal(setup({storage}).ui.getPlan().days[0].total,null);
+});
+test('a personal draft never creates a shared plan automatically; storage errors stay visible',async()=>{
+ let writes=0;const a=setup({autosaveDelay:0,saveShared:async()=>{writes++;}});a.ui.setShared(access(defaultHostingPlan()));
+ inputEvent(a,dayField('total'),'75');await settle();assert.equal(writes,0);
+ const blocked=setup({storage:{getItem:()=>null,setItem:()=>{throw Error('quota');}}});
+ inputEvent(blocked,dayField('total'),'45');assert.match(blocked.$('[data-hp-save-note]').textContent,/could not save/);
+});
+test('a shared plan serializes writes and saves later typing using the returned revision',async()=>{
+ const first=deferred(),calls=[];const a=setup({initialOwner:'alice',autosaveDelay:0,saveShared:async(p,r)=>{
+  calls.push([p.days[0].total,r.revision]);return calls.length===1?first.promise:{id:'shared',revision:3};
+ }});a.ui.setShared(access(defaultHostingPlan()));a.click('[data-action="load-shared"]');
+ inputEvent(a,dayField('total'),'45');await settle();inputEvent(a,dayField('total'),'65');await settle();
+ assert.deepEqual(calls,[[45,1]]);first.resolve({id:'shared',revision:2});await settle();await settle();
+ assert.deepEqual(calls,[[45,1],[65,2]]);assert.match(a.$('[data-hp-save-note]').textContent,/up to date/);
+});
+test('returning resumes pending edits only for the same authorized shared plan and account',async()=>{
+ const storage=memory(),a=setup({storage,initialOwner:'alice',autosaveDelay:60000}),original=defaultHostingPlan();a.ui.setShared(access(original));
+ a.click('[data-action="load-shared"]');inputEvent(a,dayField('total'),'77');a.dom.window.close();
+ const guest=setup({storage,initialOwner:'bob'});assert.equal(guest.ui.getPlan().days[0].total,null);
+ const calls=[],b=setup({storage,initialOwner:'alice',autosaveDelay:0,saveShared:async(p,r)=>{calls.push([p.days[0].total,r.revision]);return {id:'shared',revision:2};}});
+ assert.equal(b.ui.getPlan().days[0].total,null);b.ui.setShared(access(original));await settle();
+ assert.deepEqual(calls,[[77,1]]);
+ b.ui.setShared({reset:true,accountId:'bob'});assert.equal(b.ui.getPlan().days[0].total,null);
+});
+test('a newer shared revision keeps the returning local edit for recovery without overwriting a teammate',async()=>{
+ const storage=memory(),initial=defaultHostingPlan(),a=setup({storage,initialOwner:'alice',autosaveDelay:60000});a.ui.setShared(access(initial));a.click('[data-action="load-shared"]');inputEvent(a,dayField('total'),'45');a.dom.window.close();
+ const newer=structuredClone(initial);newer.days[0].total=80;let writes=0;
+ const b=setup({storage,initialOwner:'alice',autosaveDelay:0,saveShared:async()=>{writes++;}});b.ui.setShared(access(newer,2));
+ await settle();assert.equal(writes,0);assert.equal(b.ui.getPlan().days[0].total,45);assert.match(b.$('[data-hp-save-note]').textContent,/Another editor/);
+});
+test('a reload during a shared save reconciles its own acknowledged write and sends the final edit',async()=>{
+ const storage=memory(),first=deferred(),original=defaultHostingPlan();
+ const a=setup({storage,initialOwner:'alice',autosaveDelay:0,saveShared:()=>first.promise});a.ui.setShared(access(original));a.click('[data-action="load-shared"]');
+ inputEvent(a,dayField('total'),'40');await settle();inputEvent(a,dayField('total'),'44');a.dom.window.close();
+ const remote=structuredClone(original);remote.days[0].total=40;
+ let sent;const b=setup({storage,initialOwner:'alice',autosaveDelay:0,saveShared:async(p,ref)=>{sent=[p.days[0].total,ref.revision];return {id:'shared',revision:3};}});
+ b.ui.setShared(access(remote,2));await settle();assert.deepEqual(sent,[44,2]);
+});
+test('viewing a shared plan does not opt personal edits into a later automatic team save',async()=>{
+ let writes=0;const a=setup({autosaveDelay:0,saveShared:async()=>{writes++;}}),permission=access(defaultHostingPlan());
+ a.ui.setShared({...permission,write:false});a.click('[data-action="load-shared"]');inputEvent(a,dayField('total'),'42');
+ a.ui.setShared(permission);await settle();assert.equal(writes,0);assert.equal(a.ui.getPlan().days[0].total,42);
+});
