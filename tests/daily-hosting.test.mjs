@@ -99,3 +99,40 @@ test('legacy plans default to zero SMPW and current counts round-trip in shared 
  const saved=readHostingRecord({...hostingPayload(plan),id:'example',revision:1});
  assert.deepEqual(saved.plan.days[0],plan.days[0]);
 });
+
+test('co-hosts share one delegate group and reserve ministry support cannot fill hospitality alone',()=>{
+ const plan=setup(SERVICE_DATES[0],50,0),data=fixture();
+ const [lead,cohost,reserve]=data.congregations;
+ for(const c of data.congregations)Object.assign(c,{planningRole:'invited',publishers:100});
+ Object.assign(lead,{publisherCountNeedsReview:true});Object.assign(reserve,{planningRole:'volunteer-only'});
+ plan.slots=[validSlot('group')];
+ const coverage=()=>hostingReport(plan,data).rows[0].staffing;
+ assert.equal(coverage().leadCount,null);
+ plan.slots[0].leadPublishers=35;
+ plan.profiles=[{id:reserve.id,kind:'visiting',dates:[SERVICE_DATES[0]],capacity:null,notes:''}];
+ plan.slots[0].support=[{id:reserve.id,publishers:15}];
+ assert.deepEqual([coverage().ministryGap,coverage().combinedGap],[0,50]);
+ plan.slots[0].support.push({id:cohost.id,publishers:50});
+ const report=hostingReport(plan,data);
+ assert.deepEqual([coverage().ministryGap,coverage().combinedGap],[0,0]);
+ assert.deepEqual([report.days[0].planned.ccc,report.days[0].hosts,report.days[0].backups],[50,2,1]);
+ assert.ok(report.scheduledDates.get(cohost.id).has(SERVICE_DATES[0]));
+ assert.deepEqual(readHostingRecord({...hostingPayload(plan),revision:1}).plan.slots,plan.slots);
+ const meeting=hostingSheets(plan,data)[1].rows[0];assert.ok(meeting.includes('Visiting (15)'));
+ plan.slots[0].leadPublishers=0;plan.slots[0].support=[{id:reserve.id,publishers:80}];
+ assert.deepEqual([coverage().ministryGap,coverage().combinedGap],[0,50]);
+ plan.profiles[0].dates=[];
+ assert.match(coverage().helpers[0].issue,/Unavailable/);
+ assert.deepEqual([coverage().ministryGap,coverage().combinedGap],[50,100]);
+});
+test('support is reserved for its group on that date and duplicate or invalid counts are rejected',()=>{
+ const plan=setup(SERVICE_DATES[0],100,0),data=fixture();
+ data.congregations.forEach(c=>Object.assign(c,{planningRole:'invited',publishers:25}));
+ const helper=data.congregations[1].id;
+ plan.slots=[validSlot('group',{support:[{id:helper,publishers:25}]})];
+ const result=suggestHosting(plan,data,SERVICE_DATES[0]);
+ assert.equal(result.slots.length,0);
+ plan.slots[0].support.push({id:helper,publishers:2});
+ assert.throws(()=>cleanHostingPlan(plan),/only once/);plan.slots[0].support.pop();
+ plan.slots[0].support[0].publishers=-1;assert.throws(()=>cleanHostingPlan(plan),/whole number/);
+});

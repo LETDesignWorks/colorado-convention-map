@@ -130,3 +130,26 @@ test('viewing a shared plan does not opt personal edits into a later automatic t
  a.ui.setShared({...permission,write:false});a.click('[data-action="load-shared"]');inputEvent(a,dayField('total'),'42');
  a.ui.setShared(permission);await settle();assert.equal(writes,0);assert.equal(a.ui.getPlan().days[0].total,42);
 });
+
+test('manage publishers combines invited helpers and visiting volunteers, saves counts, and keeps one delegate group',()=>{
+ const a=setup(),date=SERVICE_DATES[0];
+ for(const c of a.source.congregations)Object.assign(c,{planningRole:'invited',publishers:35});
+ a.source.congregations.find(c=>c.id==='visiting').planningRole='volunteer-only';
+ a.ui.setData(a.source);a.demand(50,0);a.click('[data-action="suggest"]');a.click('[data-action="accept"]');
+ a.click('[data-action="staff"]');
+ const type=(selector,value)=>{const el=a.$(selector);el.value=value;el.dispatchEvent(new a.dom.window.Event('input',{bubbles:true}));};
+ a.change('[data-support-choice]','visiting');type('[data-support-count]','15');
+ assert.equal(a.$('[data-action="add-support"]').disabled,true);a.check('[data-support-date]',true);
+ a.click('[data-action="add-support"]');assert.match(a.$('[data-staff-summary]').textContent,/Ministry target met/);
+ assert.match(a.$('.hp-staff-list .hp-reserve').textContent,/Visiting Congregation/);
+ a.change('[data-support-choice]','south');type('[data-support-count]','50');a.click('[data-action="add-support"]');
+ assert.match(a.$('[data-staff-summary]').textContent,/Ministry and hospitality targets met/);
+ type('[data-lead-count]','25');assert.match(a.$('[data-staff-summary]').textContent,/10 more needed/);
+ const persisted=JSON.parse([...a.saved].find(([key])=>key.endsWith('.draft'))[1]).plan;
+ assert.equal(persisted.slots[0].leadPublishers,25);assert.equal(persisted.slots[0].support.length,2);
+ assert.equal(a.ui.getReport().days[0].planned.ccc,50);assert.deepEqual(a.ui.getPlan().profiles.find(p=>p.id==='visiting').dates,[date]);
+ a.click('[data-action="close-staff"]');a.click('[data-action="edit-slot"]');a.click('[data-action="manual-save"]');
+ assert.deepEqual(a.ui.getPlan().slots[0].support,persisted.slots[0].support);
+ a.click('[data-action="staff"]');a.click('[data-action="remove-support"][data-id="visiting"]');
+ assert.equal(a.ui.getPlan().slots[0].support.length,1);assert.match(a.$('[data-staff-summary]').textContent,/25 more needed/);
+});

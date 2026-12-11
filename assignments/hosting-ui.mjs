@@ -1,21 +1,24 @@
-import {SERVICE_DATES,POLICIES,dateLabel,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=smpw-20261211';
+import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
+import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
+import {SERVICE_DATES,POLICIES,dateLabel,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=teams-20261211';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import {hostingDraftStore} from './hosting-drafts.mjs?v=autosave-20261211';
+import {hostingDraftStore} from './hosting-drafts.mjs?v=teams-20261211';
 const uid=()=>crypto.randomUUID();
 export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=650,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{}}={}){
  let plan=defaultHostingPlan(),data={congregations:[],locations:[],centers:[],assignments:[],ready:false},selectedDay=SERVICE_DATES[0],profileId='',preview=null,report=null,active=null,records=[],canRead=false,canWrite=false,fresh=false,supported=false,busy=false,generation=0,deleteId='',dirty=false;
+ let staffingId='';
  let owner=initialOwner,drafts=hostingDraftStore(storage,owner),resumeId='',timer=null,writing=null,sharedError='',localMessage='',savedLocally=false,editedHere=false,editingShared=false;
  const clock=root.ownerDocument.defaultView;
  root.classList.add('hosting-planner');
  root.innerHTML=`<div class="hp-heading"><div><span class="eyebrow">MAY 23–27 + MAY 31–JUNE 1, 2027</span><h2>Daily field service hosting</h2><p>Convention: May 28–30. Plan who hosts delegates each day, with separate demand for DTC and the rest of Denver.</p></div><a class="btn outline" href="../travel-routes/">Check travel routes</a></div>
- <div class="hp-note hp-host-guide"><p><strong>Local congregations have a Kingdom Hall within <span data-hp-radius>25</span> straight-line miles of the Colorado Convention Center. The planner assumes they can host on all service dates until you change their availability.</strong></p><p><strong>Visiting congregations have a Kingdom Hall beyond that radius. Enter the dates they will be in Denver so the planner can suggest them as hosts.</strong></p><p>“First” sets which hosts the planner tries first. “Local only” limits suggestions to local hosts. You can change an individual congregation’s classification under Congregation availability &amp; hosting coverage.</p></div>
+ <div class="hp-note hp-host-guide"><p><strong>Local congregations have a Kingdom Hall within <span data-hp-radius>25</span> straight-line miles of the Colorado Convention Center. The planner assumes they can host on all service dates until you change their availability.</strong></p><p><strong>Visiting congregations have a Kingdom Hall beyond that radius. Enter the dates they will be in Denver so the planner can suggest them as hosts.</strong></p><p>Plan the early service days around nearby congregations. As convention weekend approaches, give traveling congregations priority on the dates they confirm they will be in Denver.</p><p>“First” sets which hosts the planner tries first. “Local only” limits suggestions to local hosts. You can change an individual congregation’s classification under Congregation availability &amp; hosting coverage.</p></div>
  <fieldset data-hp-editor><legend class="sr-only">Daily hosting plan</legend><div class="hp-grid"><label>Plan name<input data-setting="name" maxlength="140"></label><label>Default delegates per host congregation<input data-setting="hostCapacity" type="number" min="0" max="100000"></label><label>Default delegates per meeting point / day<input data-setting="meetingCapacity" type="number" min="0" max="100000"></label><label>Local radius from Convention Center · miles<input data-setting="localMiles" type="number" min="1" max="200" step="any"></label></div>
  <div data-hp-summary class="hp-metrics"></div><div class="hp-collapsible-heading"><h3 id="expectedDelegatesTitle">Expected delegates by service day</h3><button type="button" class="btn outline" data-hp-days-toggle aria-controls="expectedDelegatesDetails" aria-expanded="true">Minimize</button></div><div class="hp-draft-bar"><p data-hp-save-note role="status" aria-live="polite"></p><button type="button" class="btn primary" data-action="save-shared">Save shared hosting plan</button></div><div id="expectedDelegatesDetails" role="region" aria-labelledby="expectedDelegatesTitle"><p class="intro-copy">Enter the total for the day, including delegates going out in SMPW. Under SMPW, enter how many will go and how many of those are from DTC. The remaining delegates need congregation hosts.</p><div class="hp-table" data-hp-days></div></div>
  <div class="hp-day-heading"><h3 data-hp-day-title></h3><label>Work on service date<select data-hp-day>${SERVICE_DATES.map(date=>'<option value="'+date+'">'+dateLabel(date)+(date>'2027-05-30'?' · after convention':'')+'</option>').join('')}</select></label></div>
- <div class="hp-actions"><button type="button" class="btn primary" data-action="suggest">Suggest hosts for this day</button><button type="button" class="btn outline" data-action="clear-day">Clear this day’s hosting slots</button></div><div data-hp-preview></div><div data-hp-slots></div>
+ <div class="hp-actions"><button type="button" class="btn primary" data-action="suggest">Suggest hosts for this day</button><button type="button" class="btn outline" data-action="clear-day">Clear this day’s hosting slots</button></div><div data-hp-preview></div><div data-hp-slots></div><div data-hp-staff></div>
  <details class="hp-details"><summary>Add or change a hosting slot manually</summary><p class="intro-copy">Choose a congregation that is available on the selected date and a currently approved meeting point. To move a slot, choose Edit in its row.</p><input type="hidden" data-manual="id"><div class="hp-grid"><label>Host congregation<select data-manual="congregationId"></select></label><label>Meeting for service · approved only<select data-manual="meetingPointId"></select></label><label>Delegate pickup area<select data-manual="hub"><option value="ccc">Convention Center / other Denver hotels</option><option value="dtc">DTC hotels / center</option></select></label><label>Delegates<input data-manual="delegates" type="number" min="1" max="100000" value="50"></label></div><button type="button" class="btn primary" data-action="manual-save">Add hosting slot</button><button type="button" class="btn outline" data-action="manual-cancel" hidden>Cancel edit</button><p data-hp-manual-note></p></details>
- <details class="hp-details" data-hp-availability><summary>Congregation availability &amp; hosting coverage</summary><p class="intro-copy">Every congregation stays in this directory, including those already assigned on the map. A missing hosting slot does not exclude a congregation from field ministry.</p><div class="hp-grid"><label>Search congregations<input data-hp-search type="search" placeholder="Congregation or home address"></label><label>Show<select data-hp-filter><option value="all">All congregations</option><option value="unplanned">Not yet scheduled to host</option><option value="available">Available on selected day</option><option value="visiting">Visiting / farther-away congregations</option><option value="unknown">Need address or classification</option></select></label></div><div data-hp-profile></div><div class="hp-table" data-hp-congregations></div></details>
+ <details class="hp-details" data-hp-availability><summary>Congregation availability &amp; hosting coverage</summary><p class="intro-copy">Every congregation stays in this directory, including those already assigned on the map. A missing hosting slot does not exclude a congregation from field ministry.</p><div class="hp-grid"><label>Search congregations<input data-hp-search type="search" placeholder="Congregation or home address"></label><label>Show<select data-hp-filter><option value="all">All congregations</option><option value="unplanned">Not yet scheduled</option><option value="available">Available on selected day</option><option value="visiting">Visiting / farther-away congregations</option><option value="unknown">Need address or classification</option></select></label></div><div data-hp-profile></div><div class="hp-table" data-hp-congregations></div></details>
  <details class="hp-details"><summary>Approved meeting locations &amp; daily capacities</summary><p class="intro-copy">Only locations marked Approved / Suitable can receive new assignments. Conditional, unsuitable and unreviewed locations are excluded. Review approval on the map. A shared meeting-point capacity prevents two host congregations or pickup areas from filling the same space twice.</p><div class="hp-table" data-hp-meetings></div></details></fieldset>
  <p class="hp-status" data-hp-status role="status" aria-live="polite"></p><div class="hp-actions"><button type="button" class="btn outline" data-action="save-copy" hidden>Save as new shared plan</button><button type="button" class="btn outline" data-action="save-device">Save device checkpoint</button><button type="button" class="btn outline" data-action="load-device">Load device checkpoint</button><button type="button" class="btn outline" data-action="excel">Export hosting Excel</button><button type="button" class="btn outline" data-action="json">Export backup</button><button type="button" class="btn outline" data-action="import">Import backup</button></div><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
  const $=s=>root.querySelector(s),say=s=>{$('[data-hp-status]').textContent=s;};
@@ -42,7 +45,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   for(const hub of ['ccc','dtc']){
    cell(hub).innerHTML=day.planned[hub]+' / '+textCount(day.demand[hub])+'<small>'+(day.shortfall[hub]===null?'Awaiting valid counts':day.shortfall[hub]+' still needed')+(day.excess[hub]?' · '+day.excess[hub]+' extra planned':'')+'</small>';
   }
-  cell('notes').innerHTML=esc(day.issues.join(' '))+(day.rows.some(r=>!r.valid)?' Review flagged hosting slots.':'')+'<small>'+day.hosts+' host congregations</small>';
+  cell('notes').innerHTML=esc(day.issues.join(' '))+(day.rows.some(r=>!r.valid)?' Review flagged hosting slots.':'')+'<small>'+day.hosts+' host congregations'+(day.backups?' · '+day.backups+' volunteer-only backup':'')+'</small>';
  }
  function renderDays(){
   const numberInput=(day,key,label)=>`<input type="number" min="0" max="100000" step="1" data-day-field="${key}" aria-label="${label} ${dateLabel(day.date)}" ${key==='total'?'placeholder="Not entered"':''} value="${day[key]??''}">`;
@@ -55,19 +58,29 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
     <td data-coverage="ccc"></td><td data-coverage="dtc"></td><td data-coverage="notes"></td></tr>`).join('')+'</tbody></table>';
   for(const day of report.days)updateDayCoverage($('[data-hp-days] tr[data-date="'+day.date+'"]'),day);
  }
+ function staffCell(row){
+  const s=row.staffing, count=s.leadCount===null?'Lead publisher count pending':s.leadCount+(s.estimated?' on lead roster (estimate)':' expected from lead');
+  const team=s.helpers.map(h=>'<small class="'+(h.reserve?'hp-reserve':'')+'">'+esc(h.name)+' · '+h.publishers+(h.reserve?' ministry backup':' supporting publishers')+(h.issue?' · '+esc(h.issue):'')+'</small>').join('');
+  return '<div class="hp-staff-cell"><strong>'+esc(staffingSummary(s))+'</strong><small>'+count+'</small>'+team+'</div>';
+ }
  function slotTable(rows,suggestion=false){return '<div class="hp-table"><table><thead><tr><th>Congregation</th><th>Meeting for service</th><th>Pickup area</th><th>Delegates</th><th>Notes</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>{
-  const c=data.congregations.find(c=>c.id===r.congregationId),p=data.locations.find(p=>String(p.id)===r.meetingPointId),prof=report.profiles.get(r.congregationId);return `<tr class="${r.issues?.length?'hp-warning':''}"><th>${esc(c?.name||r.congregationId)}</th><td>${esc(p?.name||r.meetingPointId)}<small>${esc(p?.address||'Location missing')}</small></td><td>${r.hub==='dtc'?'DTC hotels / center':'Convention Center / Denver'}</td><td>${r.delegates}</td><td>${esc(r.reason||r.issues?.join(' ')||'Planned')}${prof?.assumed?'<small>Local availability assumed — confirm dates.</small>':''}</td><td>${p?'<button type="button" class="text-button" data-action="map" data-id="'+esc(p.id)+'">Show on map</button>':''}${suggestion?'':`<button type="button" class="text-button" data-action="edit-slot" data-id="${esc(r.id)}">Edit</button><button type="button" class="text-button" data-action="remove-slot" data-id="${esc(r.id)}">Remove</button>`}</td></tr>`;
+  const c=data.congregations.find(c=>c.id===r.congregationId),p=data.locations.find(p=>String(p.id)===r.meetingPointId),prof=report.profiles.get(r.congregationId);return `<tr class="${r.issues?.length?'hp-warning':''}"><th>${esc(c?.name||r.congregationId)}${suggestion?'':'<small><button type="button" class="text-button" data-action="staff" data-id="'+esc(r.id)+'">Add congregation or backup</button></small>'}</th><td>${esc(p?.name||r.meetingPointId)}<small>${esc(p?.address||'Location missing')}</small></td><td>${r.hub==='dtc'?'DTC hotels / center':'Convention Center / Denver'}</td><td>${r.delegates}</td><td>${r.staffing?staffCell(r):''}${esc(r.reason||r.issues?.join(' ')||'Planned')}${prof?.assumed?'<small>Local availability assumed — confirm dates.</small>':''}</td><td>${p?'<button type="button" class="text-button" data-action="map" data-id="'+esc(p.id)+'">Show on map</button>':''}${suggestion?'':`<button type="button" class="text-button" data-action="edit-slot" data-id="${esc(r.id)}">Edit</button><button type="button" class="text-button" data-action="remove-slot" data-id="${esc(r.id)}">Remove</button>`}</td></tr>`;
  }).join('')+'</tbody></table></div>';}
- function renderDay(){
+ function renderDay(redrawStaff=true){
   $('[data-hp-day]').value=selectedDay;$('[data-hp-day-title]').textContent='Hosting plan · '+dateLabel(selectedDay);
   const day=report.days.find(day=>day.date===selectedDay),rows=day.rows;
   $('[data-hp-slots]').innerHTML=rows.length?slotTable(rows):day.forCongregations===0 && !day.issues.length?'<p class="hp-empty">No congregation hosting slots are needed for this day.</p>':'<p class="hp-empty">No hosting slots for this day yet. Enter demand, then review suggestions or add a host manually.</p>';
+  if(redrawStaff){
+   const row=rows.find(row=>row.id===staffingId);
+   if(!row)staffingId='';
+   $('[data-hp-staff]').innerHTML=staffingPanel(row,plan,data,report.profiles,esc);
+  }
   $('[data-hp-preview]').innerHTML=preview?'<div class="hp-preview"><h4>Suggested additions — review before adding</h4><p>'+preview.slots.length+' host congregations · Remaining unmet demand: '+preview.remaining.ccc+' Denver, '+preview.remaining.dtc+' DTC.</p>'+slotTable(preview.slots,true)+(preview.slots.length?'<button type="button" class="btn primary" data-action="accept">Add these suggestions to the day</button>':preview.remaining.ccc+preview.remaining.dtc===0?'<p>All congregation hosting needs for this day are covered.</p>':'<p>More availability or capacity is needed. Review the congregation dates and approved meeting-point capacities.</p>')+' <button type="button" class="btn outline" data-action="dismiss">Dismiss suggestions</button></div>':'';
  }
  function renderAvailability(){
   if(!report)return;const q=$('[data-hp-search]').value.trim().toLowerCase(),filter=$('[data-hp-filter]').value,unplanned=new Set(report.unplanned.map(c=>c.id));
   const congregations=data.congregations.filter(c=>{const p=report.profiles.get(c.id);return (!q||(c.name+' '+(c.home?.address||'')).toLowerCase().includes(q))&&(filter==='all'||filter==='unplanned'&&unplanned.has(c.id)||filter==='available'&&p.available.includes(selectedDay)||filter==='visiting'&&p.kind==='visiting'||filter==='unknown'&&p.kind==='unknown');});
-  $('[data-hp-congregations]').innerHTML='<p>'+congregations.length+' congregations shown</p><table><thead><tr><th>Congregation</th><th>Host type / distance from Convention Center</th><th>Available dates</th><th>Hosting dates planned</th><th>Actions</th></tr></thead><tbody>'+congregations.map(c=>{const p=report.profiles.get(c.id),dates=report.rows.filter(r=>r.valid&&r.congregationId===c.id).map(r=>dateLabel(r.date));return `<tr><th>${esc(c.name)}<small>${esc(c.home?.address||'Address needed')}</small></th><td>${p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away'}<small>${p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles'}</small></td><td>${p.available.map(dateLabel).join(', ')||'Enter available dates'}<small>${p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered'}</small></td><td>${dates.join(', ')||'Not yet scheduled to host'}</td><td><button type="button" class="text-button" data-action="profile" data-id="${esc(c.id)}">Edit availability</button><button type="button" class="text-button" data-action="congregation" data-id="${esc(c.id)}">Address / map</button></td></tr>`;}).join('')+'</tbody></table>';
+  $('[data-hp-congregations]').innerHTML='<p>'+congregations.length+' congregations shown</p><table><thead><tr><th>Congregation</th><th>Host type / distance from Convention Center</th><th>Available dates</th><th>Hosting or support dates</th><th>Actions</th></tr></thead><tbody>'+congregations.map(c=>{const p=report.profiles.get(c.id),dates=[...(report.scheduledDates.get(c.id)||[])].sort().map(dateLabel);return `<tr><th>${esc(c.name)}<small>${esc(c.home?.address||'Address needed')}</small></th><td>${p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away'}<small>${p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles'}</small></td><td>${p.available.map(dateLabel).join(', ')||'Enter available dates'}<small>${p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered'}</small></td><td>${dates.join(', ')||'Not yet scheduled'}</td><td><button type="button" class="text-button" data-action="profile" data-id="${esc(c.id)}">Edit availability</button><button type="button" class="text-button" data-action="congregation" data-id="${esc(c.id)}">Address / map</button></td></tr>`;}).join('')+'</tbody></table>';
  }
  function renderProfile(){
   const c=data.congregations.find(c=>c.id===profileId);if(!c){$('[data-hp-profile]').replaceChildren();return;}const p=report.profiles.get(c.id);
@@ -78,7 +91,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   try{report=hostingReport(plan,data);}catch(error){say(error.message);controls();return;}
   $('[data-hp-radius]').textContent=plan.localMiles;
   for(const field of ['name','localMiles','hostCapacity','meetingCapacity'])$('[data-setting="'+field+'"]').value=plan[field];
-  $('[data-hp-summary]').innerHTML=`<div><strong>${report.totalCongregations}</strong>congregations involved</div><div><strong>${report.hostedCount}</strong>scheduled to host</div><div><strong>${report.unplanned.length}</strong>not yet scheduled to host</div><div><strong>${report.approved.length}</strong>approved meeting points</div>`;
+  $('[data-hp-summary]').innerHTML=`<div><strong>${report.totalCongregations}</strong>congregations involved</div><div><strong>${report.hostedCount}</strong>scheduled to host or help</div><div><strong>${report.unplanned.length}</strong>not yet scheduled</div><div><strong>${report.approved.length}</strong>approved meeting points</div>`;
   const legacy=(data.assignments||[]).filter(a=>!isApprovedMeeting(data.locations.find(p=>String(p.id)===String(a.meetingPointId))));
   let warning=root.querySelector('[data-hp-legacy]');if(!warning){warning=root.ownerDocument.createElement('p');warning.dataset.hpLegacy='';warning.className='hp-approval-warning';$('[data-hp-summary]').after(warning);}warning.hidden=!legacy.length;warning.textContent=legacy.length+' existing map assignment'+(legacy.length===1?' points':'s point')+' to locations that are not approved. Review these meeting points below. Daily hosting suggestions use approved locations only.';
   renderDays();renderDay();renderAvailability();renderProfile();renderMeetings();
@@ -95,7 +108,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   // Update derived values without removing the next field while a blur/change fires.
   for(const input of root.querySelectorAll('[data-meeting-limit]'))input.value=meetingCapacity(plan,input.dataset.meetingLimit);
   const profile=report.profiles.get(profileId);if(profile){const capacity=$('[data-profile="capacity"]');if(capacity)capacity.value=profile.capacity;root.querySelectorAll('[data-profile-date]').forEach(input=>input.checked=profile.available.includes(input.dataset.profileDate));}
-  const body=$('[data-hp-congregations] tbody');if(body){for(const row of body.rows){const c=data.congregations.find(c=>c.id===row.querySelector('[data-action="profile"]')?.dataset.id);if(!c)continue;const p=report.profiles.get(c.id);row.cells[1].innerHTML=(p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away')+'<small>'+(p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles')+'</small>';row.cells[2].innerHTML=(p.available.map(dateLabel).join(', ')||'Enter available dates')+'<small>'+(p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered')+'</small>';row.cells[3].textContent=report.rows.filter(r=>r.valid&&r.congregationId===c.id).map(r=>dateLabel(r.date)).join(', ')||'Not yet scheduled to host';}}
+  const body=$('[data-hp-congregations] tbody');if(body){for(const row of body.rows){const c=data.congregations.find(c=>c.id===row.querySelector('[data-action="profile"]')?.dataset.id);if(!c)continue;const p=report.profiles.get(c.id);row.cells[1].innerHTML=(p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away')+'<small>'+(p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles')+'</small>';row.cells[2].innerHTML=(p.available.map(dateLabel).join(', ')||'Enter available dates')+'<small>'+(p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered')+'</small>';row.cells[3].textContent=[...(report.scheduledDates.get(c.id)||[])].sort().map(dateLabel).join(', ')||'Not yet scheduled';}}
   controls();
  }
  function remember(){
@@ -143,6 +156,30 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   if(JSON.stringify(updated)===JSON.stringify(plan))return false;
   plan=updated;markEdited();return true;
  }
+ function supportSelection(){
+  const choice=$('[data-support-choice]');if(!choice)return;
+  const c=data.congregations.find(c=>c.id===choice.value);
+  const confirmDate=$('[data-support-date]'),needsDate=c && !report.profiles.get(c.id).available.includes(selectedDay);
+  confirmDate.closest('label').hidden=!needsDate;
+  const count=$('[data-support-count]').valueAsNumber;
+  $('[data-action="add-support"]').disabled=!data.ready || !c || !Number.isInteger(count) || count<1 || count>100000 || (needsDate && !confirmDate.checked);
+  $('[data-support-note]').textContent=c?.planningRole==='volunteer-only'?'These volunteers count toward the field ministry target only.':'';
+ }
+ root.addEventListener('input',event=>{
+  const el=event.target;
+  if(el.matches('[data-support-count]')){supportSelection();return;}
+  if(busy||!el.matches('[data-lead-count],[data-staff-count]'))return;
+  const isLead=el.hasAttribute('data-lead-count');
+  if(!el.validity.valid||(!isLead && el.value==='')){
+   $('[data-staff-summary]').textContent='Enter a whole number from 0 to 100,000. The previous count is still saved.';return;
+  }
+  const updated=structuredClone(plan),slot=updated.slots.find(s=>s.id===staffingId);
+  if(!slot)return;
+  if(isLead)slot.leadPublishers=el.value===''?null:el.valueAsNumber;
+  else slot.support.find(h=>h.id===el.dataset.staffCount).publishers=el.valueAsNumber;
+  plan=cleanHostingPlan(updated);markEdited();report=hostingReport(plan,data);renderDay(false);
+  $('[data-staff-summary]').textContent=staffingSummary(report.rows.find(r=>r.id===staffingId).staffing);controls();
+ });
  root.addEventListener('input',event=>{
   const el=event.target;if(busy||el.tagName==='SELECT'||!isEditableField(el))return;
   try{
@@ -156,7 +193,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   }catch(error){$('[data-hp-save-note]').textContent=error.message+' The last valid entry is kept.';}
  });
  root.addEventListener('change',event=>{const el=event.target;if(busy)return;try{
-  if(isEditableField(el)){applyField(el);if(el.tagName==='SELECT')render();else refreshNumbers();}
+  if(el.matches('[data-support-choice],[data-support-date]')){
+   if(el.matches('[data-support-choice]'))$('[data-support-date]').checked=false;
+   supportSelection();
+  }else if(isEditableField(el)){applyField(el);if(el.tagName==='SELECT')render();else refreshNumbers();}
   else if(el.matches('[data-hp-day]')){selectedDay=el.value;preview=null;resetManual();renderDays();renderDay();renderAvailability();}
   else if(el.matches('[data-hp-filter]'))renderAvailability();
   else if(el.dataset.profileDate)change(p=>{const profile=editProfile(p);profile.dates=profile.dates??[...report.profiles.get(profileId).available];profile.dates=el.checked?[...new Set([...profile.dates,el.dataset.profileDate])]:profile.dates.filter(d=>d!==el.dataset.profileDate);});
@@ -164,7 +204,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  $('[data-hp-search]').addEventListener('input',renderAvailability);
  function resetManual(){for(const field of ['id','congregationId','meetingPointId'])$('[data-manual="'+field+'"]').value='';$('[data-manual="delegates"]').value=plan.hostCapacity;$('[data-action="manual-save"]').textContent='Add hosting slot';$('[data-action="manual-cancel"]').hidden=true;$('[data-hp-manual-note]').textContent='';}
  function openPlan(value,reference=null,pending=false){
-  stopSync();plan=cleanHostingPlan(value);active=reference;editingShared=Boolean(reference && canWrite);dirty=pending;resumeId='';profileId='';preview=null;pendingLoad=null;resetManual();render();
+  stopSync();staffingId='';plan=cleanHostingPlan(value);active=reference;editingShared=Boolean(reference && canWrite);dirty=pending;resumeId='';profileId='';preview=null;pendingLoad=null;resetManual();render();
  }
  function load(value,reference=null){
   const switching=reference && reference.id!==active?.id;
@@ -207,6 +247,34 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  let pendingLoad=null;
  root.addEventListener('click',async event=>{const el=event.target.closest('button[data-action]');if(!el||el.disabled||busy)return;const action=el.dataset.action;try{
   if(action==='day'){selectedDay=el.dataset.date;preview=null;resetManual();renderDays();renderDay();renderAvailability();return;}
+  if(action==='staff'){
+   staffingId=el.dataset.id;renderDay();$('[data-hp-staff] h4')?.focus();return;
+  }
+  if(action==='close-staff'){
+   const id=staffingId;staffingId='';renderDay();$('[data-action="staff"][data-id="'+id+'"]')?.focus();return;
+  }
+  if(action==='remove-support'){
+   change(p=>{const s=p.slots.find(s=>s.id===staffingId);s.support=s.support.filter(h=>h.id!==el.dataset.id);});return;
+  }
+  if(action==='add-support'){
+   if(!data.ready)throw Error('Wait for current congregation data.');
+   const row=report.rows.find(r=>r.id===staffingId),id=$('[data-support-choice]').value,c=data.congregations.find(c=>c.id===id),profile=report.profiles.get(id);
+   const issue=supportRestriction(plan,row,c,profile);
+   if(issue||slotMembers(row).includes(id))throw Error(issue||'This congregation is already in the group.');
+   const publishers=$('[data-support-count]').valueAsNumber;
+   if(!Number.isInteger(publishers)||publishers<1||publishers>100000)throw Error('Enter the number of publishers coming to help.');
+   const needsDate=!profile.available.includes(row.date);
+   if(needsDate&&!$('[data-support-date]').checked)throw Error('Confirm this congregation is available on the selected date.');
+   change(p=>{
+    if(needsDate){
+     let entry=p.profiles.find(p=>p.id===id);
+     if(!entry){entry={id,kind:'auto',dates:[],capacity:null,notes:''};p.profiles.push(entry);}
+     entry.dates=[...profile.available,row.date];
+    }
+    const slot=p.slots.find(s=>s.id===row.id);(slot.support??=[]).push({id,publishers});
+   });
+   $('[data-support-note]').textContent=c.name+' added to this group.';return;
+  }
   if(action==='suggest'){if(!data.ready)throw Error('Wait for current congregation and location data.');preview=suggestHosting(plan,data,selectedDay);renderDay();say('Review the suggested hosts and meeting points. Nothing is added until you accept.');return;}
   if(action==='accept'){if(!data.ready)throw Error('Current location data is required.');if(!preview)return;change(p=>{p.slots.push(...preview.slots.map(s=>({...s,id:uid()})));});return;}
   if(action==='dismiss'){preview=null;renderDay();return;}
@@ -219,6 +287,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   if(action==='manual-cancel'){resetManual();return;}
   if(action==='manual-save'){
    if(!data.ready)throw Error('Wait for current location data.');const slot={id:$('[data-manual="id"]').value||uid(),date:selectedDay};for(const field of ['congregationId','meetingPointId','hub','delegates'])slot[field]=$('[data-manual="'+field+'"]').value;
+   const original=plan.slots.find(s=>s.id===slot.id);
+   if(original?.support?.some(h=>h.id===slot.congregationId)||otherGroupUses(plan,slot,slot.congregationId))throw Error('This congregation is already assigned to a group on this date.');
+   if(original?.support)slot.support=original.support;
+   if(original && original.congregationId===slot.congregationId)slot.leadPublishers=original.leadPublishers;
    const candidate=cleanHostingPlan({...plan,slots:[...plan.slots.filter(s=>s.id!==slot.id),slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);if(!row.valid)throw Error(row.issues.join(' '));plan=candidate;markEdited();resetManual();render();say('Hosting slot updated.');return;
   }
   if(action==='remove-slot'){change(p=>{p.slots=p.slots.filter(s=>s.id!==el.dataset.id);});return;}
