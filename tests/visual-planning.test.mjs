@@ -167,3 +167,20 @@ test('An overview expands for late locations but leaves a manual zoom or Denver 
  addPin();
  assert.equal(fits.length,3);
 });
+
+test('A wrong-hemisphere US pin cannot force the map to world scale or change the stored record',()=>{
+ const start=mapSource.indexOf('function reviewHome(');
+ const review=vm.runInNewContext('('+mapSource.slice(start,mapSource.indexOf('function renderPublic()',start))+')');
+ const congregation={sourceName:'Mountain - CO (USA)'};
+ const bad=Object.freeze({point:Object.freeze({lat:39.2,lng:106.8}),address:'Sample address'});
+ const result=review(congregation,bad);
+ assert.equal(result.point,null);
+ assert.equal(result.wrongHemisphere,true);
+ assert.equal(result.address,bad.address);
+ assert.equal(bad.point.lng,106.8);
+ for(const point of [{lat:39.2,lng:-106.8},{lat:39.4,lng:-101.05},null]){
+  const valid={point};
+  assert.equal(review(congregation,valid),valid);
+ }
+ assert.equal(review({sourceName:'Other country'},bad),bad);
+});

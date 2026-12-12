@@ -30,6 +30,7 @@
   </div>
   <div class="layer-feedback">
     <span id="layerSummary" role="status">Loading map layers…</span>
+    <span id="pinReview" hidden></span>
     <button id="restoreLayers" hidden>Show all layers</button>
   </div>
   <div id="map" aria-label="Combined convention planning map"></div><p id="railReference" class="hint">Loading RTD stations and lines…</p></section><p id="mapStatus" class="status" role="status" aria-live="polite">Loading shared planning locations…</p></div></main><script type="module">
@@ -37,7 +38,7 @@
   const actions = document.querySelectorAll('.map-layer-panel button, #fitVisible, #denverView, #meeting');
   actions.forEach(el => el.disabled = true);
   try {
-    await import('./planning-map/app.mjs?v=layers-20261212');
+    await import('./planning-map/app.mjs?v=layers-20261212-2');
     actions.forEach(el => el.disabled = false);
   } catch (error) {
     console.error('Planning map could not start', error);

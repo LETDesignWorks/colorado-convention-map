@@ -83,6 +83,7 @@ function updateLayerCount() {
  if (restricted) parts.push(restricted + (restricted === 1 ? ' needs access' : ' need access'));
  $('layerSummary').textContent = parts.join(' · ');
  $('restoreLayers').hidden = populated > 0;
+ $('pinReview').hidden = !map.hasLayer(layers.get('congregations')) || !$('pinReview').textContent;
  if (followOverview) fitVisible(true);
 }
 function controls(){
@@ -92,6 +93,15 @@ function controls(){
 $('layers').onchange=e=>{const id=e.target.dataset.layer;if(!id)return;followOverview=false;const layer=layers.get(id);if(e.target.checked)layer.addTo(map);else map.removeLayer(layer);prefs[id]=e.target.checked;updateLayerCount();try{localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs));}catch{}};
 function pointMarker(p,layer,symbol,color,text=''){if(!validPoint(p.lat,p.lng))return;return L.marker([Number(p.lat),Number(p.lng)],{icon:tagMeetingIcon(landmarkIcon(p,{step:symbol,fallback:icon(symbol,color)}),p)}).addTo(layers.get(layer)).bindPopup('<b>'+esc(p.name||'Location')+'</b><br>'+esc(p.address||'')+text);}
 function link(path,label){return '<br><a href="'+new URL('../'+path,import.meta.url).href+'">'+label+'</a>';}
+// A wrong-hemisphere US pin can shrink the entire overview to a world map.
+// Leave the original record available for review. Never infer a new address.
+function reviewHome(congregation, home) {
+ const p = home.point;
+ if (p && congregation.sourceName?.includes('(USA)') && (p.lng >= 0 || p.lat <= 0)) {
+  return {...home, point:null, wrongHemisphere:true};
+ }
+ return home;
+}
 function renderPublic(){
  for(const id of ['landmarks','meetings','congregations','connections','hotels','activities','railPreferences','smpw','team','dtc'])layers.get(id).clearLayers();
  locations=catalog(halls);const meetingPlaces=locations.filter(p=>p.group==='Field service / meeting places'),meetings=[...meetingPlaces,...railMeetingPoints(rail)];
@@ -106,11 +116,16 @@ function renderPublic(){
  const profiles=new Map(halls.filter(p=>p.recordType==='congregation-address').map(p=>[String(p.congregationId),p]));
  const selected=CONGREGATIONS.filter(c=>(!filter||String(assignments.get(c.id)?.meetingPointId)===filter));
  const knownPoints = [...locations,...HOME_POINTS];
- const homes = new Map(CONGREGATIONS.map(c => [c.id,homeFor(c,profiles.get(c.id),knownPoints)]));
+ const homes = new Map(CONGREGATIONS.map(c => [c.id,reviewHome(c, homeFor(c,profiles.get(c.id),knownPoints))]));
  const resolve = c => homes.get(c.id);
+ const needsReview = selected.filter(c => resolve(c).wrongHemisphere);
+ const review = $('pinReview');
+ review.innerHTML = needsReview.map(c =>
+  '<a href="assignments/?find=' + encodeURIComponent(c.name) + '#directory">' + esc(c.name) + ' pin omitted · Review coordinates</a>'
+ ).join('<br>');
  congregationResults = CONGREGATIONS.map(c => {
   const home = resolve(c);
-  return {...home.point, name:c.name, address:home.address, group:'Congregation', congregationId:c.id};
+  return {...home.point, name:c.name, address:home.address, group:'Congregation', congregationId:c.id, wrongHemisphere:home.wrongHemisphere};
  });
  if ($('search').value) searchLocations();
  let missing=0;for(const c of selected)if(!resolve(c).point)missing++;
@@ -228,7 +243,7 @@ function searchLocations() {
   item.className = 'secondary';
   item.textContent = p.name || p.address || 'Location';
   const detail = document.createElement('small');
-  detail.textContent = mapped ? [p.group || 'Rail station',p.address].filter(Boolean).join(' · ') : 'No map pin · Open congregation directory';
+  detail.textContent = mapped ? [p.group || 'Rail station',p.address].filter(Boolean).join(' · ') : p.wrongHemisphere ? 'Pin outside the expected region · Review coordinates' : 'No map pin · Open congregation directory';
   item.append(detail);
   const directory = 'assignments/?find=' + encodeURIComponent(p.name) + '#directory';
   if (!mapped) item.href = new URL('../' + directory,import.meta.url).href;
