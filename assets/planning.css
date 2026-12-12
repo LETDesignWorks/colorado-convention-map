@@ -48,3 +48,14 @@ body.travel-routes .denver-2027-map-brand{display:none!important}
   .full-map-layout :is(input,select){font-size:16px}
   .full-map-layout #map{height:55dvh}
 }
+
+.full-map-layout .layer-feedback{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f0f6fb;color:#153e5f;font-size:14px;line-height:1.4;font-weight:600;padding:9px 16px;border-bottom:1px solid #cbddec}
+.full-map-layout .layer-feedback button{font-size:14px;padding:7px 12px}
+.full-map-layout .layer-feedback:has(button:not([hidden])){background:#fff5e0;color:#684512}
+.full-map-layout .layer-feedback button[hidden]{display:none}
+@media screen and (max-width:760px){
+ .full-map-layout .map-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}
+ .full-map-layout .map-toolbar button,.full-map-layout .button-row button{min-height:44px}
+ .full-map-layout .layer-feedback{padding:10px 12px}
+}
+@media print{.full-map-layout .layer-feedback{display:none}}

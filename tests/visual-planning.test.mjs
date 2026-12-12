@@ -84,3 +84,86 @@ test('bulk map assignment saves all selected records and hides them again; faile
  assert.equal(writes[1].data.meetingPointType,locationType);
  }
 });
+
+const mapSource=fs.readFileSync(new URL('../planning-map/app.mjs',import.meta.url),'utf8');
+function mapFixture({mobile=false}={}) {
+ const nodes={}, $=id=>nodes[id]??={value:''};
+ const panel={open:true,contains:()=>true,querySelector:()=>({focus(){}})};
+ const card={scrollIntoView(){this.scrolled=true;}};
+ $('map').getBoundingClientRect=()=>({top:500,bottom:1200});
+ const doc={querySelector:selector=>selector==='.map-layer-panel'?panel:card};
+ const active=new Set(), fits=[], saved={}, layers=new Map();
+ const definitions=[['congregations','Congregations','purple',true],['rail','Rail','blue',false],['private','Territories','green',false]];
+ for(const [id] of definitions)layers.set(id,{
+  items:[], addTo(){active.add(this);}, getLayers(){return this.items;},
+  getBounds(){return {items:this.items,isValid:()=>this.items.length>0};}
+ });
+ const map={
+  on(events,callback){this.move=callback;},
+  hasLayer:l=>active.has(l),removeLayer:l=>active.delete(l),
+  closePopup(){this.closed=true;},invalidateSize(){},
+  getBounds:()=>({contains:bounds=>bounds.items.every(item=>fits.at(-1)?.includes(item))}),
+  fitBounds(bounds){this.move();fits.push([...bounds.items]);},
+  setView(point,zoom){this.move();this.zoom=zoom;}
+ };
+ const L={latLngBounds:()=>({items:[],extend(b){this.items.push(...b.items);},isValid(){return this.items.length>0;}})};
+ const pin={getLatLng(){}},line={name:'rail line'};
+ const ctx=vm.createContext({$,document:doc,window:{innerHeight:800,matchMedia:()=>({matches:mobile})},
+  map,L,definitions,layers,prefs:{},esc:String,statusByLayer:new Map([['private','Sign in / access']]),
+  localStorage:{setItem:(_key,value)=>Object.assign(saved,JSON.parse(value))},
+  searchLocations(){},renderPublic(){
+   layers.get('congregations').items=$('meeting').value?[]:[pin];
+   ctx.controls();
+  }
+ });
+ const extract=(a,b)=>mapSource.slice(mapSource.indexOf(a),mapSource.indexOf(b,mapSource.indexOf(a)));
+ vm.runInContext(extract('let followOverview','function pointMarker(')+extract("$('meeting').onchange","$('printMap').onclick"),ctx);
+ layers.get('rail').items=[line];
+ ctx.renderPublic();
+ return {$,fits,pin,line,layers,ctx,map,panel,card,saved};
+}
+
+test('Show all rebuilds filtered congregation pins before fitting all visible pins and lines',()=>{
+ const {$,map,fits,pin,line,saved}=mapFixture();
+ $('meeting').value='empty-hall';
+ $('meeting').onchange();
+ $('search').value='Colby';
+ $('showAll').onclick();
+ assert.equal($('meeting').value,'');
+ assert.equal($('search').value,'');
+ assert.equal(map.closed,true);
+ assert.deepEqual(fits,[[pin,line]]);
+ assert.deepEqual(saved,{congregations:true,rail:true,private:true});
+ assert.match($('layerSummary').textContent,/2 of 3 selected layers with data.*1 pin.*needs access/);
+ $('showAll').onclick();
+ assert.equal(fits.length,2,'Refit even when every checkbox is already on');
+});
+test('A hidden map offers recovery on mobile and reset restores just the default layers',()=>{
+ const {$,fits,pin,panel,card,saved}=mapFixture({mobile:true});
+ $('hideAll').onclick();
+ $('fitVisible').onclick();
+ assert.equal(fits.length,0);
+ assert.equal($('restoreLayers').hidden,false);
+ $('restoreLayers').onclick();
+ assert.equal($('restoreLayers').hidden,true);
+ assert.equal(panel.open,false);
+ assert.equal(card.scrolled,true);
+ $('resetLayers').onclick();
+ assert.deepEqual(fits.at(-1),[pin]);
+ assert.deepEqual(saved,{congregations:true,rail:false,private:false});
+});
+test('An overview expands for late locations but leaves a manual zoom or Denver view alone',()=>{
+ const {$,ctx,map,layers,fits}=mapFixture();
+ $('showAll').onclick();
+ const addPin=()=>{layers.get('congregations').items.push({getLatLng(){}});ctx.controls();};
+ addPin();
+ assert.equal(fits.length,2);
+ map.move();
+ addPin();
+ assert.equal(fits.length,2);
+ $('fitVisible').onclick();
+ $('denverView').onclick();
+ assert.equal(map.zoom,10);
+ addPin();
+ assert.equal(fits.length,3);
+});

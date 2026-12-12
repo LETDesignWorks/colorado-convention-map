@@ -8,7 +8,8 @@ import {HOME_POINTS} from '../assignments/home-points.mjs';
 import {homeFor,groupHomes,validPoint} from '../assignments/location-model.mjs';
 import {MODES} from '../travel-routes/model.mjs';
 import {PRIVATE_LAYERS,permittedTypes,savedRoute,territoryShapes} from './model.mjs';
-import {auth,canView,observeSiteAccess,watchHalls,watchRecords} from '../assets/planning-cloud.mjs';
+// Keep reference pins and controls available even if the shared service is offline.
+let canView = () => false;
 const $=id=>document.getElementById(id),map=mapBase('map'),layers=new Map(),records=new Map(),statusByLayer=new Map();
 sizeLandmarksForZoom(map);
 const definitions=[
@@ -27,21 +28,68 @@ const definitions=[
  ['team','Team review assignments','#536a91',false],
  ['dtc','DTC planning area','#526c7e',false]
 ];
-let prefs={};try{prefs=JSON.parse(localStorage.getItem('denver2027.full-map.layers')||'{}');}catch{}
+let prefs={};try{
+ const saved=JSON.parse(localStorage.getItem('denver2027.full-map.layers')||'{}');
+ if (saved && typeof saved === 'object' && !Array.isArray(saved)) prefs=saved;
+}catch{}
 for(const [id,,,on] of definitions){const layer=L.featureGroup();layers.set(id,layer);if(prefs[id]??on)layer.addTo(map);}
 if (window.matchMedia('(max-width: 760px)').matches) document.querySelector('.map-layer-panel').open = false;
 let congregationResults = [];
 let halls=[],locations=catalog(),rail=null,unsubs=[],accessRevision=0;
 function message(text){$('mapStatus').textContent=text;}
+// A requested overview follows late data until the user navigates the map.
+let followOverview = false;
+let fitting = false;
+map.on('movestart zoomstart', () => { if (!fitting) followOverview = false; });
+
+function fitVisible(onlyIfOutside = false) {
+ const bounds = L.latLngBounds([]);
+ for (const layer of layers.values()) {
+  if (!map.hasLayer(layer)) continue;
+  const extent = layer.getBounds();
+  if (extent.isValid()) bounds.extend(extent);
+ }
+ if (!bounds.isValid() || (onlyIfOutside && map.getBounds().contains(bounds))) return;
+ fitting = true;
+ try {
+  map.fitBounds(bounds, {padding:[38,38], maxZoom:15, animate:false});
+ } finally { fitting = false; }
+}
+
 function updateLayerCount() {
- const count = definitions.filter(([id]) => map.hasLayer(layers.get(id))).length;
- $('layerCount').textContent = count ? count + ' on' : 'All layers hidden';
+ let enabled = 0, populated = 0, pins = 0, waiting = 0, restricted = 0;
+ for (const [id, layer] of layers) {
+  if (!map.hasLayer(layer)) continue;
+  enabled++;
+  const items = layer.getLayers();
+  if (items.length) populated++;
+  pins += items.filter(item => typeof item.getLatLng === 'function').length;
+  const status = statusByLayer.get(id);
+  if (status === 'Loading…') waiting++;
+  if (status === 'Sign in / access') restricted++;
+ }
+ $('layerCount').textContent = enabled ? enabled + ' on' : 'All layers hidden';
+ const parts = [];
+ if (!enabled) parts.push('All layers are hidden.');
+ else if (!populated) parts.push('No map items in the selected layers.');
+ else {
+  parts.push(populated + ' of ' + enabled + ' selected layers with data');
+  if (pins) parts.push(pins + (pins === 1 ? ' pin' : ' pins'));
+ }
+ if ($('meeting').value && map.hasLayer(layers.get('congregations')) && !layers.get('congregations').getLayers().length) {
+  parts.push('No congregation pins match this meeting location');
+ }
+ if (waiting) parts.push(waiting + ' loading');
+ if (restricted) parts.push(restricted + (restricted === 1 ? ' needs access' : ' need access'));
+ $('layerSummary').textContent = parts.join(' · ');
+ $('restoreLayers').hidden = populated > 0;
+ if (followOverview) fitVisible(true);
 }
 function controls(){
  updateLayerCount();
  $('layers').innerHTML=definitions.map(([id,label,color])=>'<label><input type="checkbox" data-layer="'+id+'" '+(map.hasLayer(layers.get(id))?'checked':'')+'><span><i class="layer-dot" style="background:'+color+'"></i>'+esc(label)+'</span><small>'+esc(statusByLayer.get(id)||layers.get(id).getLayers().length)+'</small></label>').join('');
 }
-$('layers').onchange=e=>{const id=e.target.dataset.layer;if(!id)return;const layer=layers.get(id);if(e.target.checked)layer.addTo(map);else map.removeLayer(layer);prefs[id]=e.target.checked;updateLayerCount();try{localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs));}catch{}};
+$('layers').onchange=e=>{const id=e.target.dataset.layer;if(!id)return;followOverview=false;const layer=layers.get(id);if(e.target.checked)layer.addTo(map);else map.removeLayer(layer);prefs[id]=e.target.checked;updateLayerCount();try{localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs));}catch{}};
 function pointMarker(p,layer,symbol,color,text=''){if(!validPoint(p.lat,p.lng))return;return L.marker([Number(p.lat),Number(p.lng)],{icon:tagMeetingIcon(landmarkIcon(p,{step:symbol,fallback:icon(symbol,color)}),p)}).addTo(layers.get(layer)).bindPopup('<b>'+esc(p.name||'Location')+'</b><br>'+esc(p.address||'')+text);}
 function link(path,label){return '<br><a href="'+new URL('../'+path,import.meta.url).href+'">'+label+'</a>';}
 function renderPublic(){
@@ -57,7 +105,9 @@ function renderPublic(){
  const assignments=new Map(halls.filter(p=>p.recordType==='congregation-assignment').map(p=>[String(p.congregationId),p]));
  const profiles=new Map(halls.filter(p=>p.recordType==='congregation-address').map(p=>[String(p.congregationId),p]));
  const selected=CONGREGATIONS.filter(c=>(!filter||String(assignments.get(c.id)?.meetingPointId)===filter));
- const resolve=c=>homeFor(c,profiles.get(c.id),[...locations,...HOME_POINTS]);
+ const knownPoints = [...locations,...HOME_POINTS];
+ const homes = new Map(CONGREGATIONS.map(c => [c.id,homeFor(c,profiles.get(c.id),knownPoints)]));
+ const resolve = c => homes.get(c.id);
  congregationResults = CONGREGATIONS.map(c => {
   const home = resolve(c);
   return {...home.point, name:c.name, address:home.address, group:'Congregation', congregationId:c.id};
@@ -71,7 +121,7 @@ function renderPublic(){
   L.marker([home.lat,home.lng],{icon:pin}).addTo(layers.get('congregations')).bindPopup('<b>'+esc(home.address)+'</b><ul>'+home.congregations.map(c=>'<li>'+esc(c.name)+(assignments.has(c.id)?' <b>✓ Assigned</b> → '+esc(assignments.get(c.id).meetingPointName||'Meeting point'):' · Unassigned')+'</li>').join('')+'</ul>'+link('assignments/','View / edit assignments'));
   for(const c of assigned){const assignment=assignments.get(c.id),destination=meetings.find(p=>p.id===String(assignment.meetingPointId));if(destination&&validPoint(destination.lat,destination.lng))L.polyline([[home.lat,home.lng],[destination.lat,destination.lng]],{color:'#19834a',weight:2,opacity:.65}).addTo(layers.get('connections')).bindPopup(esc(c.name)+' → '+esc(destination.name)+'<br>Assignment connection, not a driving route');}
  }
- $('homeStatus').innerHTML=missing?missing+' congregation'+(missing===1?'':'s')+' need an address or map pin. '+link('assignments/','Add missing addresses'):'All congregations in this view have map pins.';
+ $('homeStatus').innerHTML=filter&&!selected.length?'No congregations assigned here. Choose Show all to clear this filter.':missing?missing+' congregation'+(missing===1?'':'s')+' need an address or map pin. '+link('assignments/','Add missing addresses'):'All congregations in this view have map pins.';
  for(const p of halls.filter(p=>p.recordType==='smpw-location'))pointMarker(p,'smpw','▤','#007e78',link('smpw/','Open SMPW'));
  for(const pref of halls.filter(p=>p.recordType==='south-dtc-rail-connection')){
   const a=HOTELS.find(p=>p.id===pref.hotelId),b=meetings.find(p=>p.id===String(pref.meetingPointId));
@@ -81,7 +131,7 @@ function renderPublic(){
  }
  for(const [name,ids,color] of [['Seth',['18','6','16','7','4'],'#4d6d91'],['Johnathan',['14','2','3','5','17','10','1','13'],'#578d75'],['Michael',['8','15','9','19','11','20','21','23','26'],'#8a6299']])for(const id of ids){const p=meetings.find(p=>p.id===id);if(p)pointMarker(p,'team',name.slice(0,1),color,'<br>Review assigned to '+name+link('team/','Team assignments'));}
  if(DTC_BOUNDARY?.length)L.polygon(DTC_BOUNDARY,{color:'#526c7e',fillOpacity:.08,weight:2}).addTo(layers.get('dtc')).bindPopup('DTC planning reference area');
- renderPrivate();controls();
+ renderPrivate();
 }
 function renderPrivate(){
  for(const id of Object.keys(PRIVATE_LAYERS))layers.get(id).clearLayers();
@@ -106,9 +156,43 @@ function renderPrivate(){
  }
  controls();
 }
-$('meeting').onchange=()=>renderPublic();
-$('fitVisible').onclick=()=>{const visible=definitions.filter(([id])=>map.hasLayer(layers.get(id))).flatMap(([id])=>layers.get(id).getLayers());if(visible.length){const bounds=L.featureGroup(visible).getBounds();if(bounds.isValid())map.fitBounds(bounds,{padding:[30,30],maxZoom:15});}};
+$('meeting').onchange = () => {
+ followOverview = false;
+ renderPublic();
+};
+function revealMap() {
+ const panel = document.querySelector('.map-layer-panel');
+ if (window.matchMedia('(max-width: 760px)').matches && panel.open) {
+  if (panel.contains(document.activeElement)) panel.querySelector('summary').focus({preventScroll:true});
+  panel.open = false;
+ }
+ map.invalidateSize({animate:false});
+ const card = document.querySelector('.map-card');
+ const rect = $('map').getBoundingClientRect();
+ if (rect.top < 0 || rect.bottom > window.innerHeight) card.scrollIntoView({block:'start'});
+}
+function overview() {
+ map.closePopup();
+ revealMap();
+ followOverview = true;
+ fitVisible();
+}
+$('fitVisible').onclick = overview;
+$('denverView').onclick = () => {
+ followOverview = false;
+ map.closePopup();
+ revealMap();
+ map.setView([39.72,-104.99],10,{animate:false});
+};
 function setLayers(enabled) {
+ followOverview = false;
+ const clearFilter = enabled !== false && Boolean($('meeting').value);
+ if (enabled !== false) {
+  $('meeting').value = '';
+  $('search').value = '';
+  searchLocations();
+ }
+ map.closePopup();
  for (const [id,,,initial] of definitions) {
   const layer = layers.get(id);
   prefs[id] = enabled ?? initial;
@@ -116,16 +200,14 @@ function setLayers(enabled) {
   else map.removeLayer(layer);
  }
  try { localStorage.setItem('denver2027.full-map.layers',JSON.stringify(prefs)); } catch {}
- controls();
+ // Rebuild filtered source groups before measuring the visible bounds.
+ if (clearFilter) renderPublic();
+ else controls();
+ if (enabled !== false) overview();
 }
-$('showAll').onclick = () => setLayers(true);
+$('showAll').onclick = $('restoreLayers').onclick = () => setLayers(true);
 $('hideAll').onclick = () => setLayers(false);
-$('resetLayers').onclick = () => {
- $('meeting').value = '';
- setLayers(null);
- renderPublic();
- $('fitVisible').click();
-};
+$('resetLayers').onclick = () => setLayers(null);
 $('printMap').onclick=()=>window.print();
 function searchLocations() {
  const query = $('search').value.trim().toLowerCase();
@@ -151,6 +233,7 @@ function searchLocations() {
   const directory = 'assignments/?find=' + encodeURIComponent(p.name) + '#directory';
   if (!mapped) item.href = new URL('../' + directory,import.meta.url).href;
   else item.onclick = () => {
+   followOverview = false;
    map.setView([p.lat,p.lng],15);
    const popup = '<b>' + esc(p.name || 'Location') + '</b><br>' + esc(p.address || '') +
      (p.congregationId ? link(directory,'Open in Congregation Assignments') : '');
@@ -164,17 +247,29 @@ $('search').oninput = searchLocations;
 $('search').onkeydown = event => {
  if (event.key === 'Enter' && !event.isComposing) $('searchResults').firstElementChild?.click();
 };
+for (const id of [...Object.keys(PRIVATE_LAYERS),'stations','railLines']) statusByLayer.set(id,'Loading…');
 renderPublic();
-watchHalls(list=>{halls=list;renderPublic();message('Shared meeting places, assignments and location updates are loaded. Toggle layers to build your view.');},()=>message('Shared location updates could not load. Showing reference locations; assignments may be unavailable.'));
 loadRail().then(data=>{rail=data;const rendered=railLayers(data,map,{stations:false,lines:false});
  for(const [target,source] of [['stations','stations'],['railLines','lines']]){layers.get(target).clearLayers();rendered[source].eachLayer(l=>layers.get(target).addLayer(l));}
+ statusByLayer.delete('stations');statusByLayer.delete('railLines');
  $('railReference').textContent=data.stations.length+' RTD stations · reference '+data.generatedAt.slice(0,10)+'. Rail lines show the published alignment; check current service before travel.';renderPublic();
 }).catch(()=>{$('railReference').textContent='Rail reference did not load. Refresh the page to retry.';statusByLayer.set('stations','Unavailable');statusByLayer.set('railLines','Unavailable');controls();});
-observeSiteAccess(auth,()=>{
- const token=++accessRevision;unsubs.forEach(f=>f());unsubs=[];records.clear();
- for(const [id,v]of Object.entries(PRIVATE_LAYERS))statusByLayer.set(id,canView(v.section)?'Loading…':'Sign in / access');
- renderPublic();const types=permittedTypes(canView);
- $('privateStatus').textContent=types.length?'Your permitted saved planning layers are available below.':'Sign in to show saved travel, activity and territory plans.';
- for(const {layer,type}of types)unsubs.push(watchRecords(type,list=>{if(token!==accessRevision)return;records.set(type,list);statusByLayer.delete(layer);renderPublic();},()=>{if(token!==accessRevision)return;records.delete(type);statusByLayer.set(layer,'Unavailable');renderPublic();}));
-});
 
+import('../assets/planning-cloud.mjs').then(cloud => {
+ const {auth,observeSiteAccess,watchHalls,watchRecords} = cloud;
+ canView = cloud.canView;
+ watchHalls(list=>{halls=list;renderPublic();message('Shared meeting places, assignments and location updates are loaded. Toggle layers to build your view.');},()=>message('Shared location updates could not load. Showing reference locations; assignments may be unavailable.'));
+ observeSiteAccess(auth,()=>{
+  const token=++accessRevision;unsubs.forEach(f=>f());unsubs=[];records.clear();
+  for(const [id,v]of Object.entries(PRIVATE_LAYERS))statusByLayer.set(id,canView(v.section)?'Loading…':'Sign in / access');
+  renderPublic();const types=permittedTypes(canView);
+  $('privateStatus').textContent=types.length?'Your permitted saved planning layers are available below.':'Sign in to show saved travel, activity and territory plans.';
+  for(const {layer,type}of types)unsubs.push(watchRecords(type,list=>{if(token!==accessRevision)return;records.set(type,list);statusByLayer.delete(layer);renderPublic();},()=>{if(token!==accessRevision)return;records.delete(type);statusByLayer.set(layer,'Unavailable');renderPublic();}));
+ });
+}).catch(error => {
+ console.warn('Shared planning layers unavailable',error);
+ for (const id of Object.keys(PRIVATE_LAYERS)) statusByLayer.set(id,'Unavailable');
+ $('privateStatus').textContent='Saved plans could not load. Reload the page to retry.';
+ message('Showing reference locations only. Shared updates are unavailable.');
+ controls();
+});
