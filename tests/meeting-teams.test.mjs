@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultHostingPlan,hostingReport,cleanHostingPlan,hostingSheets} from '../assignments/hosting-model.mjs';
-import {teamOptions,addTeamChoices,pairingPanel} from '../assignments/meeting-teams.mjs';
+import {teamOptions,addTeamChoices,pairingPanel,returnToReserve,reserveSummary} from '../assignments/meeting-teams.mjs';
 import {meetingDays,meetingPanel} from '../assignments/meeting-days.mjs';
 import {rosterRows} from '../assignments/roster-model.mjs';
 
@@ -17,10 +17,37 @@ function setup(){
  const data={ready:true,congregations:[invite('a',70),invite('partner',88),invite('b',97),invite('c',155),
   standby('small',9),standby('large',80),standby('other',55,{language:'Spanish'})],locations:[site]};
  const report=()=>hostingReport(plan,data);
- const options=()=>teamOptions(report(),data);
+ const options=()=>teamOptions(report(),data,true);
  return {plan,data,report,options};
 }
 const select=choices=>choices.map(x=>({id:x.c.id,slotId:x.row.id,publishers:x.publishers}));
+
+test('invited-only review defaults to no volunteer-only suggestions or checked reserves',()=>{
+ const {data,report,options}=setup();
+ const base=teamOptions(report(),data);
+ assert.equal(base.choices.length,0);
+ assert.doesNotMatch(pairingPanel(base),/data-team-id/);
+ assert.doesNotMatch(pairingPanel(options()),/type="checkbox" checked/);
+ assert.match(reserveSummary(report(),data),/3 in reserve · 0 scheduled/);
+});
+test('returning helpers preserves all invited assignments and leaves the directory untouched',()=>{
+ const {data,report,plan,options}=setup(), original=structuredClone(plan),directory=structuredClone(data);
+ const {choices}=options();addTeamChoices(plan,choices,select(choices));
+ assert.match(reserveSummary(report(),data),/1 in reserve · 2 scheduled/);
+ assert.equal(returnToReserve(plan,data),2);
+ assert.deepEqual(plan,original);assert.deepEqual(data,directory);
+ assert.equal(returnToReserve(plan,data),0);
+ assert.equal(report().listedDates.has('partner'),true);
+ assert.doesNotMatch(reserveSummary(report(),data),/data-action/);
+});
+test('return to reserve protects existing leads and waits for the directory',()=>{
+ const {data,plan}=setup();
+ assert.throws(()=>returnToReserve(plan,{...data,ready:false}));
+ plan.slots[2].congregationId='small';
+ const before=structuredClone(plan);
+ assert.throws(()=>returnToReserve(plan,data));
+ assert.deepEqual(before,plan);
+});
 
 test('sub-100 hosts retain partners and receive different ministry backups without confirming dates',()=>{
  const {plan,data,report,options}=setup();

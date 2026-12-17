@@ -7,7 +7,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=capacity-20261217a';
 import {mountRoster} from './roster-ui.mjs?v=capacity-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=capacity-20261217a';
+import {initHostingPlanner} from './hosting-app.mjs?v=invited-20261217a';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
