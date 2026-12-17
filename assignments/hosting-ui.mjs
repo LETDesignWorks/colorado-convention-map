@@ -1,12 +1,12 @@
-import {capacityNote} from './delegate-capacity.mjs';
+import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=capacity-20261217a';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=teamtotals-20261217';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
-import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=capacity-20261217a';
+import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=teamtotals-20261217';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-20261216';

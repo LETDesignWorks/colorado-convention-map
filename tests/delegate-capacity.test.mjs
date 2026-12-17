@@ -73,7 +73,7 @@ test('Excel shortlist, full schedule and directory agree about partners and stan
  assert.equal(sheets[1].rows[1][15].value,'70 only');
  const directory=rosterSheet(rosterRows(data,plan));
  const field=id=>directory.rows.find(r=>r[0]===id).at(-1);
- assert.match(field('Help'),/Over 70/);assert.equal(field('Backup'),'');assert.equal(field('Third'),'');
+ assert.match(field('Help'),/Over 70 · Group estimate up to 71 delegates/);assert.equal(field('Backup'),'');assert.equal(field('Third'),'');
  for(const sheet of [...sheets,directory])assert.ok(sheet.rows.every(row=>row.length===sheet.headers.length));
  assert.match(new TextDecoder().decode(workbookBytes(sheets)),/70\+ candidates/);
 });

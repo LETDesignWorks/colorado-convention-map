@@ -1,4 +1,4 @@
-import {capacityNote} from './delegate-capacity.mjs';
+import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {knownPublishers} from './publisher-planning.mjs';
 import {railPick} from './rail-picks.mjs';
 

@@ -44,7 +44,7 @@ export function capacityIndex(plan,byId) {
 }
 
 export function capacityNote(x) {
-  return x?.flag ? x.flag+' · up to '+x.max+' delegates · '+x.basis+(x.check?' · Review '+x.check+' limit':'') : '';
+  return x?.flag ? x.flag+' · Group estimate up to '+x.max+' delegates'+(x.check?' · Review '+x.check+(x.check.includes('+')?' limits':' limit'):'') : '';
 }
 
 export function capacityCell(x) {
@@ -60,8 +60,8 @@ export function capacitySheets(report) {
       c.basis,r.point?.name||r.meetingPointId,c.host,c.room,
       [c.check?'Review '+c.check+' limit.':'',!r.valid?'Check date and site.':'','Confirm turnout.'].filter(Boolean).join(' ')]);
   });
-  return rows.length?[{name:'70+ candidates',headers:['Date','Group','Potential','Publishers excl. backups','Delegates at 2 per delegate','Assigned delegates','Lead congregation','Invited partners (publishers)','Qualifies with','Meeting location','Host limit','Site places for group*','Before increasing'],
-    widths:[17,12,18,20,22,17,42,56,22,42,14,22,42],rows}]:[];
+  return rows.length?[{name:'70+ candidates',headers:['Date','Group','Potential','Publishers excl. backups','Group potential at 2 publishers per delegate','Assigned delegates','Lead congregation','Invited partners (publishers)','Meets threshold with','Meeting location','Host limit','Site places for group*','Before increasing'],
+    widths:[17,12,18,20,30,17,42,56,25,42,14,22,42],rows}]:[];
 }
 
 export function manualCapacity(record) {

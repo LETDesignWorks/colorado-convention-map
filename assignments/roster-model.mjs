@@ -1,4 +1,4 @@
-import {capacityIndex,capacityNote} from './delegate-capacity.mjs';
+import {capacityIndex,capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {knownPublishers,roleLabel} from './publisher-planning.mjs';
 
 export const CONTACT_TYPE='private-congregation-directory';

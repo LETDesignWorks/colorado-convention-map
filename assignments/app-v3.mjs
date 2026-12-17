@@ -5,9 +5,9 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {meetingPanel} from './meeting-days.mjs?v=capacity-20261217a';
-import {mountRoster} from './roster-ui.mjs?v=capacity-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=invited-20261217a';
+import {meetingPanel} from './meeting-days.mjs?v=teamtotals-20261217';
+import {mountRoster} from './roster-ui.mjs?v=teamtotals-20261217';
+import {initHostingPlanner} from './hosting-app.mjs?v=teamtotals-20261217';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -24,10 +24,10 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=capacity-20261217a';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=teamtotals-20261217';
 import {showPair} from './meeting-focus.mjs';
 import {openPrintPreview} from './meeting-print.mjs?v=capacity-20261217a';
-import {printSchedule} from './rail-ui.mjs?v=capacity-20261217a';
+import {printSchedule} from './rail-ui.mjs?v=teamtotals-20261217';
 import {workbookBytes} from './excel-export.mjs?v=capacity-20261217a';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';

@@ -55,7 +55,7 @@ export function printSchedule(doc,report,label,data,options){
 export function schedulePages(report,label,day,site,summary,mode='schedule'){
  const match=row=>(!site||row.meetingPointId===site) &&
   (mode==='over70'?row.capacity?.flag==='Over 70':mode==='atleast70'?Boolean(row.capacity?.flag):true);
- return report.days.filter(d=>(!day||day===d.date)&&d.rows.some(match)).map(d=>`<section><h1>Denver 2027 · ${label(d.date)} · ${timing(d.date)} ${report.plan.proposal?'· Proposal':''}</h1>
+ return report.days.filter(d=>(!day||day===d.date)&&d.rows.some(match)).map(d=>`<section><h1>Denver 2027 · ${[label(d.date),timing(d.date),report.plan.proposal?'Proposal':''].filter(Boolean).join(' · ')}</h1>
  <p class="schedule-count">${esc(summary)} · Full roster</p><p>${mode==='over70'?'Over 70 candidates only · ':mode==='atleast70'?'70+ candidates only · ':''}${d.rows.filter(match).length} groups · ${number(sum(d.rows.filter(match)))} FS places · ${number(d.smpw)} SMPW (all sites) · Confirm turnout and permissions. Target 50 ministry + 50 hospitality per group.</p>
  <p class="cap-guide">${capacitySummary(d.rows.filter(match))} · ${capacityGuide}</p>
  <table><thead><tr><th style="width:5%">#</th><th style="width:28%">Location / gathering spot</th><th>Lead / support</th><th style="width:7%">FS</th><th style="width:12%">Roster* / potential</th><th>Check</th></tr></thead><tbody>
@@ -64,5 +64,5 @@ export function schedulePages(report,label,day,site,summary,mode='schedule'){
    const x=railPick(report.plan,r.meetingPointId);
    const checks=[...(r.capacity?.flag&&r.capacity.check?['Review '+r.capacity.check+' limit.']:[]),...r.issues,...r.staffing.helpers.filter(h=>h.issue).map(h=>h.issue),...(x?['Confirm permission and walk.']:[])];
    return `<tr><td>${i+1}</td><td>${esc(r.point?.name||r.meetingPointId)}${x?' → '+esc(x.place):''}<small>${esc(x?.address||r.point?.address)}</small></td><td>${esc(withBand(r.congregation)||r.congregationId)}${r.staffing.helpers.map(h=>'<small>+ '+esc(withBand(h))+(h.reserve?' (backup)':'')+'</small>').join('')}</td><td>${r.delegates}</td><td>${r.capacity?.publishers??proposedPool(r)}${printCapacity(r.capacity)}</td><td>${esc([...new Set(checks)].join(' ')||'Confirm turnout')}</td></tr>`;
- }).join('')}</tbody></table><p>CCC drive bands use estimated road time from the Colorado Convention Center. * Lead and invited support for this group only. Flags use estimated turnout, not approved capacity.</p></section>`).join('');
+ }).join('')}</tbody></table><p>CCC drive bands use estimated road time from the Colorado Convention Center. * Lead and invited support for this group only. Confirm group capacity before increasing assignments.</p></section>`).join('');
 }
