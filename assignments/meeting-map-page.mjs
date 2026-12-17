@@ -1,0 +1,129 @@
+import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs';
+
+const ink='#143a5c',blue='#1158aa';
+const num=n=>Math.round(n*10)/10;
+const dot=(x,y,r,fill,stroke='none',width=1)=>`<circle cx="${num(x)}" cy="${num(y)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+const text=(x,y,label,size=13,color=ink,extra='')=>`<text x="${num(x)}" y="${num(y)}" font-size="${size}" fill="${color}" ${extra}>${esc(label)}</text>`;
+const line=(x,y,a,b,color,width=1,dash='')=>`<line x1="${num(x)}" y1="${num(y)}" x2="${num(a)}" y2="${num(b)}" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash||'none'}"/>`;
+const middle='font-weight="bold" text-anchor="middle"';
+function numberPin(x,y,n,color){
+ return dot(x,y,12,color,'white',2)+text(x,y+4.5,n,13,'white',middle);
+}
+function splitWords(value,max){
+ const rows=[''];
+ for(const word of value.split(/\s+/)){
+  if((rows.at(-1)+' '+word).length>max&&rows.at(-1))rows.push('');
+  rows[rows.length-1]=(rows.at(-1)+' '+word).trim();
+ }
+ return rows;
+}
+function badgeColor(entry){
+ return entry.reason?'#606c75':driveLabel(timeFor(entry)).color;
+}
+// Use a local geographic projection with a common scale in both axes. Pins
+// always stay at their true positions. Only the numbered badges move.
+export function chartLayout({site,items},references){
+ const pins=[site.pin,...items.map(e=>e.from)].filter(Boolean);
+ if(!pins.length)return null;
+ const extents=a=>[Math.min(...a),Math.max(...a)];
+ const [west,east]=extents(pins.map(p=>p.lng)),[south,north]=extents(pins.map(p=>p.lat));
+ const lat=(south+north)/2,lng=(west+east)/2,lonMiles=69.09*Math.cos(lat*Math.PI/180);
+ const scale=Math.min(392/Math.max(3,(east-west)*lonMiles),368/Math.max(3,(north-south)*69.09));
+ const project=p=>p&&({x:250+(p.lng-lng)*lonMiles*scale,y:234+(lat-p.lat)*69.09*scale});
+ const center=project(site.pin),marks=[],blocks=[];
+ const reserve=(x,y,w,h)=>blocks.push({x,y,w,h});
+ const fits=(x,y,w,h)=>x>w&&x<500-w&&y>h&&y<460-h&&!blocks.some(b=>Math.abs(b.x-x)<w+b.w&&Math.abs(b.y-y)<h+b.h);
+ reserve(468,32,25,32);
+ if(center)reserve(center.x,center.y,22,22);
+ const homes=items.map(e=>project(e.from));
+ for(const p of homes)if(p)reserve(p.x,p.y,4,4);
+ for(const p of homes){
+  if(!p){marks.push(null);continue;}
+  let pos;
+  for(let r=22;r<=240&&!pos;r+=9)for(let i=0;i<24;i++){
+   const angle=(i*7%24)*Math.PI/12,x=p.x+Math.cos(angle)*r,y=p.y+Math.sin(angle)*r;
+   if(fits(x,y,15,15)){pos={x,y};break;}
+  }
+  if(pos)reserve(pos.x,pos.y,15,15);
+  marks.push(pos);
+ }
+ const labels=[];
+ for(const ref of references){
+  const p=project(ref),width=ref.name.length*3.45+7;
+  if(p.x<0||p.x>500||p.y<10||p.y>449||!fits(p.x,p.y,3,3))continue;
+  for(const dir of [1,-1]){
+   const x=p.x+dir*(width+3);
+   if(!fits(x,p.y,width+6,14))continue;
+   labels.push({...p,tx:x,name:ref.name});reserve(x,p.y,width+7,19);break;
+  }
+  if(labels.length>=12)break;
+ }
+ return {scale,center,homes,marks,labels,lat,lng,lonMiles};
+}
+function geography(sheet,references){
+ const layout=chartLayout(sheet,references);
+ if(!layout)return text(250,238,'No verified pins for this location',16,ink,middle);
+ const {center,scale,homes,marks,labels,lat,lng,lonMiles}=layout;
+ const step=[.1,.25,.5,1,2,5,10,20,25,50,100,200,500,1000,2000].filter(d=>d*scale<=112).at(-1)||.1;
+ const pixels=num(step*scale);
+ let bg='<rect width="500" height="502" rx="10" fill="#f0f6f7"/>';
+ for(let j=-8;j<=8;j++){
+  const x=250+j*pixels,y=234+j*pixels;
+  if(x>0&&x<500)bg+=line(x,0,x,462,'#dce8eb');
+  if(y>0&&y<462)bg+=line(0,y,500,y,'#dce8eb');
+ }
+ if(center){
+  for(let j=1;j<=7;j++)bg+=dot(center.x,center.y,num(j*pixels),'none','#c3dadd',1);
+ }
+ // Geographic context for the longer interstate assignments.
+ if(500/scale>115){
+  const x=lon=>250+(lon-lng)*lonMiles*scale,y=a=>234+(lat-a)*69.09*scale;
+  for(const [a,b,c,d] of [[-109.05,37,-109.05,41],[-109.05,41,-102.05,41],[-102.05,41,-102.05,37],[-109.05,37,-102.05,37],[-104.05,41,-104.05,45],[-102.05,40,-95.4,40],[-104.05,43,-98.5,43]]){
+   bg+=line(x(a),y(b),x(c),y(d),'#9bb0bc',1.6,'6 4');
+  }
+ }
+ for(const p of homes)if(p&&center){
+  bg+=line(p.x,p.y,center.x,center.y,'white',4)+line(p.x,p.y,center.x,center.y,'#6185a0',1.9);
+ }
+ for(const p of labels)bg+=dot(p.x,p.y,2.4,'#6b8491')+text(p.tx,p.y+4,p.name,12,'#476473','text-anchor="middle" stroke="#f0f6f7" paint-order="stroke" stroke-width="4"');
+ let pins='';
+ for(const [i,p] of homes.entries()){
+  if(!p)continue;
+  const color=badgeColor(sheet.items[i]),mark=marks[i];
+  if(mark){
+   bg+=line(p.x,p.y,mark.x,mark.y,color,1.7);
+   pins+=numberPin(mark.x,mark.y,i+1,color);
+  }
+  pins+=dot(p.x,p.y,3.7,color,'white',1.3);
+ }
+ if(center)pins+=`<g transform="translate(${num(center.x)} ${num(center.y)})"><path d="M0 -20 L20 0 0 20 -20 0 Z" stroke="white" stroke-width="3" fill="${blue}"/>${text(0,5,'M',14,'white',middle)}</g>`;
+ return '<svg width="500" height="462" overflow="hidden">'+bg+pins+text(468,22,'N',12,ink,middle)+'<path d="M468 27l-8 23 8-5 8 5z" fill="'+ink+'"/></svg>'+
+ '<rect y="462" width="500" height="40" fill="#e6eff2"/>'+line(18,481,18+pixels,481,ink,3)+line(18,475,18,484,ink,2)+line(18+pixels,475,18+pixels,484,ink,2)+text(27+pixels,485,step+' mi',12)+text(485,485,'Straight lines link halls to the meeting pin',12,'#345470','text-anchor="end"');
+}
+function keyRow(entry,i,spacing){
+ const drive=driveLabel(timeFor(entry)),color=badgeColor(entry);
+ const top=i*spacing,lines=splitWords(entry.name,34),small=lines.length>1;
+ const status=[entry.when,entry.team,entry.role,entry.status?'Pending':''].filter(Boolean).join(' · ');
+ const title=lines.map((part,k)=>text(38,top+18+k*16,part,small?14:15,ink,'font-weight="bold"')).join('');
+ const details=splitWords(status,65);
+ const note=details.map((part,k)=>text(38,top+(small?52:39)+k*14,part,12.5,entry.role==='Backup'?'#743887':'#405f72')).join('');
+ return line(0,top+spacing-3,475,top+spacing-3,'#d5e2e7')+numberPin(15,top+16,i+1,color)+title+note+
+ text(472,top+18,entry.reason||(entry.sameSite?'Same site · ≤75 min':drive.text),12.8,color,'font-weight="bold" text-anchor="end"');
+}
+export function mapPage(sheet,atlas,index,total){
+ const {site,items}=sheet;
+ const title=site.gathering?[site.name,site.gathering.place].join(' → '):site.name;
+ const caption=site.gathering?'Gather at '+site.gathering.address+' · Drive measured to the station pin':site.address||'Address pending';
+ const rows=items.map((e,i)=>keyRow(e,i,Math.min(80,500/items.length))).join('');
+ const h=items.some(e=>!e.from)||!site.pin?'Pins needing review are listed only. ':'';
+ return `<section class="atlas-sheet"><div class="map-kicker">Denver 2027 · ${atlas.manual?'Manual map · Weekdays only':atlas.proposal?'Field service · Proposed assignments':'Field service · Meeting locations'} · Map ${index+1} / ${total}</div>
+ <h1>${esc(title)}</h1><p class="atlas-address">${esc(caption)}</p>
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 995 546" role="img" aria-label="${esc('Hall locations and meeting assignments for '+title)}" style="width:100%;display:block;font-family:Arial,sans-serif">
+ ${text(0,19,'M   Meeting point     /     Numbered congregation halls',14,blue,'font-weight="bold"')}
+ ${text(520,19,'Congregation and service day',14,ink,'font-weight="bold"')}
+ ${text(992,19,'Drive to meeting',14,ink,'text-anchor="end" font-weight="bold"')}
+ <g transform="translate(0 34)">${geography(sheet,atlas.references)}</g>
+ <g transform="translate(520 34)">${rows}</g></svg>
+ <div class="atlas-foot">${h}OSRM road estimates from each home hall, without live traffic. Check dates and permissions before service.<br>
+ <strong>${gapSummary(atlas.summary)} · Full roster</strong></div></section>`;
+}

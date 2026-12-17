@@ -1,3 +1,4 @@
+import {openPrintPreview} from './meeting-print.mjs';
 import {withBand} from './center-drives.mjs';
 import {picks,railPick,proposedPool,routeLink} from './rail-picks.mjs';
 import {distanceMiles} from './location-model.mjs';
@@ -36,24 +37,19 @@ export function railCards(plan,data){
    <p role="status"></p></details></article>`;
  }).join('');
 }
-export function printSchedule(doc,report,label){
- const frame=doc.createElement('iframe');
- frame.title='Printable hosting schedule';
- frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
- doc.body.append(frame);
- const out=frame.contentDocument;
- out.title='Denver 2027 • Service schedule';
- const style=out.createElement('style');
- style.textContent='@page{size:letter landscape;margin:0.4in}body{font:10pt Arial;color:#153652;margin:0}section+section{break-before:page}h1{margin:0 0 6pt;font-size:16pt}p{margin:0 0 10pt}table{width:100%;border-collapse:collapse;table-layout:fixed}tr{break-inside:avoid}td,th{padding:5pt 4pt;vertical-align:top;text-align:left;border-bottom:1px solid #cbd5df;overflow-wrap:anywhere}th{background:#e5f2f5}small{display:block;color:#445564}';
- out.head.append(style);
- out.body.innerHTML=report.days.filter(d=>d.rows.length).map(d=>`<section><h1>Denver 2027 · ${label(d.date)} · ${timing(d.date)} ${report.plan.proposal?'· Proposal':''}</h1>
- <p>${d.rows.length} groups · ${number(sum(d.rows))} FS places · ${number(d.smpw)} SMPW · Confirm turnout and permissions. Target 50 ministry + 50 hospitality per group.</p>
+export function printSchedule(doc,report,label,data,options){
+ openPrintPreview(doc,report,data,label,(day,site,summary)=>schedulePages(report,label,day,site,summary),options);
+}
+
+export function schedulePages(report,label,day,site,summary){
+ const match=row=>!site||row.meetingPointId===site;
+ return report.days.filter(d=>(!day||day===d.date)&&d.rows.some(match)).map(d=>`<section><h1>Denver 2027 · ${label(d.date)} · ${timing(d.date)} ${report.plan.proposal?'· Proposal':''}</h1>
+ <p class="schedule-count">${esc(summary)} · Full roster</p><p>${d.rows.filter(match).length} groups · ${number(sum(d.rows.filter(match)))} FS places · ${number(d.smpw)} SMPW (all sites) · Confirm turnout and permissions. Target 50 ministry + 50 hospitality per group.</p>
  <table><thead><tr><th style="width:5%">#</th><th style="width:28%">Location / gathering spot</th><th>Lead / support</th><th style="width:7%">FS</th><th style="width:9%">Roster*</th><th>Check</th></tr></thead><tbody>
  ${d.rows.map((r,i)=>{
+   if(!match(r))return "";
    const x=railPick(report.plan,r.meetingPointId);
    const checks=[...r.issues,...r.staffing.helpers.filter(h=>h.issue).map(h=>h.issue),...(x?['Confirm permission and walk.']:[])];
    return `<tr><td>${i+1}</td><td>${esc(r.point?.name||r.meetingPointId)}${x?' → '+esc(x.place):''}<small>${esc(x?.address||r.point?.address)}</small></td><td>${esc(withBand(r.congregation)||r.congregationId)}${r.staffing.helpers.map(h=>'<small>+ '+esc(withBand(h))+(h.reserve?' (backup)':'')+'</small>').join('')}</td><td>${r.delegates}</td><td>${proposedPool(r)}</td><td>${esc(checks.join(' ')||'Confirm turnout')}</td></tr>`;
  }).join('')}</tbody></table><p>CCC drive bands use estimated road time from the Colorado Convention Center. * Potential publishers including proposed helpers, excluding backups. Confirm availability separately.</p></section>`).join('');
- frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});
- frame.contentWindow.focus();frame.contentWindow.print();
 }

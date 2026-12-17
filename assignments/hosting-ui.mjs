@@ -1,6 +1,6 @@
 import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=maps-20261217a';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
@@ -327,7 +327,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    }catch(error){form.querySelector('p').textContent=error.message;}
    return;
   }
-  if(action==='print-plan'){printSchedule(root.ownerDocument,report,dateLabel);return;}
+  if(action==='print-plan'){if(!data.ready)throw Error(waiting);printSchedule(root.ownerDocument,report,dateLabel,data);return;}
   if(action==='jump-day'){
    selectedDay=el.dataset.date;preview=null;resetManual();renderDays();renderDay();renderAvailability();
    $('[data-hp-day-title]').scrollIntoView?.({block:'start'});return;

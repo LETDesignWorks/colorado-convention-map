@@ -6,7 +6,7 @@ import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetR
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {mountRoster} from './roster-ui.mjs?v=spots-1';
-import {initHostingPlanner} from './hosting-app.mjs?v=spots-1';
+import {initHostingPlanner} from './hosting-app.mjs?v=maps-20261217a';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -24,7 +24,9 @@ function focusRail(){
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
 import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=spots-1';
-import {printSchedule} from './rail-ui.mjs';
+import {showPair} from './meeting-focus.mjs';
+import {openPrintPreview} from './meeting-print.mjs';
+import {printSchedule} from './rail-ui.mjs?v=maps-20261217a';
 import {workbookBytes} from './excel-export.mjs?v=rail-20261216';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -49,14 +51,14 @@ import { CONGREGATIONS as roster, CONGREGATION_SOURCE } from './congregations-da
 import { effectiveLanguage, languageOptions, languageType } from './congregation-language.mjs?v=20261217a';
 import { HOME_POINTS } from './home-points.mjs?v=homes-20261113-1';
 import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, suggestionsFor, groupHomes, addressPayload, findAddress} from './location-model.mjs?v=daily-hosting-20261120-1';
-import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=spots-1';
+import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=maps-20261217a';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
 import {downloadAssignmentWorkbook} from './excel-export.mjs?v=rail-20261216';
 import {centerRoutes,withBand} from './center-drives.mjs';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
-import {printAssignmentReport} from './report-pdf.mjs?v=reports-20261115-1';
+import {printAssignmentReport} from './report-pdf.mjs?v=maps-20261217a';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCylmVdVwc6tnvF3Tq9M_GE_V8KKGkABog',
@@ -222,6 +224,7 @@ function currentAssignmentReport(delegatesPerCongregation=reportUi.getValue()){
 }
 function updateReportExportButtons(){
   const unavailable=!reportDataLoaded||!reportUi.valid();
+  document.getElementById('locationMaps').disabled=!publicReady;
   document.getElementById('exportAssignments').disabled=unavailable||excelExportBusy;
   document.getElementById('exportAssignmentPdf').disabled=unavailable||pdfExportBusy;
 }
@@ -354,7 +357,7 @@ function scheduleMarkup(id,at=''){
  const label=viewPlan?.proposal?'Proposed':'Scheduled';
  return '<div class="schedule-slots"><span class="status-chip">'+label+'</span>'+groups.map(g=>{
    const site=locations.find(p=>p.id===g.meetingPointId);
-   const place=site?'<button type="button" data-stop-map="'+escapeHtml(g.meetingPointId)+'" title="Show meeting point on map">'+escapeHtml(g.place)+'</button>':escapeHtml(g.place);
+   const place=site?'<button type="button" data-stop-map="'+escapeHtml(g.meetingPointId)+'" data-stop-home="'+escapeHtml(id)+'" title="Show this congregation and meeting point on the map">'+escapeHtml(g.place)+'</button>':escapeHtml(g.place);
    return '<div class="scheduled-stop"><b>'+escapeHtml(dateLabel(g.date)+' · '+g.role)+'</b>'+place+
     (g.address?'<small>'+escapeHtml(g.address)+'</small>':'')+
     (!approvedDestination(site)?'<small class="check-site">Check location approval</small>':'')+'</div>';
@@ -395,6 +398,8 @@ function assignedCountAt(locationId) {
 
 function meetingPointIcon(location) {
   const ix=map?.recommendedStops?.findIndex(p=>p.id===location.id)??-1;
+  const pair=map?.pairedSites?.get(location.id);
+  if(pair)return tagMeetingIcon(L.divIcon({className:'pair-pin',html:'<span>M'+pair+'</span>',iconSize:[42,42],iconAnchor:[37,21],popupAnchor:[-15,-19]}),location);
   if(ix>=0)return tagMeetingIcon(L.divIcon({className:'rail-recommendation',html:'<span>★ '+(ix+1)+'</span>',iconSize:[44,36],iconAnchor:[22,18]}),location);
   const count = assignedCountAt(location.id);
   const selected = location.id === selectedMeetingPointId;
@@ -444,7 +449,7 @@ function initMap() {
 
 function syncMarkers() {
   if (!map) return;
-  const visibleLocations=focusedMeetingPointId?locations.filter(p=>p.id===focusedMeetingPointId):locations.filter(p=>p.locationType!=='rail-station'||document.getElementById('showRailMeetingPoints').checked||p.id===selectedMeetingPointId);
+  const visibleLocations=focusedMeetingPointId?locations.filter(p=>p.id===focusedMeetingPointId):locations.filter(p=>p.locationType!=='rail-station'||document.getElementById('showRailMeetingPoints').checked||p.id===selectedMeetingPointId||map.pairedSites?.has(p.id));
   const active = new Set(visibleLocations.map(location => location.id));
   for(const layer of [boundaryLayer,centerMarker])if(layer){if(focusedMeetingPointId)map.removeLayer(layer);else if(!map.hasLayer(layer))layer.addTo(map);}
 
@@ -472,9 +477,9 @@ function syncMarkers() {
       marker.setTooltipContent(escapeHtml(tooltip));
     }
     if(location.locationType==='rail-station'){
-      marker.setZIndexOffset?.(pick ? 2200 : 0);
       marker.getElement?.()?.setAttribute('aria-label',tooltip);
     }
+    marker.setZIndexOffset?.(map.pairedSites?.has(location.id)?4100:pick?2200:0);
   }
 }
 
@@ -919,7 +924,7 @@ function exitSelection(){
 
 function handleSelectionEscape(event){
   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.repeat)return;
-  if (event.target?.closest?.('.convention-navigation, #roster dialog')) return;
+  if (document.querySelector?.('dialog.meeting-print[open]')||event.target?.closest?.('.convention-navigation, #roster dialog')) return;
   if(els.loginModal.classList.contains('open')){
     event.preventDefault();closeLogin();els.loginButton.focus();return;
   }
@@ -1130,10 +1135,23 @@ document.getElementById('directoryHostingLink').addEventListener('click',event=>
 });
 document.addEventListener('click',event=>{
  const stop=event.target.closest('[data-stop-map]');
- if(stop)focusMeetingPoint(stop.dataset.stopMap);
+ if(stop){
+  focusMeetingPoint(stop.dataset.stopMap);
+  if(stop.dataset.stopHome)locationUi?.select(stop.dataset.stopHome,true);
+ }
 });
 document.getElementById('schedulePrint').addEventListener('click',()=>{
- if(viewPlan)printSchedule(document,hostingReport(viewPlan,hostingData()),dateLabel);
+ if(!publicReady)return toast('Wait for meeting points and hall pins to load.',true);
+ if(viewPlan){const data=hostingData();printSchedule(document,hostingReport(viewPlan,data),dateLabel,data);}
+});
+document.getElementById('locationMaps').addEventListener('click',()=>{
+ try{
+  const data=hostingData();
+  if(!data.ready)throw Error('Wait for meeting points and hall pins to load.');
+  const options={maps:true,siteId:focusedMeetingPointId};
+  if(viewPlan)printSchedule(document,hostingReport(viewPlan,data),dateLabel,data,options);
+  else openPrintPreview(document,currentAssignmentReport(),data,dateLabel,null,options);
+ }catch(error){toast(error.message,true);}
 });
 document.getElementById('scheduleExcel').addEventListener('click',()=>{
  if(!viewPlan)return;
@@ -1143,7 +1161,19 @@ document.getElementById('scheduleExcel').addEventListener('click',()=>{
  a.download='Denver_2027_Meeting_Schedule.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 });
 parkingUi=mountNearbyParking({root:document.getElementById('nearbyParking'),map,toggle:document.getElementById('showNearbyParking')});
-locationUi=initCongregationLocations({map,congregations:CONGREGATIONS,source:CONGREGATION_SOURCE,getLocations:()=>locations,getAddressPoints:()=>[...locations,...HOME_POINTS],resolveHome,saveLanguage,getProfile:id=>addressProfiles.get(id),getAssignment:assignmentFor,getSchedule:scheduleFor,scheduleMarkup,getStatuses:()=>publicLocationData,isReady:()=>publicReady,isApproved:approvedDestination,isAdmin,openLogin,refresh:renderAll,getVisible:()=>filteredCongregations({forMap:true}),mapSelect:selectFromMap,getSelected:()=>selectedCongregations,onCongregationSelected:id=>{selectionRevision++;serviceDayFocus=id;renderServiceDays();},getMeetingPoint:()=>selectedMeetingPointId,getFocusedMeetingPoint:()=>focusedMeetingPointId,clearMeetingFocus,driveState,canAssignTravel,travelOverrideEnabled,setTravelOverride,mapTravelState,loadDrives,saveAddress,saveAssignment,unassignCongregation,escapeHtml,toast,selectMeetingPoint});
+const pairPanel=document.getElementById('pairSpotlight');
+pairPanel.addEventListener('click',e=>{if(e.target.closest('[data-end-pair]'))exitSelection();});
+function highlightPair(c,home,stops){
+ showPair(pairPanel,c,home,stops,escapeHtml);
+ if(!map)return;
+ const ids=stops.map(s=>s.id);
+ const previous=[...(map.pairedSites?.keys()||[])];
+ map.getContainer().classList.toggle('pair-view',Boolean(c));
+ if(ids.length===previous.length&&ids.every((id,i)=>id===previous[i]))return;
+ map.pairedSites=new Map(ids.map((id,i)=>[id,i+1]));
+ syncMarkers();
+}
+locationUi=initCongregationLocations({map,highlightPair,congregations:CONGREGATIONS,source:CONGREGATION_SOURCE,getLocations:()=>locations,getAddressPoints:()=>[...locations,...HOME_POINTS],resolveHome,saveLanguage,getProfile:id=>addressProfiles.get(id),getAssignment:assignmentFor,getSchedule:scheduleFor,scheduleMarkup,getStatuses:()=>publicLocationData,isReady:()=>publicReady,isApproved:approvedDestination,isAdmin,openLogin,refresh:renderAll,getVisible:()=>filteredCongregations({forMap:true}),mapSelect:selectFromMap,getSelected:()=>selectedCongregations,onCongregationSelected:id=>{selectionRevision++;serviceDayFocus=id;renderServiceDays();},getMeetingPoint:()=>selectedMeetingPointId,getFocusedMeetingPoint:()=>focusedMeetingPointId,clearMeetingFocus,driveState,canAssignTravel,travelOverrideEnabled,setTravelOverride,mapTravelState,loadDrives,saveAddress,saveAssignment,unassignCongregation,escapeHtml,toast,selectMeetingPoint});
 // Capture Escape before Leaflet consumes it while the map has keyboard focus.
 document.addEventListener('keydown',handleSelectionEscape,true);
 populateMeetingPointOptions();
@@ -1268,7 +1298,7 @@ document.getElementById('exportAssignmentPdf').addEventListener('click',async()=
     pdfExportBusy=true;updateReportExportButtons();button.textContent='Preparing PDF…';
     await printAssignmentReport(report);
     toast('Report opened. Choose Save as PDF in the print dialog; the report also has a Print / Save PDF button.');
-  }catch(error){toast('PDF report could not open: '+error.message,true);}finally{pdfExportBusy=false;updateReportExportButtons();button.textContent='Print / Save PDF';}
+  }catch(error){toast('PDF report could not open: '+error.message,true);}finally{pdfExportBusy=false;updateReportExportButtons();button.textContent=document.getElementById('schedulePrint').hidden?'Print / Save PDF':'Manual map PDF';}
 });
 
 

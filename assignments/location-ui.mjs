@@ -1,3 +1,4 @@
+import {focusPair,destinations} from './meeting-focus.mjs';
 import {validPoint,suggestionsFor,groupHomes,nearbyAddresses} from './location-model.mjs?v=daily-hosting-20261120-1';
 import {resolveAddressPin} from './address-pin.mjs?v=address-help-20261114-1';
 import {showLanguage} from './congregation-language.mjs';
@@ -15,6 +16,7 @@ export function initCongregationLocations(ctx){
   const {map,congregations,source,resolveHome,isAdmin,escapeHtml:esc}=ctx,$=id=>document.getElementById(id);
   const labels={mapped:'Address mapped',missing:'Missing address','pin-needed':'Address needs map pin',review:'Address needs review'};
   const homesLayer=map?L.layerGroup().addTo(map):null,linesLayer=map?L.layerGroup().addTo(map):null;
+  let pairedId='';
   let selectedId='',draftPoint='',savedPoint='',savingAssignment=false,editor=null,editorMap,editorMarker,lookupAbort,lookupSequence=0,editorSaving=false,lookupTimer,lookupTask=null,pinSource='',nearbyAbort,nearbySequence=0;
   $('directorySource').textContent=`${source.spreadsheetCount} congregations from ${source.file} · ${source.retainedCount} existing entries retained · ${congregations.length} total.`;
   const congregationById=id=>congregations.find(c=>c.id===id);
@@ -39,26 +41,39 @@ export function initCongregationLocations(ctx){
     });
   }
   function selectionChanged(id,checked){
+    if(checked)pairedId=id;
+    else if(pairedId===id)pairedId=selectedId===id?'':selectedId;
     render();
-    if(!checked)return;
-    const c=congregationById(id),home=c&&resolveHome(c);
-    focusMapPoint(map,home?.point);
+    if(checked)fitPair(id);
   }
   const stopsFor=id=>ctx.getSchedule?.(id)||[];
   const assignedAt=(c,id)=>ctx.getAssignment(c.id)?.meetingPointId===id||stopsFor(c.id).some(g=>g.meetingPointId===id);
+  function targets(id){
+    return destinations(stopsFor(id),ctx.getAssignment(id),ctx.getLocations(),ctx.getFocusedMeetingPoint?.());
+  }
+  function fitPair(id){
+    const c=congregationById(id),home=c&&resolveHome(c);
+    const paired=ctx.highlightPair&&focusPair(map,home?.point,targets(id));
+    if(!paired)focusMapPoint(map,home?.point);
+    return paired;
+  }
   function renderHomes(){
+    const filter=ctx.getFocusedMeetingPoint?.();
+    if(filter&&pairedId&&!targets(pairedId).length)pairedId='';
+    const current=congregationById(pairedId);
+    ctx.highlightPair?.(current,current&&resolveHome(current),current?targets(pairedId):[]);
     if(!homesLayer)return;
     homesLayer.clearLayers();
     const selectedIds=ctx.getSelected(),meeting=ctx.getMeetingPoint(),focus=ctx.getFocusedMeetingPoint?.();
     const visible=new Map((focus?congregations.filter(c=>assignedAt(c,focus)):ctx.getVisible()).map(c=>[c.id,c]));
     if(!focus)for(const c of congregations)if(c.id===selectedId||selectedIds.has(c.id)||(meeting&&assignedAt(c,meeting)))visible.set(c.id,c);
     for(const group of groupHomes([...visible.values()],resolveHome)){
-      const active=group.congregations.some(c=>c.id===selectedId),checked=group.congregations.filter(c=>selectedIds.has(c.id)).length;
+      const paired=group.congregations.some(c=>c.id===pairedId),active=group.congregations.some(c=>c.id===selectedId),checked=group.congregations.filter(c=>selectedIds.has(c.id)).length;
       const assigned=group.congregations.filter(c=>ctx.getAssignment(c.id)?.meetingPointId||stopsFor(c.id).length).length;
       const assignedHere=group.congregations.filter(c=>meeting&&assignedAt(c,meeting)).length;
       const over=false;
-      const icon=L.divIcon({className:'',html:`<div class="congregation-pin${active?' active':''}${checked?' checked':''}${assigned?' assigned':''}${assignedHere?' saved-here':''}${over?' over-limit':''}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><b>${group.congregations.length}</b>${checked||active?`<span class="selection-badge">${checked>1?checked+' selected':'Selected'}</span>`:''}${assigned?`<span class="assigned-badge" title="${assigned} of ${group.congregations.length} assigned">✓${assigned}${assigned<group.congregations.length?'/'+group.congregations.length:''}</span>`:''}</div>`,iconSize:[46,28],iconAnchor:[-8,14]});
-      const marker=L.marker([group.lat,group.lng],{icon,zIndexOffset:active||checked?1100:600,title:group.congregations.map(c=>c.name).join('; ')}).addTo(homesLayer);
+      const icon=L.divIcon({className:paired?'pair-home':'',html:`<div class="congregation-pin${active?' active':''}${checked?' checked':''}${assigned?' assigned':''}${assignedHere?' saved-here':''}${over?' over-limit':''}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><b>${group.congregations.length}</b>${checked||active?`<span class="selection-badge">${checked>1?checked+' selected':'Selected'}</span>`:''}${assigned?`<span class="assigned-badge" title="${assigned} of ${group.congregations.length} assigned">✓${assigned}${assigned<group.congregations.length?'/'+group.congregations.length:''}</span>`:''}</div>`,iconSize:[46,28],iconAnchor:[-8,14]});
+      const marker=L.marker([group.lat,group.lng],{icon,zIndexOffset:paired?4200:active||checked?1100:600,title:group.congregations.map(c=>c.name).join('; ')}).addTo(homesLayer);
       const popup=document.createElement('div');popup.className='home-popup';popup.innerHTML=`<strong>${group.congregations.length} congregation${group.congregations.length===1?'':'s'}</strong><p>${esc(group.address)}</p>`;
       for(const c of group.congregations){
         const assignment=ctx.getAssignment(c.id),destination=ctx.getLocations().find(p=>p.id===assignment?.meetingPointId);
@@ -67,8 +82,8 @@ export function initCongregationLocations(ctx){
         const button=document.createElement('button');button.type='button';button.className='home-popup-choice';button.textContent=(selectedIds.has(c.id)||c.id===selectedId?'Selected — ':'')+assignedLabel+c.name;button.addEventListener('click',()=>{select(c.id,true,true);map.closePopup();});popup.append(button);
       }
       marker.bindPopup(popup,{maxHeight:300,maxWidth:310});
-      const tooltipCongregations=!focus&&(active||checked)?group.congregations.filter(c=>c.id===selectedId||selectedIds.has(c.id)):group.congregations;
-      marker.bindTooltip(esc(tooltipCongregations.map(c=>c.name).join(' · ')),{direction:'right',permanent:Boolean(focus||active||checked),className:active||checked?'selected-congregation-label':focus?'focused-congregation-label':''});
+      const tooltipCongregations=paired?group.congregations.filter(c=>c.id===pairedId):!focus&&(active||checked)?group.congregations.filter(c=>c.id===selectedId||selectedIds.has(c.id)):group.congregations;
+      marker.bindTooltip(esc(tooltipCongregations.map(c=>c.name).join(' · ')),{direction:paired?'top':'right',offset:paired?[26,-21]:[0,0],permanent:Boolean(paired||(!pairedId&&(focus||active||checked))),className:active||checked?'selected-congregation-label':focus?'focused-congregation-label':''});
       marker.on('click',()=>{
         if(group.congregations.length===1)select(group.congregations[0].id,true,true);
         else focusMapPoint(map,group);
@@ -78,14 +93,15 @@ export function initCongregationLocations(ctx){
   function selected(){return congregationById(selectedId);}
   function select(id,pan=false,fromMap=false){
     if(!congregationById(id))return;
-    selectedId=id;ctx.onCongregationSelected?.(id);savedPoint=ctx.getAssignment(id)?.meetingPointId||'';draftPoint=savedPoint;
+    pairedId=id;selectedId=id;ctx.onCongregationSelected?.(id);savedPoint=ctx.getAssignment(id)?.meetingPointId||'';draftPoint=savedPoint;
     if(fromMap)ctx.mapSelect?.(id);
     render();if(draftPoint)void ctx.loadDrives(draftPoint);
-    const home=resolveHome(selected());if(pan)focusMapPoint(map,home.point);
-    if(!fromMap)$('congregationDetail').scrollIntoView({behavior:'smooth',block:'nearest'});
+    const paired=pan&&fitPair(id);
+    if(paired&&!fromMap)$('map').scrollIntoView({behavior:'smooth',block:'center'});
+    else if(!fromMap)$('congregationDetail').scrollIntoView({behavior:'smooth',block:'nearest'});
   }
   function clearSelection(){
-    selectedId='';draftPoint='';savedPoint='';
+    pairedId='';selectedId='';draftPoint='';savedPoint='';
     ctx.onCongregationSelected?.('');
     map?.closePopup?.();map?.closeTooltip?.();
     render();
@@ -164,6 +180,23 @@ export function initCongregationLocations(ctx){
   function drawLines(){
     if(!linesLayer)return;linesLayer.clearLayers();
     const focus=ctx.getFocusedMeetingPoint?.();
+    const paired=congregationById(pairedId);
+    if(paired&&ctx.highlightPair){
+      const origin=resolveHome(paired).point;
+      const stops=targets(pairedId);
+      if(origin)for(const {site} of stops){
+        if(!site||!validPoint(site.lat,site.lng))continue;
+        const endpoints=[[origin.lat,origin.lng],[site.lat,site.lng]];
+        L.polyline(endpoints,{color:'#fff',weight:8,opacity:.95,interactive:false}).addTo(linesLayer);
+        L.polyline(endpoints,{color:'#0759c3',weight:4,opacity:1,interactive:false}).addTo(linesLayer);
+      }
+      if(stops.length){
+        const draft=ctx.getLocations().find(p=>p.id===draftPoint);
+        if(pairedId===selectedId&&origin&&draft&&draftPoint!==savedPoint&&!stops.some(s=>s.id===draftPoint))
+          L.polyline([[origin.lat,origin.lng],[draft.lat,draft.lng]],{color:'#176eb5',weight:3,dashArray:'5 5'}).addTo(linesLayer).bindTooltip('Unsaved choice');
+        return;
+      }
+    }
     if(focus){
       const meeting=ctx.getLocations().find(p=>p.id===focus);
       if(meeting&&validPoint(meeting.lat,meeting.lng)){
