@@ -9,7 +9,7 @@ import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-contro
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-20261216';
 const uid=()=>crypto.randomUUID();
-export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=650,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{},onPicks=()=>{},focusRail=()=>{},retryRoutes=()=>{}}={}){
+export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=650,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{},onPicks=()=>{},onRosterChange=()=>{},focusRail=()=>{},retryRoutes=()=>{}}={}){
  let plan=defaultHostingPlan(),data={congregations:[],locations:[],centers:[],assignments:[],ready:false},selectedDay=SERVICE_DATES[0],profileId='',preview=null,report=null,active=null,records=[],canRead=false,canWrite=false,fresh=false,supported=false,busy=false,generation=0,deleteId='',dirty=false;
  let staffingId='';
  let owner=initialOwner,drafts=hostingDraftStore(storage,owner),resumeId='',timer=null,writing=null,sharedError='',localMessage='',savedLocally=false,editedHere=false,editingShared=false;
@@ -35,6 +35,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  <p>Create a separate proposal from the open plan’s daily totals, in groups of 50. Copy the four import columns without headings. Use days 1–7 in date order, meeting IDs or AH, DCC and R1–R6, then lead ID and optional partner ID. The two large venues allow five groups apiece. Only Wednesday and Thursday allow visiting hosts. Review the draft before saving.</p>
  <label>Schedule rows<textarea data-plan-rows rows="5" maxlength="160000" style="width:100%" placeholder="Day   Venue   Lead   Partner"></textarea></label>
  <button type="button" class="btn outline" data-action="paste-schedule">Open as new proposal</button><p data-paste-status role="status"></p></details><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
+ const waiting='Waiting for current meeting approvals and congregation addresses.';
  const $=s=>root.querySelector(s),say=s=>{$('[data-hp-status]').textContent=s;};
  mountMeetingListToggle($('[data-hp-days-toggle]'),$('#expectedDelegatesDetails'),{storage,key:'denver2027.assignments.expected-delegates',expandedLabel:'Minimize',collapsedLabel:'Expand'});
  const textCount=n=>n===null?'Not entered':n;
@@ -82,6 +83,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  }).join('')+'</tbody></table></div>';}
  function renderDay(redrawStaff=true){
   $('[data-proposal]').innerHTML=scheduleSummary(report,dateLabel);
+  onRosterChange();
   $('[data-hp-day]').value=selectedDay;$('[data-hp-day-title]').textContent='Hosting plan · '+dateLabel(selectedDay)+(timing(selectedDay)?' · '+timing(selectedDay):'');
   const day=report.days.find(day=>day.date===selectedDay),rows=day.rows;
   $('[data-hp-slots]').innerHTML=rows.length?slotTable(rows):day.forCongregations===0 && !day.issues.length?'<p class="hp-empty">No congregation hosting slots are needed for this day.</p>':'<p class="hp-empty">No hosting slots for this day yet. Enter demand, then review suggestions or add a host manually.</p>';
@@ -380,8 +382,9 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  clock.addEventListener('pagehide',flush);
  root.ownerDocument.addEventListener('visibilitychange',()=>{if(root.ownerDocument.hidden)flush();});
  return {getPlan:()=>structuredClone(plan),getReport:()=>report,loadPlan:load,
+  getRosterPlans:()=>canRead&&fresh?records.map(({id,plan})=>({id,plan:structuredClone(plan)})):[],
   applyScenarioPlan(value){if(busy)throw Error('Wait for the current save to finish.');openPlan(value);markEdited();controls();say('Scenario opened as a new device draft.');},
-  setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();schedule();if(!data.ready)say('Waiting for current meeting approvals and congregation addresses.');}},
+  setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();schedule();if(!data.ready)say(waiting);else if($('[data-hp-status]').textContent===waiting)say('');}},
   setShared({items=[],read=false,write=false,current=false,enabled=false,reset=false,note='',accountId=owner}={}){
    if(reset||accountId!==owner||(!read&&canRead)){
     generation++;busy=false;stopSync();pendingLoad=null;$('[data-hp-confirm]').replaceChildren();
@@ -393,7 +396,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    }
    const reconnected=!fresh && current;
    records=items;canRead=read;canWrite=write;fresh=current;supported=enabled;
-   if(reconnected)sharedError='';reconcileShared();savedList();if(note)say(note);
+   if(reconnected)sharedError='';reconcileShared();savedList();onRosterChange();if(note)say(note);
   }
  };
 }

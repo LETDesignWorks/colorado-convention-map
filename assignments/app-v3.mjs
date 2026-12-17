@@ -5,8 +5,8 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {mountRoster} from './roster-ui.mjs?v=20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=rail-20261216c';
+import {mountRoster} from './roster-ui.mjs?v=20261217b';
+import {initHostingPlanner} from './hosting-app.mjs?v=roster-20261217b';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -1090,12 +1090,12 @@ try {
   auth = getAuth(app);
   db = getFirestore(app);
   await setPersistence(auth, browserLocalPersistence);
-  hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,onPicks:updateRailPicks,focusRail,retryRoutes:()=>refreshRoutes(true),prepareRoutes:async()=>{await refreshRoutes();return c=>({...c,name:withBand(withDrive(c))});},showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
+  hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,onRosterChange:()=>rosterUi?.refresh(),onPicks:updateRailPicks,focusRail,retryRoutes:()=>refreshRoutes(true),prepareRoutes:async()=>{await refreshRoutes();return c=>({...c,name:withBand(withDrive(c))});},showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
   // This record type has no delegated access section in Firestore. The public
   // halls feed, local drafts and hosting reports never receive private fields.
   const privateRef=doc(db,'reviews','private-congregation-directory-v1');
   const authorized=uid=>Boolean(uid&&isOwner()&&uid===auth.currentUser?.uid);
-  rosterUi=mountRoster({root:document.getElementById('roster'),esc:escapeHtml,getData:hostingData,getPlan:()=>hostingPlanner.getPlan(),authorized,
+  rosterUi=mountRoster({root:document.getElementById('roster'),esc:escapeHtml,getData:hostingData,getPlan:()=>hostingPlanner.getPlan(),getShared:()=>hostingPlanner.getRosterPlans(),authorized,
     read:async()=> (await getDocFromServer(privateRef)).data(),
     save:(uid,payload,revision)=>runTransaction(db,async tx=>{
       if(!authorized(uid))throw Error('Sign in with the main account.');
@@ -1104,7 +1104,6 @@ try {
       tx.set(privateRef,{...payload,updatedAt:serverTimestamp()});
     })
   });
-  new MutationObserver(rosterUi.refresh).observe(document.querySelector('#dailyHosting [data-proposal]'),{childList:true});
   if (location.hash === '#roster') jumpToAssignmentTool('roster');
   if (location.hash === '#dailyHosting') jumpToAssignmentTool('dailyHosting');
   registerScenarioContext('assignments',{

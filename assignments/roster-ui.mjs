@@ -2,13 +2,14 @@ import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE} from './
 import {roleLabel,knownPublishers} from './publisher-planning.mjs';
 import {workbookBytes} from './excel-export.mjs?v=assigned-travel-20261115-1';
 
-export function mountRoster({root,esc,getData,getPlan,read,save,authorized}){
+export function mountRoster({root,esc,getData,getPlan,getShared,read,save,authorized}){
  const $=q=>root.querySelector(q);
  root.innerHTML=`<details><summary><span>Congregation roster &amp; contacts</span> <small data-count></small></summary>
  <div class="roster-content">
- <p>Choose a name for hall details and service groups. Dates reflect the open <a href="#dailyHosting">daily hosting plan</a>. Confirm availability before relying on a group.</p>
+ <p>Choose a name for hall details and service groups. You can compare schedules and export a roster here without changing your <a href="#dailyHosting">daily hosting plan</a>.</p>
  <div class="roster-tools"><label>Find a congregation<input type="search" placeholder="Name, number or language" autocomplete="off"></label>
- <label>Show<select><option value="">All congregations</option><option value="invited">Invited</option><option value="volunteer-only">Volunteer only</option><option value="scheduled">In the open plan</option><option value="waiting">Invited without a group</option><option value="missing">Publisher count pending</option></select></label>
+ <label>Show<select><option value="">All congregations</option><option value="invited">Invited</option><option value="volunteer-only">Volunteer only</option><option value="scheduled">In this schedule</option><option value="waiting">Invited without a group</option><option value="missing">Publisher count pending</option></select></label>
+ <label hidden data-schedules>Schedule to view<select data-source><option value="">Current planner</option></select></label>
  <button type="button" class="btn outline" data-export>Export full roster to Excel</button></div>
  <p data-open></p><p data-access role="status"></p>
  <details data-private hidden><summary>Update private contacts</summary>
@@ -19,7 +20,7 @@ export function mountRoster({root,esc,getData,getPlan,read,save,authorized}){
  <div class="roster-pager"><span data-results role="status"></span><button type="button" class="btn outline" data-prev>Previous</button><button type="button" class="btn outline" data-next>Next</button></div>
  <div class="roster-grid" data-list></div></div></details>
  <dialog aria-labelledby="roster-name"><form method="dialog"><button class="btn outline" autofocus>Close</button></form><div data-card></div></dialog>`;
- const box=$('details'),dialog=$('dialog'),card=$('[data-card]'),search=$('input[type=search]'),filter=$('select');
+ const box=$('details'),dialog=$('dialog'),card=$('[data-card]'),search=$('input[type=search]'),filter=$('select'),source=$('[data-source]');
  const file=$('input[type=file]'),paste=$('textarea'),note=$('[data-import-note]'),commit=$('[data-save]'),access=$('[data-access]');
  let rows=[],plan,offset=0,owner='',serial=0,revision=null,contacts=new Map(),pending=null,active='',timer;
  const size=20,valid=()=>owner&&authorized(owner);
@@ -48,11 +49,15 @@ export function mountRoster({root,esc,getData,getPlan,read,save,authorized}){
   <dl>${pair('Publishers',count(c))}${pair('Home hall',c.home?.address)}${pair('Drive from CCC',c.centerDrive||'Check route')}</dl>
   <section class="private-info"><h3>Congregation contacts</h3>
   ${p?'<dl>'+mail('Congregation',p.distribution)+mail('Coordinator',p.coordinator)+mail('Secretary',p.secretary)+pair('Circuit',p.circuit)+pair('Circuit overseer',p.overseer)+pair('Elders',p.elders)+pair('Ministerial servants',p.servants)+'</dl>':'<p>'+esc(!c.number?'No match in the workbook.':access.textContent)+'</p>'}</section>
-  <h3>Open plan · ${esc(plan?.name||'Daily hosting')}</h3>
+  <h3>Schedule · ${esc(plan?.name||'Daily hosting')}</h3>
   ${c.groups.map(g=>'<p><strong>'+esc(g.date+' · '+g.role)+'</strong><br>'+esc(g.place)+(g.partners?'<br>With '+esc(g.partners):'')+'</p>').join('')||'<p>No groups in this plan.</p>'}`;
  }
  function refresh(){
-  const data=getData();plan=getPlan();rows=rosterRows(data,plan);
+  const data=getData(),shared=getShared(),selected=shared.find(r=>r.id===source.value);
+  const options='<option value="">Current planner</option>'+shared.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.plan.name)+'</option>').join('');
+  if(source.innerHTML!==options){source.innerHTML=options;source.value=selected?.id||'';}
+  $('[data-schedules]').hidden=!shared.length;
+  plan=selected?.plan||getPlan();rows=rosterRows(data,plan);
   $('[data-count]').textContent=rows.length+' total · '+rows.filter(c=>c.planningRole==='volunteer-only').length+' volunteer only';
   $('[data-open]').textContent=(plan?.name||'Open plan')+' · '+rows.filter(c=>c.groups.length).length+' congregations in '+(plan?.slots?.length||0)+' groups';
   if(box.open)list();
@@ -67,6 +72,7 @@ export function mountRoster({root,esc,getData,getPlan,read,save,authorized}){
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-roster-id]');if(button)show(button.dataset.rosterId);
  });
+ source.onchange=()=>{offset=0;refresh();};
  box.addEventListener('toggle',()=>{if(box.open)refresh();});
  for(const el of [search,filter])el.addEventListener('input',()=>{offset=0;list();});
  $('[data-next]').onclick=()=>{offset+=size;list();};
@@ -105,6 +111,7 @@ export function mountRoster({root,esc,getData,getPlan,read,save,authorized}){
   finally{commit.disabled=false;}
  };
  async function setOwner(uid,saved=false){
+  if(owner!==uid)source.value='';
   const token=++serial;owner=uid;contacts.clear();revision=null;clearImport();
   $('[data-private]').hidden=true;$('[data-private]').open=false;
   card.replaceChildren();if(dialog.open)dialog.close();active='';

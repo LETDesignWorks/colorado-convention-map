@@ -1,13 +1,13 @@
 import {collection,query,where,onSnapshot,doc,setDoc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import {observeSiteAccess,canView,canEdit,isOwner} from '../assets/site-access.mjs?v=access-20261114-1';
 import {HOSTING_TYPE,hostingPayload,readHostingRecord,hostingRevision,hostingSheets,dailyHostingCoverageSheet} from './hosting-model.mjs?v=rail-20261216c';
-import {mountHostingPlanner} from './hosting-ui.mjs?v=rail-20261216c';
+import {mountHostingPlanner} from './hosting-ui.mjs?v=roster-20261217b';
 import {workbookBytes} from './excel-export.mjs?v=assigned-travel-20261115-1';
-export function initHostingPlanner({root,auth,db,getData,showMeeting,showCongregation,onPicks,focusRail,retryRoutes,prepareRoutes}){
+export function initHostingPlanner({root,auth,db,getData,onRosterChange,showMeeting,showCongregation,onPicks,focusRail,retryRoutes,prepareRoutes}){
  let generation=0,stop=null,fresh=false,supported=false;const storage=()=>{try{return localStorage;}catch{return null;}};
  const download=(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
  function check(token){if(token!==generation||!canEdit('assignments')||!supported||!fresh||!getData().ready)throw Error('Current shared data and Congregation Assignments edit access are required.');}
- const ui=mountHostingPlanner(root,{storage:storage(),initialOwner:auth.currentUser?.uid||'',showMeeting,showCongregation,onPicks,focusRail,retryRoutes,
+ const ui=mountHostingPlanner(root,{onRosterChange,storage:storage(),initialOwner:auth.currentUser?.uid||'',showMeeting,showCongregation,onPicks,focusRail,retryRoutes,
   exportExcel:(plan,data)=>download(workbookBytes(hostingSheets(plan,data)),'Denver-2027-Daily-Field-Service-Hosting.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
   exportJson:plan=>download(JSON.stringify(plan,null,2),'Denver-2027-Daily-Hosting-Backup.json','application/json'),
   importJson:()=>new Promise((resolve,reject)=>{const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.hidden=true;document.body.append(input);input.addEventListener('cancel',()=>{input.remove();resolve(null);},{once:true});input.addEventListener('change',async()=>{try{const file=input.files?.[0];if(!file){resolve(null);return;}if(file.size>900000)throw Error('Choose a hosting backup smaller than 900 KB.');resolve(JSON.parse(await file.text()));}catch(error){reject(Error('Could not import this hosting backup: '+error.message));}finally{input.remove();}},{once:true});input.click();}),
@@ -28,5 +28,5 @@ export function initHostingPlanner({root,auth,db,getData,showMeeting,showCongreg
    const items=snapshot.docs.map(d=>readHostingRecord({...d.data(),id:d.id})).filter(Boolean).sort((a,b)=>a.plan.name.localeCompare(b.plan.name));ui.setShared({items,read:true,write:canEdit('assignments'),enabled:supported,current:fresh});
   },()=>{if(token!==generation)return;fresh=false;ui.setShared({reset:true,read:canView('assignments'),write:canEdit('assignments'),enabled:supported,note:'Shared hosting plans could not load. Your device draft and exports are available; reconnect or refresh to retry.'});});
  });
- return {prepareRoutes,update:()=>ui.setData(getData()),getPlan:()=>ui.getPlan(),getCoverageSheet:()=>dailyHostingCoverageSheet(ui.getReport()),applyScenarioPlan:plan=>ui.applyScenarioPlan(plan)};
+ return {prepareRoutes,getRosterPlans:ui.getRosterPlans,update:()=>ui.setData(getData()),getPlan:()=>ui.getPlan(),getCoverageSheet:()=>dailyHostingCoverageSheet(ui.getReport()),applyScenarioPlan:plan=>ui.applyScenarioPlan(plan)};
 }

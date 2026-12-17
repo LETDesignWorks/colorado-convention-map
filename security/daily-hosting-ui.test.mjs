@@ -8,6 +8,16 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve
 const p=(id,lat)=>({id,name:id,lat,lng:-104.99,address:id+' Street',busStatus:'approved'});
 const data=()=>({ready:true,centers:[p('ccc',39.74),p('dtc',39.62)],locations:[p('Central-hall',39.745),p('South-hall',39.621),{...p('Conditional-hall',39.74),busStatus:'conditional'}],congregations:[{id:'central',name:'Central Congregation',home:{address:'Central home',point:p('home',39.744),status:'mapped'}},{id:'south',name:'South Congregation',home:{address:'South home',point:p('home',39.622),status:'mapped'}},{id:'visiting',name:'Visiting Congregation',home:{address:'Far home',point:p('home',40.8),status:'mapped'}},{id:'missing',name:'Address Needed',home:{address:'',point:null,status:'missing'}}],assignments:[]});
 function setup(extra={}){const dom=new JSDOM('<section id="host"></section>',{url:'https://planner.test'}),root=dom.window.document.getElementById('host'),saved=new Map();const ui=mountHostingPlanner(root,{storage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},saveShared:async()=>({id:'saved',revision:1}),deleteShared:async()=>{},exportExcel:()=>{},exportJson:()=>{},importJson:async()=>null,...extra});const source=data();ui.setData(source);const $=s=>root.querySelector(s),click=s=>$(s).click(),change=(s,v)=>{const el=$(s);el.value=v;el.dispatchEvent(new dom.window.Event('change',{bubbles:true}));},check=(s,v)=>{const el=$(s);el.checked=v;el.dispatchEvent(new dom.window.Event('change',{bubbles:true}));};const demand=(total=100,dtc=50)=>{change('[data-date="2027-05-23"] [data-day-field="total"]',String(total));change('[data-date="2027-05-23"] [data-day-field="dtc"]',String(dtc));};return {dom,root,ui,source,$,click,change,check,demand,saved};}
+test('roster previews use independent copies and clear on access changes, connection notices clear on recovery',()=>{
+ const a=setup();
+ a.ui.setData({...a.source,ready:false});assert.match(a.$('[data-hp-status]').textContent,/Waiting/);
+ a.ui.setData(a.source);assert.doesNotMatch(a.$('[data-hp-status]').textContent,/Waiting/);
+ const record={id:'shared',plan:{...defaultHostingPlan(),name:'Preview'},revision:1};
+ a.ui.setShared({items:[record],read:true,current:true,enabled:true});
+ const [snapshot]=a.ui.getRosterPlans();assert.equal(snapshot.plan.name,'Preview');
+ snapshot.plan.name='Modified';assert.equal(record.plan.name,'Preview');assert.notEqual(a.ui.getPlan().name,'Preview');
+ a.ui.setShared({reset:true,read:false});assert.deepEqual(a.ui.getRosterPlans(),[]);
+});
 test('daily demand counts DTC within the total and does not turn blank totals into zero',()=>{
  const a=setup();assert.equal(a.ui.getReport().days[0].total,null);a.demand();assert.deepEqual(a.ui.getReport().days[0].demand,{ccc:50,dtc:50});a.change('[data-date="2027-05-23"] [data-day-field="dtc"]','120');assert.match(a.$('[data-hp-days]').textContent,/cannot exceed/);a.click('[data-action="suggest"]');assert.match(a.$('[data-hp-status]').textContent,/cannot exceed/);
 });
