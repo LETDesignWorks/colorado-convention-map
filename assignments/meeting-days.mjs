@@ -1,3 +1,4 @@
+import {panelUse} from './location-use.mjs';
 import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {knownPublishers} from './publisher-planning.mjs';
 import {railPick} from './rail-picks.mjs';
@@ -74,6 +75,7 @@ export function meetingPanel(location, report, manual, ready) {
   return '<header><div><span class="eyebrow">MEETING SCHEDULE</span><h2 id="meetingDayHeading">'+esc(location.name)+'</h2></div>'+
     '<button type="button" class="text-button" data-close-days>Close</button></header>'+
     (place?'<p>'+esc(place)+'</p>':'')+
+    panelUse(report?.use?.byId.get(String(location.id)))+
     (report?'<p class="md-plan">'+esc(report.plan.name)+'</p>':'')+
     (!ready?'<p>Checking assignments…</p>':'')+
     (days.length || extra.length ? '<p>Planned counts include roster estimates and proposed partners. Confirm attendance and dates. On-call help is separate.</p>':

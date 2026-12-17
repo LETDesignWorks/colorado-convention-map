@@ -21,6 +21,7 @@
 <script type="module" src="../assets/site-navigation.mjs?v=quick-20261211"></script>
 <link rel="stylesheet" href="../assets/travel-register.css?v=suitability-20261115-1"><link rel="stylesheet" href="meeting-maps.css?v=maps-20261217a"/>
 <link rel="stylesheet" href="meeting-teams.css?v=teams-20261217a"/>
+<link rel="stylesheet" href="location-use.css?v=use-20261217a"/>
 </head>
 <body>
 <div class="app">
@@ -45,6 +46,7 @@
   <a href="#map">Map</a>
   <a href="#directory">Find a congregation</a>
   <a href="#dailyHosting">Daily hosting</a>
+  <a href="#locationUse">Location use</a>
   <a href="#roster">Roster &amp; contacts</a>
   <select id="assignmentTool" aria-label="More assignment tools">
     <option value="">More tools…</option>
@@ -109,6 +111,7 @@
       <div class="directory-tools">
         <div class="directory-schedule">
           <label hidden>Schedule on map &amp; in directory<select id="directorySchedule" aria-label="Directory schedule"></select></label>
+          <a id="useLink" href="#locationUse" hidden>Review location use</a>
           <div id="directoryScheduleInfo" role="status">Loading meeting assignments…</div>
           <a href="#dailyHosting" id="directoryHostingLink">Daily hosting</a>
         </div>
@@ -230,6 +233,7 @@
   </aside>
 </main>
 
+<section id="locationUse" tabindex="-1" aria-label="Meeting location use"><h2>Meeting location use</h2><p>Loading the daily schedule…</p></section>
 <div id="mapReportsNote" hidden>Publisher coverage and assignment progress below use the manual map. For daily groups and pending assignments, use the schedule reports above.</div>
 <section id="publisherCoverage" aria-label="Publisher coverage"></section>
 
@@ -293,7 +297,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=teamtotals-20261217"></script>
+<script type="module" src="app-v3.mjs?v=use-20261217a"></script>
 </body>
 </html>
 

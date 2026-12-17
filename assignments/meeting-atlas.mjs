@@ -63,7 +63,7 @@ export function atlasFor(report,data,label){
   if(!siteId)return;
   placed.add(id);
   if(!sites.has(siteId))sites.set(siteId,{id:siteId,name:site?.name||siteId,address:site?.address||'',pin:point(site),
-   gathering:manual?null:railPick(report.plan,siteId),entries:[]});
+   gathering:manual?null:railPick(report.plan,siteId),use:report.use?.byId.get(siteId),entries:[]});
   const c=byId.get(id),home=c?.home;
   const from=home?.status==='review'?null:point(home?.point),to=sites.get(siteId).pin;
   const key=from&&to?coord(from)+'>'+coord(to):'';

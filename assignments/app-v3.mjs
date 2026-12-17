@@ -1,3 +1,4 @@
+import {locationUse,useTag,renderUse} from './location-use.mjs';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
 import {publisherLabel,roleLabel} from './publisher-planning.mjs';
 import {mountTravelAreas} from './travel-areas-ui.mjs?v=replan-20261130-1';
@@ -5,9 +6,9 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {meetingPanel} from './meeting-days.mjs?v=teamtotals-20261217';
-import {mountRoster} from './roster-ui.mjs?v=teamtotals-20261217';
-import {initHostingPlanner} from './hosting-app.mjs?v=teamtotals-20261217';
+import {meetingPanel} from './meeting-days.mjs?v=use-20261217a';
+import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
+import {initHostingPlanner} from './hosting-app.mjs?v=use-20261217a';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -24,11 +25,11 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=teamtotals-20261217';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=use-20261217a';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=capacity-20261217a';
-import {printSchedule} from './rail-ui.mjs?v=teamtotals-20261217';
-import {workbookBytes} from './excel-export.mjs?v=capacity-20261217a';
+import {openPrintPreview} from './meeting-print.mjs?v=use-20261217a';
+import {printSchedule} from './rail-ui.mjs?v=use-20261217a';
+import {workbookBytes} from './excel-export.mjs?v=use-20261217a';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
 import {createServiceDaysEditor} from './service-days-ui.mjs';
@@ -55,7 +56,7 @@ import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, sugge
 import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=maps-20261217b';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
-import {downloadAssignmentWorkbook} from './excel-export.mjs?v=capacity-20261217a';
+import {downloadAssignmentWorkbook} from './excel-export.mjs?v=use-20261217a';
 import {centerRoutes,withBand} from './center-drives.mjs';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
@@ -656,6 +657,7 @@ function renderSelectedMeetingPoint(open = false) {
 }
 
 function renderMeetingPointList() {
+  const use=els.drawLocationUse?.();
   const search=clean(document.getElementById('meetingPointSearch').value).toLowerCase();
   const includeRail=document.getElementById('showRailMeetingList')?.checked!==false;
   const points = sortedLocations().filter(p=>(includeRail||p.locationType!=='rail-station')&&(!search||(p.name+' '+p.address+' '+(p.lines||[]).join(' ')).toLowerCase().includes(search)));
@@ -667,7 +669,7 @@ function renderMeetingPointList() {
       : (location.customLocation ? 'added' : '');
     return `<button class="meeting-point-row${location.id === selectedMeetingPointId ? ' active' : ''}" type="button" data-point="${escapeHtml(location.id)}">
       <span class="point-marker ${markerClass}">${escapeHtml(markerLabel(location))}</span>
-      <span><strong>${escapeHtml(location.name)}</strong><small>${escapeHtml(location.address || locationTypeLabel(location))}${approvedDestination(location)?' · Approved':' · Not approved for new assignments'}</small></span>
+      <span><strong>${escapeHtml(location.name)}</strong><small>${escapeHtml(location.address || locationTypeLabel(location))}${approvedDestination(location)?' · Approved':' · Not approved for new assignments'}</small>${use?.byId.has(location.id)?useTag(use.byId.get(location.id)):''}</span>
       <span class="point-count${count ? ' has-assignments' : ''}">${count}</span>
     </button>`;
   }).join('')||'<div class="empty-list">No meeting points match these filters.</div>';
@@ -1174,6 +1176,32 @@ document.addEventListener('click',event=>{
   if(stop.dataset.stopHome)locationUi?.select(stop.dataset.stopHome,true);
  }
 });
+const useRoot=document.getElementById('locationUse');
+let useKey='',useView=null;
+els.drawLocationUse=()=>{
+ const points=viewPlan && publicReady?locations.map(p=>withMeetingStatus(p.id,{...p,...publicLocationData.get(String(p.id)),id:String(p.id)})):[];
+ const key=JSON.stringify([viewPlan,publicReady,points.map(p=>[p.id,p.name,p.address,p.busStatus])]);
+ if(key===useKey)return useView;
+ useKey=key;
+ useView=publicReady ? locationUse(viewPlan,points) : null;
+ renderUse(useRoot,useView);
+ const link=document.getElementById('useLink');
+ link.hidden=!useView;
+ if(useView)link.textContent=(useView.unused+useView.partial)+' locations missing service dates · Review';
+ return useView;
+};
+useRoot.addEventListener('click',event=>{
+ const btn=event.target.closest('button');
+ if(!btn||!viewPlan||!publicReady)return;
+ if(btn.hasAttribute('data-use-site')){
+  if(focusedMeetingPointId)clearMeetingFocus();
+  selectMeetingPoint(btn.dataset.useSite,true);
+  if(!window.matchMedia('(max-width:820px)').matches)document.getElementById('map').scrollIntoView({block:'center'});
+ }else if(btn.hasAttribute('data-use-print')){
+  const data=hostingData();
+  printSchedule(document,hostingReport(viewPlan,data),dateLabel,data,{useOnly:true});
+ }else if(btn.hasAttribute('data-use-excel'))document.getElementById('scheduleExcel').click();
+});
 document.getElementById('schedulePrint').addEventListener('click',()=>{
  if(!publicReady)return toast('Wait for meeting points and hall pins to load.',true);
  if(viewPlan){const data=hostingData();printSchedule(document,hostingReport(viewPlan,data),dateLabel,data);}
@@ -1236,6 +1264,7 @@ try {
     })
   });
   if (location.hash === '#roster') jumpToAssignmentTool('roster');
+  if (location.hash === '#locationUse') jumpToAssignmentTool('locationUse');
   if (location.hash === '#dailyHosting') jumpToAssignmentTool('dailyHosting');
   registerScenarioContext('assignments',{
    getData:hostingData,getSelectedIds:()=>[...selectedCongregations],getHostingPlan:()=>hostingPlanner.getPlan(),
@@ -1319,7 +1348,7 @@ document.getElementById('exportAssignments').addEventListener('click',async()=>{
     await prepareAssignmentDrives({congregations:CONGREGATIONS,locations,assignmentFor,resolveHome,drives,onProgress:(done,total)=>{button.textContent='Checking assigned travel '+done+' / '+total+'…';}});
     const tagged=await hostingPlanner?.prepareRoutes?.()??(c=>c);
     const delegatesPerCongregation=reportExportFactor();
-    downloadAssignmentWorkbook({congregations:CONGREGATIONS.map(tagged),visible:filteredCongregations().map(tagged),selected:selectedCongregations,locations,resolveHome,assignmentFor,driveState,point,serviceDaysFor,hostingCoverage:hostingPlanner?.getCoverageSheet(),sharedReady:publicReady,delegatesPerCongregation});
+    downloadAssignmentWorkbook({congregations:CONGREGATIONS.map(tagged),visible:filteredCongregations().map(tagged),selected:selectedCongregations,locations,resolveHome,assignmentFor,driveState,point,serviceDaysFor,hostingCoverage:hostingPlanner?.getCoverageSheet(),locationUseSheet:hostingPlanner?.getUseSheet?.(),sharedReady:publicReady,delegatesPerCongregation});
     toast('Excel export ready. By meeting location lists each location, its congregations, driving time and road miles. Overview has the charts; edit C5 there to adjust delegates.');
   }catch(error){toast('Excel export failed: '+error.message,true);}finally{excelExportBusy=false;updateReportExportButtons();button.textContent='Export Excel';}
 });

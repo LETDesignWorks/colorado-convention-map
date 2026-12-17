@@ -63,7 +63,7 @@ test('malformed dates, non-whole delegate counts and duplicate slot identifiers 
  const p=setup();p.slots=[validSlot('a',{date:'2027-05-28'})];assert.throws(()=>cleanHostingPlan(p),/seven service dates/);p.slots=[validSlot('a'),validSlot('a')];assert.throws(()=>cleanHostingPlan(p),/identifier/);p.slots=[];p.days[0].total=10.5;assert.throws(()=>cleanHostingPlan(p),/whole number/);
 });
 test('Excel includes day totals, meeting names, congregation names, availability and transparent assumptions',()=>{
- const p=setup(),d=fixture();p.slots=[validSlot('one')];const sheets=hostingSheets(p,d);assert.equal(sheets.length,4);assert.equal(sheets[0].rows.length,7);assert.equal(sheets[1].rows[0][1],'Denver hall');assert.equal(sheets[1].rows[0][3],'Local central');assert.equal(sheets[2].rows.length,4);assert.ok(sheets[3].rows.some(r=>String(r[1]).includes('not driving times')));
+ const p=setup(),d=fixture();p.slots=[validSlot('one')];const sheets=hostingSheets(p,d);assert.equal(sheets.length,5);assert.equal(sheets[4].name,"Location use");assert.equal(sheets[0].rows.length,7);assert.equal(sheets[1].rows[0][1],'Denver hall');assert.equal(sheets[1].rows[0][3],'Local central');assert.equal(sheets[2].rows.length,4);assert.ok(sheets[3].rows.some(r=>String(r[1]).includes('not driving times')));
 });
 test('SMPW reduces the correct pickup areas before suggestions and remaining assignments',()=>{
  const plan=setup(SERVICE_DATES[0],200,60),data=fixture();

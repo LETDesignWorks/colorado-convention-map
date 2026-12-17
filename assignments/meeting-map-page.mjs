@@ -1,4 +1,4 @@
-import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs?v=capacity-20261217a';
+import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs?v=use-20261217a';
 
 const ink='#143a5c',blue='#1158aa';
 const num=n=>Math.round(n*10)/10;
@@ -119,7 +119,7 @@ export function mapPage(sheet,atlas,index,total){
  const rows=items.map((e,i)=>keyRow(e,i,Math.min(80,500/items.length))).join('');
  const h=items.some(e=>!e.from)||!site.pin?'Pins needing review are listed only. ':'';
  return `<section class="atlas-sheet"><div class="map-kicker">Denver 2027 · ${atlas.manual?'Manual map · Weekdays only':atlas.proposal?'Field service · Proposed assignments':'Field service · Meeting locations'} · Map ${index+1} / ${total}</div>
- <h1>${esc(title)}</h1><p class="atlas-address">${esc(caption)}</p>
+ <h1>${esc(title)}</h1><p class="atlas-address">${esc(caption)}${site.use?.missing.length?' · <strong class="use-flag">'+esc(site.use.label)+' days · No meeting '+site.use.missing.map(d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10))).join(', ')+'</strong>':''}</p>
  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 995 546" role="img" aria-label="${esc('Hall locations and meeting assignments for '+title)}" style="width:100%;display:block;font-family:Arial,sans-serif">
  ${text(0,19,'M   Meeting point     /     Numbered congregation halls',14,blue,'font-weight="bold"')}
  ${text(520,19,'Congregation and service day',14,ink,'font-weight="bold"')}

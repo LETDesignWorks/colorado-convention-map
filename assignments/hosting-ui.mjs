@@ -2,11 +2,11 @@ import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=teamtotals-20261217';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=use-20261217a';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
-import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=teamtotals-20261217';
+import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=use-20261217a';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-20261216';
@@ -20,7 +20,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  root.innerHTML=`<div class="hp-heading"><div><span class="eyebrow">MAY 23–27 + MAY 31–JUNE 1, 2027</span><h2>Daily field service hosting</h2><p>Convention: May 28–30. Plan who hosts delegates each day, with separate demand for DTC and the rest of Denver.</p></div><a class="btn outline" href="../travel-routes/">Check travel routes</a></div>
  <div class="hp-note hp-host-guide"><p><strong>Local congregations have a Kingdom Hall within <span data-hp-radius>25</span> straight-line miles of the Colorado Convention Center. The planner assumes they can host on all service dates until you change their availability.</strong></p><p><strong>Visiting congregations have a Kingdom Hall beyond that radius. Enter the dates they will be in Denver so the planner can suggest them as hosts.</strong></p><p>Plan the early service days around nearby congregations. As convention weekend approaches, give traveling congregations priority on the dates they confirm they will be in Denver.</p><p>“First” sets which hosts the planner tries first. “Local only” limits suggestions to local hosts. You can change an individual congregation’s classification under Congregation availability &amp; hosting coverage.</p></div>
  <fieldset data-hp-editor><legend class="sr-only">Daily hosting plan</legend><div class="hp-grid"><label>Plan name<input data-setting="name" maxlength="140"></label><label>Default delegates per host congregation<input data-setting="hostCapacity" type="number" min="0" max="100000"></label><label>Default delegates per meeting point / day<input data-setting="meetingCapacity" type="number" min="0" max="100000"></label><label>Local radius from Convention Center · miles<input data-setting="localMiles" type="number" min="1" max="200" step="any"></label></div>
- <div data-open-proposal></div><div data-proposal></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
+ <div data-open-proposal></div><div data-proposal></div><div data-hp-site-use></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
  <details id="railSpots" class="hp-details"><summary>★ Recommended light rail stations &amp; meeting spots</summary>
  <p>Stars mark stations. Check the walk to each gathering spot, step-free access, parking, group size, reservations and train service before approval. Stagger train departures. Distances from the center are straight-line miles.</p>
  <button class="btn outline" type="button" data-action="rail-overview">Show stars on map</button>
@@ -100,6 +100,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    $('[data-team-message]').textContent='';
   }
   $('[data-proposal]').innerHTML=scheduleSummary(report,dateLabel);
+  $('[data-hp-site-use]').innerHTML=report.rows.length && data.ready?'<p><b>Meeting locations · '+esc(report.use.summary)+'</b> <button type="button" class="text-button" data-action="print-use">Review dates / PDF</button></p>':'';
   onRosterChange();
   $('[data-hp-day]').value=selectedDay;$('[data-hp-day-title]').textContent='Hosting plan · '+dateLabel(selectedDay)+(timing(selectedDay)?' · '+timing(selectedDay):'');
   const day=report.days.find(day=>day.date===selectedDay),rows=day.rows;
@@ -376,6 +377,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    }catch(error){form.querySelector('p').textContent=error.message;}
    return;
   }
+  if(action==='print-use'){if(!data.ready)throw Error(waiting);printSchedule(root.ownerDocument,report,dateLabel,data,{useOnly:true});return;}
   if(action==='print-plan'){if(!data.ready)throw Error(waiting);printSchedule(root.ownerDocument,report,dateLabel,data);return;}
   if(action==='jump-day'){
    selectedDay=el.dataset.date;preview=null;resetManual();renderDays();renderDay();renderAvailability();
@@ -394,7 +396,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    if(original?.support?.some(h=>h.id===slot.congregationId)||otherGroupUses(plan,slot,slot.congregationId))throw Error('This congregation is already assigned to a group on this date.');
    if(original?.support)slot.support=original.support;
    if(original && original.congregationId===slot.congregationId)slot.leadPublishers=original.leadPublishers;
-   const candidate=cleanHostingPlan({...plan,slots:[...plan.slots.filter(s=>s.id!==slot.id),slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);const tentative=plan.proposal && row.congregation?.planningRole==='invited' && row.issues.every(issue=>
+   const candidate=cleanHostingPlan({...plan,slots:original?plan.slots.map(s=>s.id===slot.id?slot:s):[...plan.slots,slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);const tentative=plan.proposal && row.congregation?.planningRole==='invited' && row.issues.every(issue=>
      (issue.startsWith('Meeting point is not')&&row.point&&railPick(plan,row.meetingPointId)&&row.point.busStatus!=='not-suitable')||
      (issue.startsWith('Confirm the visiting')&&row.profile?.assumed&&row.profile.kind==='visiting'&&['2027-05-26','2027-05-27'].includes(row.date)));
    if(!row.valid&&!tentative)throw Error(row.issues.join(' '));plan=candidate;markEdited();resetManual();render();say('Hosting slot updated.');return;

@@ -1,3 +1,4 @@
+import {locationUse,locationUseSheet} from './location-use.mjs';
 import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE,scheduleView,scheduleIndex} from './roster-model.mjs?v=teamtotals-20261217';
 import {roleLabel,knownPublishers} from './publisher-planning.mjs';
 import {workbookBytes} from './excel-export.mjs?v=assigned-travel-20261115-1';
@@ -90,7 +91,7 @@ export function mountRoster({root,esc,getData,getPlan,getShared,picker,onSchedul
  $('[data-export]').onclick=()=>{
   refresh();
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([workbookBytes([rosterSheet(rows)])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.href=URL.createObjectURL(new Blob([workbookBytes([rosterSheet(rows),...(plan?.slots?.length?[locationUseSheet(locationUse(plan,getData().locations))]:[])])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   a.download='Denver_2027_Congregation_Roster.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  };
  function clearImport(){file.value=paste.value=note.textContent='';pending=null;commit.hidden=true;}
