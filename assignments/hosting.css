@@ -21,9 +21,10 @@
 .hp-support-date input {width:auto}
 @media (max-width:700px){.hp-staff-add {grid-template-columns:1fr}.hp-staff-editor {padding:.85rem}}
 
-.rail-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:8px 0}
+.rail-toolbar{padding:0 18px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:8px 0}
 .rail-toolbar a,#railSpots a{color:#064d7c;text-decoration:underline;font-weight:650}
-.rail-recommendation>span{background:#ffd661;color:#142949;display:grid;place-items:center;width:44px;height:36px;box-sizing:border-box;font:800 16px/1 system-ui;box-shadow:0 0 0 2px white,0 3px 8px #0006;border:3px solid #142949;border-radius:18px}
+#map .rail-recommendation>span::after{content:"";position:absolute;right:-2px;bottom:-1px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:var(--pin-color,#667085)}
+#map .rail-recommendation>span{background:#ffd661!important;color:#142949;display:grid;place-items:center;width:44px;height:36px;box-sizing:border-box;font:800 16px/1 system-ui;box-shadow:0 0 0 2px white,0 3px 8px #0006;border:3px solid #142949;border-radius:18px}
 #railSpots,.service-proposal,[data-open-proposal]:not(:empty){margin:14px 0}
 .service-proposal{padding:16px;border:1px solid #a0c8cb;background:#edf8f7;border-radius:12px}
 .service-proposal h3,#railSpots h4{margin:0;color:#133858}

@@ -5,7 +5,7 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {initHostingPlanner} from './hosting-app.mjs?v=rail-20261216b';
+import {initHostingPlanner} from './hosting-app.mjs?v=rail-20261216c';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -19,7 +19,7 @@ function focusRail(){
   document.getElementById('showRailMeetingPoints').checked=true;
   clearMeetingFocus();
   const pts=locations.filter(p=>railPicks.some(r=>r.id===p.id));
-  if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14});
+  if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
 import {isApprovedMeeting} from './hosting-model.mjs';

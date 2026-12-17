@@ -1,10 +1,10 @@
-import {pasteSchedule} from './roster-paste.mjs';
+import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
 import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
-import {SERVICE_DATES,POLICIES,dateLabel,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=rail-20261216';
+import {SERVICE_DATES,POLICIES,dateLabel,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=rail-20261216c';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-20261216';
@@ -74,7 +74,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  }
  function staffCell(row){
   const s=row.staffing, count=s.leadCount===null?'Lead publisher count pending':s.leadCount+(s.estimated?' on lead roster (estimate)':' expected from lead');
-  const team=s.helpers.map(h=>'<small class="'+(h.reserve?'hp-reserve':'')+'">'+esc(withBand(h))+' · '+h.publishers+(h.reserve?' ministry backup':' supporting publishers')+(h.issue?' · '+esc(h.issue):'')+'</small>').join('');
+  const team=s.helpers.map(h=>'<small class="'+(h.reserve?'hp-reserve':'')+'">'+esc(withBand(h))+' · '+h.publishers+(h.reserve?' ministry backup':' supporting publishers')+(h.issue?' · '+esc(h.issue)+' <button class="text-button" type="button" data-action="profile" data-id="'+esc(h.id)+'">Review partner dates</button>':'')+'</small>').join('');
   return '<div class="hp-staff-cell"><strong>'+esc(plan.proposal?proposedPool(row)+' potential publishers · '+Math.max(0,100-proposedPool(row))+' short before backups':staffingSummary(s))+'</strong><small>'+count+'</small>'+team+'</div>';
  }
  function slotTable(rows,suggestion=false){return '<div class="hp-table"><table><thead><tr><th>Congregation</th><th>Meeting for service</th><th>Pickup area</th><th>Delegates</th><th>Notes</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>{
@@ -106,7 +106,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   try{report=hostingReport(plan,data);}catch(error){say(error.message);controls();return;}
   $('[data-hp-radius]').textContent=plan.localMiles;
   for(const field of ['name','localMiles','hostCapacity','meetingCapacity'])$('[data-setting="'+field+'"]').value=plan[field];
-  $('[data-hp-summary]').innerHTML=`<div><strong>${report.totalCongregations}</strong>congregations involved</div><div><strong>${report.hostedCount}</strong>scheduled to host or help</div><div><strong>${report.unplanned.length}</strong>not yet scheduled</div><div><strong>${report.approved.length}</strong>approved meeting points</div>`;
+  $('[data-hp-summary]').innerHTML=`<div><strong>${report.totalCongregations}</strong>congregations involved</div><div><strong>${report.hostedCount}</strong>eligible to host or help in scheduled groups</div><div><strong>${report.unplanned.length}</strong>pending or not yet scheduled</div><div><strong>${report.approved.length}</strong>approved meeting points</div>`;
   const legacy=(data.assignments||[]).filter(a=>!isApprovedMeeting(data.locations.find(p=>String(p.id)===String(a.meetingPointId))));
   let warning=root.querySelector('[data-hp-legacy]');if(!warning){warning=root.ownerDocument.createElement('p');warning.dataset.hpLegacy='';warning.className='hp-approval-warning';$('[data-hp-summary]').after(warning);}warning.hidden=!legacy.length;warning.textContent=legacy.length+' existing map assignment'+(legacy.length===1?' points':'s point')+' to locations that are not approved. Review these meeting points below. Daily hosting suggestions use approved locations only.';
   onPicks(picks(plan));
@@ -345,7 +345,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    if(original && original.congregationId===slot.congregationId)slot.leadPublishers=original.leadPublishers;
    const candidate=cleanHostingPlan({...plan,slots:[...plan.slots.filter(s=>s.id!==slot.id),slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);const tentative=plan.proposal && row.congregation?.planningRole==='invited' && row.issues.every(issue=>
      (issue.startsWith('Meeting point is not')&&row.point&&railPick(plan,row.meetingPointId)&&row.point.busStatus!=='not-suitable')||
-     (issue.startsWith('Congregation is not available')&&row.profile?.assumed&&row.profile.kind==='visiting'&&['2027-05-26','2027-05-27'].includes(row.date)));
+     (issue.startsWith('Confirm the visiting')&&row.profile?.assumed&&row.profile.kind==='visiting'&&['2027-05-26','2027-05-27'].includes(row.date)));
    if(!row.valid&&!tentative)throw Error(row.issues.join(' '));plan=candidate;markEdited();resetManual();render();say('Hosting slot updated.');return;
   }
   if(action==='remove-slot'){change(p=>{p.slots=p.slots.filter(s=>s.id!==el.dataset.id);});return;}
@@ -366,6 +366,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   }
   if(action==='confirm-load'){if(pendingLoad){load(pendingLoad.plan,pendingLoad.ref);pendingLoad=null;}$('[data-hp-confirm]').replaceChildren();return;}
   if(action==='save-shared'||action==='save-copy'){
+   $('[data-paste-status]').textContent='';
    if(!canWrite||!fresh||!supported||!data.ready)throw Error('Current shared data and Congregation Assignments edit access are required.');
    stopSync();const token=++generation,snapshot=cleanHostingPlan(plan);busy=true;controls();say('Saving shared hosting plan…');try{const saved=await saveShared(snapshot,action==='save-copy'?null:active);if(token!==generation)return;active=saved;editingShared=true;dirty=false;resumeId='';remember();say('Shared hosting plan saved.');}catch(error){if(token===generation)sharedError=error.message;throw error;}finally{if(token===generation){busy=false;controls();}}return;
   }

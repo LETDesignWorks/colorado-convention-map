@@ -1,6 +1,6 @@
 import {picks} from './rail-picks.mjs';
 import {knownPublishers} from './publisher-planning.mjs';
-import {cleanHostingPlan,hostingReport,isApprovedMeeting} from './hosting-model.mjs?v=rail-20261216';
+import {cleanHostingPlan,hostingReport,isApprovedMeeting} from './hosting-model.mjs?v=rail-20261216c';
 
 // Prepare an independent proposal from four spreadsheet columns. Never write to
 // the source plan or infer visitor availability or meeting-site approval.
@@ -49,7 +49,7 @@ export function pasteSchedule(input,original,data){
  const report=hostingReport(plan,data);
  for(const row of report.rows){
    if(row.issues.some(s=>/capacity|limit|local congregations only/.test(s)))throw Error(row.id+' • Check group limits or local eligibility.');
-   if(row.staffing.helpers.some(h=>h.issue&&h.issue!=='Unavailable on this date.'))throw Error(row.id+' • Check partner eligibility.');
+   if(row.staffing.helpers.some(h=>h.issue&&h.issue!=='Confirm partner date.'))throw Error(row.id+' • Check partner eligibility.');
  }
  return report.plan;
 }

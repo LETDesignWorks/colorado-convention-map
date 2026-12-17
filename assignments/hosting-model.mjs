@@ -63,7 +63,7 @@ export function hostingReport(input,data){
   const c=congregations.find(c=>c.id===slot.congregationId),point=locations.find(p=>String(p.id)===slot.meetingPointId),profile=profiles.get(slot.congregationId),day=plan.days.find(d=>d.date===slot.date),issues=[];
   if(!c)issues.push('Congregation is missing from the directory.');
   if(!isApprovedMeeting(point))issues.push('Meeting point is not currently approved or needs a map pin.');
-  if(profile&&!profile.available.includes(slot.date))issues.push('Congregation is not available on this date.');
+  if(profile&&!profile.available.includes(slot.date))issues.push(plan.proposal&&profile.assumed?'Confirm the visiting host’s date.':'Congregation is not available on this date.');
   if(profile&&day.policy==='local-only'&&profile.kind!=='local')issues.push('This day is set to local congregations only.');
   if(profile&&slot.delegates>profile.capacity)issues.push('Exceeds this congregation’s host capacity.');
   if(plan.slots.filter(s=>s.date===slot.date&&s.congregationId===slot.congregationId).length>1)issues.push('Congregation has more than one hosting slot this day.');
@@ -72,7 +72,10 @@ export function hostingReport(input,data){
   if(plan.slots.filter(s=>s.date===slot.date && s.meetingPointId===slot.meetingPointId).length>maxGroups)issues.push('Daily group limit exceeded ('+maxGroups+').');
   if(atMeeting>meetingCapacity(plan,slot.meetingPointId))issues.push('Total delegates exceed this meeting point’s daily capacity.');
   const staffing=groupStaffing(plan,slot,byId,profiles);
-  for(const h of staffing.helpers)if(byId.get(h.id)?.centerDrive)h.centerDrive=byId.get(h.id).centerDrive;
+  for(const h of staffing.helpers){
+    if(byId.get(h.id)?.centerDrive)h.centerDrive=byId.get(h.id).centerDrive;
+    if(plan.proposal && h.issue==='Unavailable on this date.' && profiles.get(h.id)?.assumed)h.issue='Confirm partner date.';
+  }
   return {...slot,congregation:c,point,profile,staffing,issues,valid:issues.length===0,hubMiles:miles(centers.find(p=>p.id===slot.hub),point)};
  });
  const involved=(row,reserve)=>row.staffing.helpers.filter(h=>!h.issue && h.reserve===reserve).map(h=>h.id);
