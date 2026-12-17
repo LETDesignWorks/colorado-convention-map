@@ -11,6 +11,7 @@ let railPicks=railDefaults;
 function updateRailPicks(next){
   if(JSON.stringify(next)===JSON.stringify(railPicks))return;
   railPicks=next;
+  if(map)map.recommendedStops=railPicks;
   syncMarkers();
 }
 function focusRail(){
@@ -358,7 +359,7 @@ function assignedCountAt(locationId) {
 }
 
 function meetingPointIcon(location) {
-  const ix=railPicks.findIndex(p=>p.id===location.id);
+  const ix=map?.recommendedStops?.findIndex(p=>p.id===location.id)??-1;
   if(ix>=0)return tagMeetingIcon(L.divIcon({className:'rail-recommendation',html:'<span>★ '+(ix+1)+'</span>',iconSize:[44,36],iconAnchor:[22,18]}),location);
   const count = assignedCountAt(location.id);
   const selected = location.id === selectedMeetingPointId;
@@ -384,6 +385,7 @@ function initMap() {
   }
 
   map = L.map('map', { zoomControl: true, attributionControl: true }).setView(DTC, 10);
+  map.recommendedStops=railPicks;
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap contributors'
@@ -421,7 +423,7 @@ function syncMarkers() {
   for (const location of visibleLocations) {
     let marker = markers.get(location.id);
     const count = assignedCountAt(location.id);
-    const pick=location.locationType==='rail-station' && railPicks.find(r=>r.id===location.id);
+    const pick=location.locationType==='rail-station' && map.recommendedStops?.find(r=>r.id===location.id);
     const tooltip = pick ? location.name+' → '+pick.place+' · '+pick.address+' · Check access' : `${markerLabel(location)} — ${location.name} • ${count} assigned`;
 
     if (!marker) {
@@ -435,8 +437,8 @@ function syncMarkers() {
       marker.setTooltipContent(escapeHtml(tooltip));
     }
     if(location.locationType==='rail-station'){
-      marker.setZIndexOffset(pick ? 2200 : 0);
-      marker.getElement()?.setAttribute('aria-label',tooltip);
+      marker.setZIndexOffset?.(pick ? 2200 : 0);
+      marker.getElement?.()?.setAttribute('aria-label',tooltip);
     }
   }
 }
