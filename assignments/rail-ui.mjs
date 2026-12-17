@@ -36,16 +36,17 @@ export function railCards(plan,data){
    const p=data.locations.find(v=>v.id===x.id);
    if(!p)return '<article>Waiting for rail station '+esc(x.id)+'</article>';
    const count=plan.slots.filter(s=>s.meetingPointId===x.id).length;
-   return `<article><h4>★ ${i+1} · ${esc(p.name)}</h4><span>${center?distanceMiles(center,p).toFixed(1)+' mi from convention center · ':''}${count} groups · ${p.busStatus==='approved'?'Station approved':'Review station'}</span>
+   return `<article><h4>★ ${i+1} · ${esc(p.name)}</h4><span>${center?distanceMiles(center,p).toFixed(1)+' mi from convention center · ':''}${count} group${count===1?'':'s'} · ${p.busStatus==='approved'?'Station approved':'Review station'}</span>
    <p><b>${esc(x.place)}</b><br>${esc(x.address)}</p><p>${esc(x.note)}</p>
    <button type="button" class="text-button" data-action="map" data-id="${esc(x.id)}">Show station</button> · <a href="${esc(routeLink(p,x))}" target="_blank" rel="noopener">Walking directions</a>
    <details data-stop="${i}"><summary>Change station or meeting spot</summary>
-   <div class="station-impact">${esc(plan.name)} · ${count?(plan.proposal?'Updating moves these groups together. ':'Move these groups first. ')+plan.slots.filter(s=>s.meetingPointId===x.id).map(s=>esc(s.date.slice(5).replace('-','/')+' '+(data.congregations?.find(c=>c.id===s.congregationId)?.name||s.congregationId))).join(' · '):'No groups here yet.'}</div>
+   <div class="station-impact">${esc(plan.name)} · ${count?(plan.proposal?'Updating moves the entire team for each date. ':'Move assigned teams first. ')+plan.slots.filter(s=>s.meetingPointId===x.id).map(s=>esc(s.date.slice(5).replace('-','/')+' '+(data.congregations?.find(c=>c.id===s.congregationId)?.name||s.congregationId))).join(' · '):'No groups here yet.'}</div>
    <label>Rail station<select data-pick="id">${stations.filter(s=>s.id===x.id||!picks(plan).some(stop=>stop.id===s.id)).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===x.id?'selected':'')+'>'+esc(s.name)+'</option>').join('')}</select></label>
+   <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(p.lat+','+p.lng)}" target="_blank" rel="noopener noreferrer" data-station-preview>View this station in Google Maps</a>
    <label>Meeting spot<input data-pick="place" maxlength="100" value="${esc(x.place)}"></label>
    <label>Address or cross streets<input data-pick="address" maxlength="150" value="${esc(x.address)}"></label>
    <label>Site check<input data-pick="note" maxlength="180" value="${esc(x.note)}"></label>
-   <button type="button" data-action="apply-stop" class="btn primary">Update spot${count?' for '+count+' groups':''}</button>
+   <button type="button" data-action="apply-stop" class="btn primary">Update spot${count?' for '+count+(count===1?' group':' groups'):''}</button>
    <p role="status"></p></details></article>`;
  }).join('');
 }

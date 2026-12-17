@@ -3,7 +3,7 @@ import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=spots-1217b';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=spots-1217c';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
@@ -84,7 +84,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  function slotTable(rows,suggestion=false){return '<div class="hp-table"><table><thead><tr><th>Congregation</th><th>Meeting for service</th><th>Pickup area</th><th>Delegates</th><th>Notes</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>{
   const c=data.congregations.find(c=>c.id===r.congregationId),p=data.locations.find(p=>String(p.id)===r.meetingPointId),spot=railPick(plan,r.meetingPointId),prof=report.profiles.get(r.congregationId);return `<tr class="${r.issues?.length?'hp-warning':''}"><th>${esc(withBand(c)||r.congregationId)}${suggestion?'':'<small><button type="button" class="text-button" data-action="staff" data-id="'+esc(r.id)+'">Add congregation or backup</button></small>'}</th><td>${esc(p?.name||r.meetingPointId)}<small>${spot?esc(spot.place)+' · ':''}${esc(spot?.address||p?.address||'Location missing')}</small></td><td>${r.hub==='dtc'?'DTC hotels / center':'Convention Center / Denver'}</td><td>${r.delegates}</td><td>${r.staffing?staffCell(r):''}${esc(r.reason||r.issues?.join(' ')||'Planned')}${prof?.assumed?(prof.kind==='local'?'<small>Local availability assumed — confirm dates.</small>':'<small>Confirm host dates before counting.</small>'):''}${suggestion?'':'<button type="button" class="text-button" data-action="profile" data-id="'+esc(r.congregationId)+'">Review dates</button>'}</td><td>${p?'<button type="button" class="text-button" data-action="map" data-id="'+esc(p.id)+'">Show on map</button>':''}${suggestion?'':`<button type="button" class="text-button" data-action="edit-slot" data-id="${esc(r.id)}">Edit</button><button type="button" class="text-button" data-action="remove-slot" data-id="${esc(r.id)}">Remove</button>`}</td></tr>`;
  }).join('')+'</tbody></table></div>';}
- let movesMarkup='',teamMarkup='', reserveMarkup='', includeReserves=false;
+ let cardsMarkup='',movesMarkup='',teamMarkup='', reserveMarkup='', includeReserves=false;
  function renderDay(redrawStaff=true){
   const moves=$('[data-rail-moves]'),nextMoves=railMoves(report,data);
   if(moves&&movesMarkup!==nextMoves){moves.innerHTML=nextMoves;movesMarkup=nextMoves;}
@@ -133,7 +133,8 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   const legacy=(data.assignments||[]).filter(a=>!isApprovedMeeting(data.locations.find(p=>String(p.id)===String(a.meetingPointId))));
   let warning=root.querySelector('[data-hp-legacy]');if(!warning){warning=root.ownerDocument.createElement('p');warning.dataset.hpLegacy='';warning.className='hp-approval-warning';$('[data-hp-summary]').after(warning);}warning.hidden=!legacy.length;warning.textContent=legacy.length+' existing map assignment'+(legacy.length===1?' points':'s point')+' to locations that are not approved. Review these meeting points below. Daily hosting suggestions use approved locations only.';
   onPicks(picks(plan));
-  $('[data-picks]').innerHTML=railCards(plan,data);
+  const cards=railCards(plan,data);
+  if(cards!==cardsMarkup){$('[data-picks]').innerHTML=cards;cardsMarkup=cards;}
   $('[data-route-stats]').textContent=data.congregations.filter(c=>c.centerDrive?.includes('min')).length+' of '+data.congregations.length+' routed.';
   renderDays();renderDay();renderAvailability();renderProfile();renderMeetings();
   const oldCong=$('[data-manual="congregationId"]').value,oldPoint=$('[data-manual="meetingPointId"]').value;
@@ -242,6 +243,9 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   }
   if(el.dataset.pick==='id'){
     const form=el.closest('[data-stop]'),existing=picks(plan).find(s=>s.id===el.value);
+    const point=data.locations.find(p=>p.id===el.value),link=form.querySelector('[data-station-preview]');
+    if(link&&point)link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.lat+','+point.lng);
+    form.querySelector('p').textContent=existing?'':'Enter a gathering spot and address for the new station before updating.';
     for(const input of form.querySelectorAll('input[data-pick]'))input.value=existing?.[input.dataset.pick]||'';
     return;
   }
@@ -256,7 +260,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  $('[data-hp-search]').addEventListener('input',renderAvailability);
  function resetManual(){for(const field of ['id','congregationId','meetingPointId'])$('[data-manual="'+field+'"]').value='';$('[data-manual="delegates"]').value=plan.hostCapacity;$('[data-action="manual-save"]').textContent='Add hosting slot';$('[data-action="manual-cancel"]').hidden=true;$('[data-hp-manual-note]').textContent='';}
  function openPlan(value,reference=null,pending=false){
-  includeReserves=false;movesMarkup=null;
+  includeReserves=false;cardsMarkup=movesMarkup=null;
   stopSync();staffingId='';plan=cleanHostingPlan(value);active=reference;editingShared=Boolean(reference && canWrite);dirty=pending;resumeId='';profileId='';preview=null;pendingLoad=null;resetManual();render();
  }
  function load(value,reference=null){
@@ -388,6 +392,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    const item=Object.fromEntries([...form.querySelectorAll('[data-pick]')].map(input=>[input.dataset.pick,input.value]));
    try{
     if(!data.ready)throw Error(waiting);
+    cardsMarkup=null;
     change(p=>changePick(p,index,item,data));
     $('[data-stop="'+index+'"]').closest('article').querySelector('summary').focus();
     say('Meeting spot updated in this plan. Check group travel and site approval.');

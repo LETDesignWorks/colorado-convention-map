@@ -9,7 +9,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=use-20261217a';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=spots-1217b';
+import {initHostingPlanner} from './hosting-app.mjs?v=spots-1217c';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -17,7 +17,11 @@ function updateRailPicks(next){
   railPicks=next;
   if(map)map.recommendedStops=railPicks;
   syncMarkers();
-  if(map?.railOnly)renderMeetingPointList();
+  if(map?.railOnly){
+    renderMeetingPointList();
+    const pins=locations.filter(p=>railPicks.some(s=>s.id===p.id));
+    if(pins.length)map.fitBounds(pins.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
+  }
 }
 function focusRail(){
   if(!map)return;
@@ -34,7 +38,7 @@ function focusRail(){
 import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=use-20261217a';
 import {showPair} from './meeting-focus.mjs';
 import {openPrintPreview} from './meeting-print.mjs?v=spots-1217b';
-import {printSchedule} from './rail-ui.mjs?v=spots-1217b';
+import {printSchedule} from './rail-ui.mjs?v=spots-1217c';
 import {workbookBytes} from './excel-export.mjs?v=use-20261217a';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -687,6 +691,8 @@ function renderMeetingPointList() {
 }
 
 function filteredCongregations({forMap=false}={}) {
+  // Ignore credentials a browser may have autofilled into the search box before sign-in.
+  if(els.searchInput.value&&els.loginEmail?.value&&els.searchInput.value===els.loginEmail.value)els.searchInput.value='';
   const query = clean(els.searchInput.value).toLowerCase();
   const status = els.statusFilter.value;
   const meeting = els.meetingFilter.value;
@@ -837,7 +843,7 @@ function renderCongregationList() {
   els.congregationList.innerHTML = [['invited','Invited congregations'],['volunteer-only','Volunteer only · on call'],['unlisted','Role unverified']].map(([role,title])=>{
     const members=visible.filter(c=>c.planningRole===role);
     return members.length ? '<h3 class="publisher-group-title">'+title+' ('+members.length+')</h3>'+members.map(congregationRow).join('') : '';
-  }).join('') || '<div class="no-results">No congregations match the current filters.</div>';
+  }).join('') || '<div class="no-results">No congregations match the current filters. <button type="button" class="text-button" data-show-roster>Show all congregations</button></div>';
 
   bindUnassignButtons(els.congregationList);
   els.congregationList.querySelectorAll('[data-select]').forEach(checkbox => {
@@ -1120,6 +1126,11 @@ document.querySelector('.assignment-shortcuts').addEventListener('click', event 
   if (location.hash !== link.hash) history.pushState(null, '', link.hash);
   jumpToAssignmentTool(link.hash.slice(1));
 });
+els.congregationList.addEventListener('click',e=>{
+  if(!e.target.closest('[data-show-roster]'))return;
+  document.getElementById('showAssignedDirectory').checked=true;
+  document.getElementById('clearDirectoryFilters').click();
+});
 document.getElementById('clearDirectoryFilters').addEventListener('click', () => {
   els.searchInput.value = '';
   document.querySelectorAll('#directoryFilters select').forEach(field => field.value = 'all');
@@ -1185,7 +1196,7 @@ els.signOutButton.addEventListener('click', async () => {
 });
 
 initMap();
-document.getElementById('zoomRailPicks').addEventListener('click',focusRail);
+document.getElementById('zoomRailPicks').addEventListener('click',()=>map?.railOnly?restoreMap():focusRail());
 document.getElementById('editRailPicks').addEventListener('click',()=>{const d=document.getElementById('railSpots');if(d)d.open=true;});
 mountTravelAreas(document.getElementById('travelAreasCard'),{map});
 participationUi=mountParticipation(document.getElementById('participationCard'),{save:saveParticipation,remove:removeParticipation,meetingName:id=>assignmentFor(id)?.meetingPointName||''});
