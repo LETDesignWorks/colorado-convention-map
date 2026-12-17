@@ -51,7 +51,7 @@ import { CONGREGATIONS as roster, CONGREGATION_SOURCE } from './congregations-da
 import { effectiveLanguage, languageOptions, languageType } from './congregation-language.mjs?v=20261217a';
 import { HOME_POINTS } from './home-points.mjs?v=homes-20261113-1';
 import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, suggestionsFor, groupHomes, addressPayload, findAddress} from './location-model.mjs?v=daily-hosting-20261120-1';
-import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=maps-20261217a';
+import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=maps-20261217b';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
 import {downloadAssignmentWorkbook} from './excel-export.mjs?v=rail-20261216';
@@ -916,8 +916,9 @@ function exitSelection(){
   revealedCongregations.clear();selectedCongregations.clear();
   els.assignmentDestination.value='';els.meetingFilter.value='all';
   routeRegister.meeting('');
-  map?.stop?.();map?.closePopup?.();map?.closeTooltip?.();
-  for(const marker of markers.values())marker.closeTooltip?.();
+  map?.stop?.();map?.closePopup?.();
+  // Leaflet's map.closeTooltip requires a specific overlay. Dismiss it on its owner.
+  map?.eachLayer?.(layer=>{if(layer.getTooltip?.())layer.closeTooltip?.();});
   locationUi?.clearSelection();
   renderAll();
 }

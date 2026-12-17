@@ -16,7 +16,6 @@ export function initCongregationLocations(ctx){
   const {map,congregations,source,resolveHome,isAdmin,escapeHtml:esc}=ctx,$=id=>document.getElementById(id);
   const labels={mapped:'Address mapped',missing:'Missing address','pin-needed':'Address needs map pin',review:'Address needs review'};
   const homesLayer=map?L.layerGroup().addTo(map):null,linesLayer=map?L.layerGroup().addTo(map):null;
-  let pairedId='';
   let selectedId='',draftPoint='',savedPoint='',savingAssignment=false,editor=null,editorMap,editorMarker,lookupAbort,lookupSequence=0,editorSaving=false,lookupTimer,lookupTask=null,pinSource='',nearbyAbort,nearbySequence=0;
   $('directorySource').textContent=`${source.spreadsheetCount} congregations from ${source.file} · ${source.retainedCount} existing entries retained · ${congregations.length} total.`;
   const congregationById=id=>congregations.find(c=>c.id===id);
@@ -47,6 +46,7 @@ export function initCongregationLocations(ctx){
     if(checked)fitPair(id);
   }
   const stopsFor=id=>ctx.getSchedule?.(id)||[];
+  let pairedId='';
   const assignedAt=(c,id)=>ctx.getAssignment(c.id)?.meetingPointId===id||stopsFor(c.id).some(g=>g.meetingPointId===id);
   function targets(id){
     return destinations(stopsFor(id),ctx.getAssignment(id),ctx.getLocations(),ctx.getFocusedMeetingPoint?.());
@@ -60,7 +60,7 @@ export function initCongregationLocations(ctx){
   function renderHomes(){
     const filter=ctx.getFocusedMeetingPoint?.();
     if(filter&&pairedId&&!targets(pairedId).length)pairedId='';
-    const current=congregationById(pairedId);
+    const current=pairedId&&congregationById(pairedId);
     ctx.highlightPair?.(current,current&&resolveHome(current),current?targets(pairedId):[]);
     if(!homesLayer)return;
     homesLayer.clearLayers();
@@ -103,7 +103,7 @@ export function initCongregationLocations(ctx){
   function clearSelection(){
     pairedId='';selectedId='';draftPoint='';savedPoint='';
     ctx.onCongregationSelected?.('');
-    map?.closePopup?.();map?.closeTooltip?.();
+    map?.closePopup?.();
     render();
   }
   function chooseDestination(id){

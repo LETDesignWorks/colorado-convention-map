@@ -67,7 +67,7 @@ function uiFixture({focus='',admin=true,ready=true,fail=false,meeting='a',allowe
  const locations=[{id:'a',name:'Meeting A',lat:39.71,lng:-104.99},{id:'b',name:'Meeting B',lat:40,lng:-105}];
  const assignments=new Map([['one',{meetingPointId:'a'}],['two',{meetingPointId:'a'}],['missing',{meetingPointId:'a'}],['outside',{meetingPointId:'b'}]]);
  const selected=new Set(['outside']),toasts=[];let loggedIn=0,unassigned=0,ui;
- const map={zoom:10,views:[],stops:0,popupsClosed:0,tooltipsClosed:0,fitBounds(){},setView(coords,zoom){this.views.push({coords,zoom});this.zoom=zoom;},getZoom(){return this.zoom;},stop(){this.stops++;},closePopup(){this.popupsClosed++;},closeTooltip(){this.tooltipsClosed++;}};
+ const map={zoom:10,views:[],stops:0,popupsClosed:0,tooltipsClosed:0,fitBounds(){},setView(coords,zoom){this.views.push({coords,zoom});this.zoom=zoom;},getZoom(){return this.zoom;},stop(){this.stops++;},closePopup(){this.popupsClosed++;},closeTooltip(layer){assert.ok(layer,'Leaflet requires a specific tooltip');},eachLayer(visit){visit({getTooltip:()=>({}),closeTooltip:()=>this.tooltipsClosed++});visit({});}};
  const ctx={map,congregations,source:{spreadsheetCount:5,file:'Test',retainedCount:0},escapeHtml:String,
  resolveHome:c=>({address:c.homeAddress,point:c.point||null,status:c.point?'mapped':'missing'}),getLocations:()=>locations,getAddressPoints:()=>locations,getStatuses:()=>new Map(),getProfile:()=>null,
  getAssignment:id=>assignments.get(id),getMeetingPoint:()=>focus||meeting,getFocusedMeetingPoint:()=>focus,getVisible:()=>congregations,getSelected:()=>selected,
