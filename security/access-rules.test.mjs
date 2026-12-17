@@ -13,6 +13,18 @@ const seed = async (path, value) => env.withSecurityRulesDisabled(ctx=>setDoc(do
 before(async()=>{env=await initializeTestEnvironment({projectId:'demo-convention-access',firestore:{rules:fs.readFileSync(new URL('./firestore.rules',import.meta.url),'utf8')}});});
 after(async()=>{await env?.cleanup();});
 beforeEach(async()=>{await env.clearFirestore();});
+test('only the main account can read, query or change the private directory',async()=>{
+ const path='reviews/private-congregation-directory-v1',kind='private-congregation-directory';
+ await assertSucceeds(setDoc(doc(owner(),path),{recordType:kind,revision:1,rows:[]}));
+ await assertSucceeds(getDoc(doc(owner(),path)));
+ await seed('reviews/site-access-helper@example.com',grant({assignments:'edit',routes:'edit',busAccess:'edit'}));
+ for(const db of [user(),env.unauthenticatedContext().firestore()]){
+   await assertFails(getDoc(doc(db,path)));
+   await assertFails(getDocs(query(collection(db,'reviews'),where('recordType','==',kind))));
+   await assertFails(updateDoc(doc(db,path),{revision:2}));
+   await assertFails(deleteDoc(doc(db,path)));
+ }
+});
 test('delegate count editors can read missing entries, create, revise and remove only with Activity Planning permission',async()=>{
  await seed('reviews/site-access-helper@example.com',grant({activityPlanning:'edit'}));const db=user();
  await assertSucceeds(getDoc(doc(db,'siteAccessCapabilities/delegateCountsV1')));await assertSucceeds(getDoc(doc(db,countPath)));

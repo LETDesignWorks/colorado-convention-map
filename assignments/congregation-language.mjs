@@ -1,5 +1,5 @@
 export const languageType = 'congregation-language';
-export const languageOptions = ['English', 'Spanish', 'Amharic', 'Russian', 'Other', 'Unconfirmed'];
+export const languageOptions = ['English', 'Spanish', 'Amharic', 'Russian', 'American Sign Language', 'Chinese (Mandarin)', 'Portuguese (Brazil)', "Karen (S'gaw)", 'Other', 'Unconfirmed'];
 
 export function directoryLanguage(congregation) {
   if (congregation.language) return congregation.language;

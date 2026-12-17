@@ -1,0 +1,39 @@
+#roster{margin:18px 24px;scroll-margin-top:94px;color:#17354e;font-size:16px;line-height:1.45}
+#roster>details{background:white;border:1px solid #cadce9;border-radius:16px}
+#roster>details>summary{padding:17px 22px;cursor:pointer;font-size:21px;font-weight:750}
+#roster small{font-size:14px;color:#466177;font-weight:600}
+#roster .roster-content{padding:0 22px 22px}
+#roster .roster-tools,#roster .roster-pager{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+#roster .roster-tools label{display:grid;gap:5px;flex:1 1 220px;font-weight:650}
+#roster :is(input,select,textarea){display:block;font:inherit;color:inherit;background:#fff;max-width:100%;width:100%;border:1px solid #9eb8cd;padding:9px;border-radius:8px}
+#roster [data-private]{padding:12px;background:#edf5fb;margin-bottom:15px;border-radius:8px}
+#roster [data-private] summary{cursor:pointer;font-weight:650}
+#roster textarea{margin:10px 0}
+#roster [hidden]{display:none!important}
+#roster .roster-pager{align-items:center;margin:8px 0}
+#roster [data-results]{margin-right:auto}
+#roster .roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(275px,100%),1fr));gap:10px}
+#roster [data-roster-id]{display:grid;align-content:start;gap:3px;text-align:left;border:1px solid #c6d9e9;border-radius:10px;padding:13px 15px;font:inherit;font-size:14px;color:#294d69;background:#f6faff;cursor:pointer;overflow-wrap:anywhere}
+#roster [data-roster-id] strong{font-size:16px;color:#17496d;text-decoration:underline;text-underline-offset:3px}
+#roster [data-roster-id] b{color:#12614e}
+#roster [data-roster-id].backup{background:#f5eeff;color:#53347a;border-color:#d9c5ef}
+#roster [data-roster-id]:hover{border-color:#17648e;box-shadow:0 2px 8px #13344922}
+#roster dialog{width:min(580px,94vw);max-height:89dvh;overflow:auto;margin:auto;border:0;border-radius:18px;background:white;color:#183b54;box-shadow:0 12px 70px #10253555;padding:24px;overflow-wrap:anywhere}
+#roster dialog::backdrop{background:#0d294a88}
+#roster form{float:right;margin:0 0 6px 10px}
+#roster dialog h2{margin:6px 0 12px;font-size:23px}
+#roster dialog h3{font-size:17px}
+#roster dl{clear:both;display:grid;grid-template-columns:minmax(120px,32%) 1fr;gap:6px 12px}
+#roster dt{color:#466177}
+#roster dd{margin:0;font-weight:600}
+#roster a{color:#075d94;text-decoration:underline}
+#roster .private-info{padding:1px 16px;background:#eff6fa;border-radius:12px}
+@media(max-width:700px){
+ #roster{margin:12px 8px;scroll-margin-top:155px}
+ #roster>details>summary,.roster-content,#roster dialog{padding:14px}
+ #roster small{display:block}
+ #roster dl{grid-template-columns:1fr;gap:1px}
+ #roster dd{margin-bottom:6px}
+ .assignment-shortcuts select{grid-column:1/-1}
+}
+@media print{#roster,[data-roster-id]{display:none!important}}

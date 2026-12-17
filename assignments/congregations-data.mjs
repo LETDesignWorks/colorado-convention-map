@@ -1890,7 +1890,7 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Gillette WY (USA)",
     "language": "Spanish",
     "publishers": 28,
-    "planningRole": "volunteer-only"
+    "planningRole": "invited"
   },
   {
     "id": "N139337",
@@ -1900,7 +1900,7 @@ export const CONGREGATIONS = [
     "sourceName": "Spanish - Hot Sulphur Springs CO (USA)",
     "language": "Spanish",
     "publishers": 25,
-    "planningRole": "volunteer-only"
+    "planningRole": "invited"
   },
   {
     "id": "N136671",
@@ -2100,7 +2100,7 @@ export const CONGREGATIONS = [
     "sourceName": "Colby - KS (USA)",
     "language": "English",
     "publishers": 30,
-    "planningRole": "volunteer-only"
+    "planningRole": "invited"
   },
   {
     "id": "N38364",
@@ -2119,7 +2119,8 @@ export const CONGREGATIONS = [
     "homeAddress": "6767 E Orchard Rd, Greenwood Village CO 80111",
     "number": "902486",
     "publishers": 92,
-    "planningRole": "invited"
+    "planningRole": "volunteer-only",
+    "language": "Russian"
   },
   {
     "id": "C042",
@@ -2128,7 +2129,8 @@ export const CONGREGATIONS = [
     "homeAddress": "350 Laredo St, Aurora CO 80011",
     "number": "1045897",
     "publishers": 28,
-    "planningRole": "volunteer-only"
+    "planningRole": "volunteer-only",
+    "language": "Amharic"
   },
   {
     "id": "C084",
@@ -2142,7 +2144,7 @@ export const CONGREGATIONS = [
     "name": "Sign Language - Colorado Springs",
     "sourceName": "Sign Language - Colorado Springs CO (USA)",
     "homeAddress": "",
-    "language": "ASL",
+    "language": "American Sign Language",
     "number": "909234",
     "publishers": 32,
     "planningRole": "volunteer-only"
@@ -2162,7 +2164,7 @@ export const CONGREGATIONS = [
     "name": "North Sign Language - Loveland",
     "sourceName": "North Sign Language - Loveland CO (USA)",
     "homeAddress": "",
-    "language": "ASL",
+    "language": "American Sign Language",
     "number": "918870",
     "publishers": 29,
     "planningRole": "volunteer-only"
@@ -2172,20 +2174,578 @@ export const CONGREGATIONS = [
     "name": "Central Portuguese - Greenwood Village",
     "sourceName": "Central Portuguese - Greenwood Village CO",
     "homeAddress": "",
-    "language": "Portuguese",
+    "language": "Portuguese (Brazil)",
     "number": "944983",
     "publishers": 38,
-    "planningRole": "invited"
+    "planningRole": "volunteer-only"
   },
   {
     "id": "N132803",
     "name": "Central Sign Language - Denver",
     "sourceName": "Central Sign Language - Denver CO (USA)",
     "homeAddress": "",
-    "language": "ASL",
+    "language": "American Sign Language",
     "number": "132803",
     "publishers": 49,
-    "planningRole": "invited"
+    "planningRole": "volunteer-only"
+  },
+  {
+    "id": "N128132",
+    "number": "128132",
+    "name": "Williston Spanish Group - ND",
+    "sourceName": "Williston - ND (USA)",
+    "homeAddress": "",
+    "planningRole": "invited",
+    "language": "Spanish",
+    "group": true
+  },
+  {
+    "id": "N37515",
+    "number": "37515",
+    "name": "Ainsworth - NE",
+    "sourceName": "Ainsworth - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 22
+  },
+  {
+    "id": "N37556",
+    "number": "37556",
+    "name": "Beatrice - NE",
+    "sourceName": "Beatrice - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 40
+  },
+  {
+    "id": "N37580",
+    "number": "37580",
+    "name": "Broken Bow - NE",
+    "sourceName": "Broken Bow - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 58
+  },
+  {
+    "id": "N37622",
+    "number": "37622",
+    "name": "Milford - NE",
+    "sourceName": "Milford - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 51
+  },
+  {
+    "id": "N37689",
+    "number": "37689",
+    "name": "Brentwood - Grand Island NE",
+    "sourceName": "Brentwood - Grand Island NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 136
+  },
+  {
+    "id": "N37697",
+    "number": "37697",
+    "name": "English - Hastings NE",
+    "sourceName": "English - Hastings NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 76
+  },
+  {
+    "id": "N37705",
+    "number": "37705",
+    "name": "Holdrege - NE",
+    "sourceName": "Holdrege - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 42
+  },
+  {
+    "id": "N37721",
+    "number": "37721",
+    "name": "Red Cloud - NE",
+    "sourceName": "Red Cloud - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 34
+  },
+  {
+    "id": "N37739",
+    "number": "37739",
+    "name": "Kearney - NE",
+    "sourceName": "Kearney - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 62
+  },
+  {
+    "id": "N37762",
+    "number": "37762",
+    "name": "Belmont Park - Lincoln NE",
+    "sourceName": "Belmont Park - Lincoln NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 78
+  },
+  {
+    "id": "N37804",
+    "number": "37804",
+    "name": "McCook - NE",
+    "sourceName": "McCook - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 71
+  },
+  {
+    "id": "N37853",
+    "number": "37853",
+    "name": "North Platte - NE",
+    "sourceName": "North Platte - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 90
+  },
+  {
+    "id": "N38380",
+    "number": "38380",
+    "name": "Hays - KS",
+    "sourceName": "Hays - KS (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 56
+  },
+  {
+    "id": "N38406",
+    "number": "38406",
+    "name": "Hill City - KS",
+    "sourceName": "Hill City - KS (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 36
+  },
+  {
+    "id": "N87452",
+    "number": "87452",
+    "name": "Air Park - Lincoln NE",
+    "sourceName": "Air Park - Lincoln NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 121
+  },
+  {
+    "id": "N128918",
+    "number": "128918",
+    "name": "York - NE",
+    "sourceName": "York - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 35
+  },
+  {
+    "id": "N128959",
+    "number": "128959",
+    "name": "Pine Lake Heights - Lincoln NE",
+    "sourceName": "Pine Lake Heights - Lincoln NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 89
+  },
+  {
+    "id": "N128975",
+    "number": "128975",
+    "name": "Bethany Park - Lincoln NE",
+    "sourceName": "Bethany Park - Lincoln NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 103
+  },
+  {
+    "id": "N37564",
+    "number": "37564",
+    "name": "Blair - NE",
+    "sourceName": "Blair - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 33
+  },
+  {
+    "id": "N37614",
+    "number": "37614",
+    "name": "English - Columbus NE",
+    "sourceName": "English - Columbus NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 77
+  },
+  {
+    "id": "N37655",
+    "number": "37655",
+    "name": "English - Fremont NE",
+    "sourceName": "English - Fremont NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 59
+  },
+  {
+    "id": "N37846",
+    "number": "37846",
+    "name": "English - Norfolk NE",
+    "sourceName": "English - Norfolk NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 73
+  },
+  {
+    "id": "N37937",
+    "number": "37937",
+    "name": "Chalco Hills - Omaha NE",
+    "sourceName": "Chalco Hills - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 135
+  },
+  {
+    "id": "N37994",
+    "number": "37994",
+    "name": "O'Neill - NE",
+    "sourceName": "O'Neill - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 21
+  },
+  {
+    "id": "N115758",
+    "number": "115758",
+    "name": "Stone Creek - Omaha NE",
+    "sourceName": "Stone Creek - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 163
+  },
+  {
+    "id": "N924589",
+    "number": "924589",
+    "name": "Village Pointe - Omaha NE",
+    "sourceName": "Village Pointe - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 170
+  },
+  {
+    "id": "N37531",
+    "number": "37531",
+    "name": "Ashland - NE",
+    "sourceName": "Ashland - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 93
+  },
+  {
+    "id": "N37820",
+    "number": "37820",
+    "name": "English - Nebraska City NE",
+    "sourceName": "English - Nebraska City NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 73
+  },
+  {
+    "id": "N37879",
+    "number": "37879",
+    "name": "Adams Park - Omaha NE",
+    "sourceName": "Adams Park - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 128
+  },
+  {
+    "id": "N37887",
+    "number": "37887",
+    "name": "Dundee - Omaha NE",
+    "sourceName": "Dundee - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 120
+  },
+  {
+    "id": "N37895",
+    "number": "37895",
+    "name": "West - Bellevue NE",
+    "sourceName": "West - Bellevue NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 110
+  },
+  {
+    "id": "N37903",
+    "number": "37903",
+    "name": "Aksarben Village - Omaha NE",
+    "sourceName": "Aksarben Village - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 138
+  },
+  {
+    "id": "N37929",
+    "number": "37929",
+    "name": "Lakeside - Omaha NE",
+    "sourceName": "Lakeside - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 109
+  },
+  {
+    "id": "N37960",
+    "number": "37960",
+    "name": "Walnut Creek - Papillion NE",
+    "sourceName": "Walnut Creek - Papillion NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 163
+  },
+  {
+    "id": "N90225",
+    "number": "90225",
+    "name": "Benson Park - Omaha NE",
+    "sourceName": "Benson Park - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 125
+  },
+  {
+    "id": "N100206",
+    "number": "100206",
+    "name": "Spring Lake - Omaha NE",
+    "sourceName": "Spring Lake - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 140
+  },
+  {
+    "id": "N102095",
+    "number": "102095",
+    "name": "Gallagher Park - Omaha NE",
+    "sourceName": "Gallagher Park - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 112
+  },
+  {
+    "id": "N122671",
+    "number": "122671",
+    "name": "Western Hills - Omaha NE",
+    "sourceName": "Western Hills - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 104
+  },
+  {
+    "id": "N128983",
+    "number": "128983",
+    "name": "Falls City - NE",
+    "sourceName": "Falls City - NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "English",
+    "publishers": 60
+  },
+  {
+    "id": "N948034",
+    "number": "948034",
+    "name": "Central Karen (S'gaw) - Omaha NE",
+    "sourceName": "Central Karen (S'gaw) - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Karen (S'gaw)",
+    "publishers": 43
+  },
+  {
+    "id": "N116558",
+    "number": "116558",
+    "name": "Spanish - Norfolk NE",
+    "sourceName": "Spanish - Norfolk NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 77
+  },
+  {
+    "id": "N121939",
+    "number": "121939",
+    "name": "South Spanish - Omaha NE",
+    "sourceName": "South Spanish - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 126
+  },
+  {
+    "id": "N122051",
+    "number": "122051",
+    "name": "Spanish - Lincoln NE",
+    "sourceName": "Spanish - Lincoln NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 111
+  },
+  {
+    "id": "N122168",
+    "number": "122168",
+    "name": "Spanish - Grand Island NE",
+    "sourceName": "Spanish - Grand Island NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 136
+  },
+  {
+    "id": "N125310",
+    "number": "125310",
+    "name": "Spanish - Lexington NE",
+    "sourceName": "Spanish - Lexington NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 64
+  },
+  {
+    "id": "N132019",
+    "number": "132019",
+    "name": "Central Spanish - Omaha NE",
+    "sourceName": "Central Spanish - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 149
+  },
+  {
+    "id": "N134478",
+    "number": "134478",
+    "name": "Spanish - Columbus NE",
+    "sourceName": "Spanish - Columbus NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 97
+  },
+  {
+    "id": "N138255",
+    "number": "138255",
+    "name": "River City Spanish - Omaha NE",
+    "sourceName": "River City Spanish - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 129
+  },
+  {
+    "id": "N907584",
+    "number": "907584",
+    "name": "Saltillo Spanish - Lincoln NE",
+    "sourceName": "Saltillo Spanish - Lincoln NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 71
+  },
+  {
+    "id": "N908657",
+    "number": "908657",
+    "name": "Spanish - Fremont NE",
+    "sourceName": "Spanish - Fremont NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 69
+  },
+  {
+    "id": "N909515",
+    "number": "909515",
+    "name": "Spanish - Bellevue NE",
+    "sourceName": "Spanish - Bellevue NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 133
+  },
+  {
+    "id": "N926303",
+    "number": "926303",
+    "name": "Saddle Creek Spanish - Omaha NE",
+    "sourceName": "Saddle Creek Spanish - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 114
+  },
+  {
+    "id": "N926857",
+    "number": "926857",
+    "name": "Spanish - Nebraska City NE",
+    "sourceName": "Spanish - Nebraska City NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish",
+    "publishers": 57
+  },
+  {
+    "id": "N92643",
+    "number": "92643",
+    "name": "North Spanish - Omaha NE",
+    "sourceName": "North Spanish - Omaha NE (USA)",
+    "homeAddress": "",
+    "planningRole": "volunteer-only",
+    "language": "Spanish"
+  },
+  {
+    "id": "N1094184",
+    "number": "1094184",
+    "name": "Westridge Spanish - Craig CO",
+    "sourceName": "(1094184) Westridge Spanish - Craig CO (USA)",
+    "homeAddress": "",
+    "planningRole": "invited",
+    "language": "Spanish"
   }
 ];
-export const CONGREGATION_SOURCE = {"count":219,"spreadsheetCount":218,"file":"Congregations.xlsx","importedDate":"2026-12-10","addedCount":5,"retainedCount":1};
+export const CONGREGATION_SOURCE = {"count":275,"spreadsheetCount":274,"file":"2027 Denver IC - Invited & Volunteer-Only Congregation Data.xlsx","importedDate":"2026-12-17","addedCount":56,"retainedCount":1};

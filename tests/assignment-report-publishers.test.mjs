@@ -44,8 +44,11 @@ test('workbook includes a colored reserve list, full-roster coverage and editabl
   assert.match(buffer,/FFF0E8FF/);assert.match(buffer,/<c r="A2" s="10" t="inlineStr"><is><t xml:space="preserve">On call/);
 });
 test('published directory reconciles to source numbers and flags the retained congregation',()=>{
-  assert.equal(CONGREGATIONS.filter(c=>c.number).length,218);
-  assert.equal(CONGREGATIONS.filter(c=>c.planningRole==='volunteer-only').length,7);
+  assert.equal(CONGREGATIONS.filter(c=>c.number).length,274);
+  assert.equal(CONGREGATIONS.filter(c=>c.planningRole==='volunteer-only').length,61);
+  assert.equal(CONGREGATIONS.filter(c=>c.planningRole==='invited').length,213);
+  for (const id of ['C030','N944983','N132803']) assert.equal(CONGREGATIONS.find(c=>c.id===id).planningRole,'volunteer-only');
+  for (const id of ['N917039','N139337','N38224']) assert.equal(CONGREGATIONS.find(c=>c.id===id).planningRole,'invited');
   assert.equal(CONGREGATIONS.find(c=>c.id==='C084').publishers,undefined);
   assert.equal(CONGREGATIONS.find(c=>c.number==='902486').id,'C030');
   assert.equal(CONGREGATIONS.find(c=>c.number==='1045897').id,'C042');

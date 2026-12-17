@@ -5,6 +5,7 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
+import {mountRoster} from './roster-ui.mjs?v=20261217a';
 import {initHostingPlanner} from './hosting-app.mjs?v=rail-20261216c';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
@@ -42,11 +43,11 @@ import {
   getFirestore, getDocsFromServer, getDocFromServer, collection, doc, onSnapshot, query, where, writeBatch, serverTimestamp, runTransaction
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import { HALLS, DTC_BOUNDARY, DTC } from '../bus-access/data.js?v=foxfield-congregations-20261111-1';
-import { CONGREGATIONS as roster, CONGREGATION_SOURCE } from './congregations-data.mjs?v=publisher-20261210';
-import { effectiveLanguage, languageOptions, languageType } from './congregation-language.mjs';
+import { CONGREGATIONS as roster, CONGREGATION_SOURCE } from './congregations-data.mjs?v=roster-20261217a';
+import { effectiveLanguage, languageOptions, languageType } from './congregation-language.mjs?v=20261217a';
 import { HOME_POINTS } from './home-points.mjs?v=homes-20261113-1';
 import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, suggestionsFor, groupHomes, addressPayload, findAddress} from './location-model.mjs?v=daily-hosting-20261120-1';
-import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=language-20261130';
+import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=roster-20261217a';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
 import {downloadAssignmentWorkbook} from './excel-export.mjs?v=rail-20261216';
@@ -87,7 +88,7 @@ let locations = [...BASE_LOCATIONS];
 let selectedMeetingPointId = '';
 let nearestMeetingPointId = '';
 let assignmentsUnsubscribe = null;
-let publicReady=false, locationUi, hostingPlanner, parkingUi;
+let publicReady=false, locationUi, hostingPlanner, parkingUi, rosterUi;
 function approvedDestination(point){return Boolean(point)&&isApprovedMeeting(withMeetingStatus(point.id,{...point,...publicLocationData.get(String(point.id))}));}
 const cccRoutes=centerRoutes(CENTERS.find(p=>p.id==='ccc'));
 async function refreshRoutes(retry=false){
@@ -726,6 +727,7 @@ function renderCongregationList() {
         ${near?`<small class="proximity-chip">${home.point?distanceMiles(home.point,near).toFixed(1)+' mi to this meeting point (straight-line)':'Distance unavailable — add an address and map pin'}</small>`:''}
         <span class="address-chip ${home.status}">${addressLabels[home.status]}</span>
         ${selectedMeetingPointId||travel.status==='over'?`<small class="travel-chip ${travel.status}">${escapeHtml(travel.label)}</small>`:''}
+        <button class="text-button" data-roster-id="${escapeHtml(congregation.id)}" type="button">Details &amp; contacts</button>
         <button class="text-button" data-edit-home="${escapeHtml(congregation.id)}" type="button">${home.address?"Edit address / pin":"Add address"}</button>
         ${homeLocation ? `<small class="home-map-chip">Home Hall on map: ${escapeHtml(markerLabel(homeLocation))} — ${escapeHtml(homeLocation.name)}</small>` : ''}
       </div>
@@ -868,7 +870,7 @@ function exitSelection(){
 
 function handleSelectionEscape(event){
   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.repeat)return;
-  if (event.target?.closest?.('.convention-navigation')) return;
+  if (event.target?.closest?.('.convention-navigation, #roster dialog')) return;
   if(els.loginModal.classList.contains('open')){
     event.preventDefault();closeLogin();els.loginButton.focus();return;
   }
@@ -1089,6 +1091,21 @@ try {
   db = getFirestore(app);
   await setPersistence(auth, browserLocalPersistence);
   hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,onPicks:updateRailPicks,focusRail,retryRoutes:()=>refreshRoutes(true),prepareRoutes:async()=>{await refreshRoutes();return c=>({...c,name:withBand(withDrive(c))});},showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
+  // This record type has no delegated access section in Firestore. The public
+  // halls feed, local drafts and hosting reports never receive private fields.
+  const privateRef=doc(db,'reviews','private-congregation-directory-v1');
+  const authorized=uid=>Boolean(uid&&isOwner()&&uid===auth.currentUser?.uid);
+  rosterUi=mountRoster({root:document.getElementById('roster'),esc:escapeHtml,getData:hostingData,getPlan:()=>hostingPlanner.getPlan(),authorized,
+    read:async()=> (await getDocFromServer(privateRef)).data(),
+    save:(uid,payload,revision)=>runTransaction(db,async tx=>{
+      if(!authorized(uid))throw Error('Sign in with the main account.');
+      const previous=await tx.get(privateRef);
+      if(!authorized(uid)||(previous.exists()?(previous.data().recordType!==payload.recordType||previous.data().revision!==revision):revision!==0))throw Error('Reload the directory.');
+      tx.set(privateRef,{...payload,updatedAt:serverTimestamp()});
+    })
+  });
+  new MutationObserver(rosterUi.refresh).observe(document.querySelector('#dailyHosting [data-proposal]'),{childList:true});
+  if (location.hash === '#roster') jumpToAssignmentTool('roster');
   if (location.hash === '#dailyHosting') jumpToAssignmentTool('dailyHosting');
   registerScenarioContext('assignments',{
    getData:hostingData,getSelectedIds:()=>[...selectedCongregations],getHostingPlan:()=>hostingPlanner.getPlan(),
@@ -1105,6 +1122,7 @@ try {
   });
   observeSiteAccess(auth, user => {
     travelOverridePointId='';currentUser = user;
+    void rosterUi.setOwner(isOwner()?user?.uid||'':'');
     updateAuthUi();subscribeTravelRegister();void checkServiceDaysAccess();void checkParticipationAccess();
   });
   subscribeToPublicData();

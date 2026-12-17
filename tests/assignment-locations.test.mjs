@@ -8,11 +8,11 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const c={id:'C001',name:'Example',homeAddress:'123 Main St, Denver CO 80202'};
 const points=[{id:'a',name:'Hall',address:c.homeAddress,lat:39.7,lng:-104.9},{id:'b',name:'Meeting area',address:'Elsewhere',lat:39.8,lng:-104.9}];
-test('spreadsheet contains all 218 unique congregation numbers and retains original IDs',()=>{
- assert.equal(CONGREGATION_SOURCE.spreadsheetCount,218);assert.equal(CONGREGATIONS.length,219);assert.equal(new Set(CONGREGATIONS.map(c=>c.id)).size,219);assert.equal(new Set(CONGREGATIONS.map(c=>c.number).filter(Boolean)).size,218);
+test('spreadsheet contains all 274 unique congregation numbers and retains original IDs',()=>{
+ assert.equal(CONGREGATION_SOURCE.spreadsheetCount,274);assert.equal(CONGREGATIONS.length,275);assert.equal(new Set(CONGREGATIONS.map(c=>c.id)).size,275);assert.equal(new Set(CONGREGATIONS.map(c=>c.number).filter(Boolean)).size,274);
  for(let n=1;n<=96;n++)assert.ok(CONGREGATIONS.some(c=>c.id===`C${String(n).padStart(3,'0')}`));
  assert.equal(CONGREGATIONS.find(c=>c.number==='123281').homeAddress,'16300 E Costilla Ave, Foxfield CO 80016');
- assert.equal(CONGREGATIONS.filter(c=>!c.homeAddress).length,122);
+ assert.equal(CONGREGATIONS.filter(c=>!c.homeAddress).length,178);
 });
 test('missing and unresolved addresses are distinct; edits never inherit stale coordinates',()=>{
  assert.equal(homeFor(c,null,points).status,'mapped');assert.equal(homeFor(c,{homeAddress:''},points).status,'missing');assert.equal(homeFor(c,{homeAddress:'456 New St'},points).status,'pin-needed');
