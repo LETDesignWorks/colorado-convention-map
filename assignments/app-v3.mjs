@@ -1,3 +1,4 @@
+import {suggestions,backupMarkup} from './meeting-spots.mjs';
 import {locationUse,useTag,renderUse} from './location-use.mjs';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
 import {publisherLabel,roleLabel} from './publisher-planning.mjs';
@@ -8,7 +9,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=use-20261217a';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=use-20261217a';
+import {initHostingPlanner} from './hosting-app.mjs?v=spots-1217b';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -16,19 +17,24 @@ function updateRailPicks(next){
   railPicks=next;
   if(map)map.recommendedStops=railPicks;
   syncMarkers();
+  if(map?.railOnly)renderMeetingPointList();
 }
 function focusRail(){
   if(!map)return;
+  map.railOnly=true;
+  document.getElementById('restoreMap').hidden=false;
+  document.getElementById('zoomRailPicks').setAttribute('aria-pressed','true');
   document.getElementById('showRailMeetingPoints').checked=true;
-  clearMeetingFocus();
+  document.getElementById('meetingPointSearch').value='';
+  exitSelection();
   const pts=locations.filter(p=>railPicks.some(r=>r.id===p.id));
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
 import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=use-20261217a';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=use-20261217a';
-import {printSchedule} from './rail-ui.mjs?v=use-20261217a';
+import {openPrintPreview} from './meeting-print.mjs?v=spots-1217b';
+import {printSchedule} from './rail-ui.mjs?v=spots-1217b';
 import {workbookBytes} from './excel-export.mjs?v=use-20261217a';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -53,7 +59,7 @@ import { CONGREGATIONS as roster, CONGREGATION_SOURCE } from './congregations-da
 import { effectiveLanguage, languageOptions, languageType } from './congregation-language.mjs?v=20261217a';
 import { HOME_POINTS } from './home-points.mjs?v=homes-20261113-1';
 import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, suggestionsFor, groupHomes, addressPayload, findAddress} from './location-model.mjs?v=daily-hosting-20261120-1';
-import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=maps-20261217b';
+import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=spots-1217b';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
 import {downloadAssignmentWorkbook} from './excel-export.mjs?v=use-20261217a';
@@ -351,7 +357,7 @@ function assignmentFor(congregationId) {
 
 // Manual entries are independent, writable records. Read dated assignments from
 // the selected hosting plan without flattening multiple stops into one record.
-let scheduleKey='',viewPlan=null;
+let scheduleKey='',viewPlan=null,spotId='',formerSpot=new Map();
 function scheduleFor(id){return els.dailyStops?.get(id)||[];}
 function scheduleMarkup(id,at=''){
  const groups=scheduleFor(id).filter(g=>!at||g.meetingPointId===at);
@@ -401,7 +407,7 @@ function assignedCountAt(locationId) {
 function meetingPointIcon(location) {
   const ix=map?.recommendedStops?.findIndex(p=>p.id===location.id)??-1;
   const pair=map?.pairedSites?.get(location.id);
-  if(pair)return tagMeetingIcon(L.divIcon({className:'pair-pin',html:'<span>M'+pair+'</span>',iconSize:[42,42],iconAnchor:[37,21],popupAnchor:[-15,-19]}),location);
+  if(pair&&!map?.railOnly)return tagMeetingIcon(L.divIcon({className:'pair-pin',html:'<span>M'+pair+'</span>',iconSize:[42,42],iconAnchor:[37,21],popupAnchor:[-15,-19]}),location);
   if(ix>=0)return tagMeetingIcon(L.divIcon({className:'rail-recommendation',html:'<span>★ '+(ix+1)+'</span>',iconSize:[44,36],iconAnchor:[22,18]}),location);
   const count = assignedCountAt(location.id);
   const selected = location.id === selectedMeetingPointId;
@@ -451,9 +457,9 @@ function initMap() {
 
 function syncMarkers() {
   if (!map) return;
-  const visibleLocations=focusedMeetingPointId?locations.filter(p=>p.id===focusedMeetingPointId):locations.filter(p=>p.locationType!=='rail-station'||document.getElementById('showRailMeetingPoints').checked||p.id===selectedMeetingPointId||map.pairedSites?.has(p.id));
+  const visibleLocations=map.railOnly?locations.filter(p=>map.recommendedStops?.some(s=>s.id===p.id)):focusedMeetingPointId?locations.filter(p=>p.id===focusedMeetingPointId):locations.filter(p=>p.locationType!=='rail-station'||document.getElementById('showRailMeetingPoints').checked||p.id===selectedMeetingPointId||map.pairedSites?.has(p.id));
   const active = new Set(visibleLocations.map(location => location.id));
-  for(const layer of [boundaryLayer,centerMarker])if(layer){if(focusedMeetingPointId)map.removeLayer(layer);else if(!map.hasLayer(layer))layer.addTo(map);}
+  for(const layer of [boundaryLayer,centerMarker])if(layer){if(focusedMeetingPointId||map.railOnly)map.removeLayer(layer);else if(!map.hasLayer(layer))layer.addTo(map);}
 
   for (const [id, marker] of markers.entries()) {
     if (!active.has(id)) {
@@ -534,6 +540,7 @@ function selectMeetingPoint(id, pan = false, keepFilters = false, overview = fal
   const location = locations.find(item => item.id === String(id));
   if (!location) return;
 
+  if(map?.railOnly&&!map.recommendedStops?.some(s=>s.id===location.id))restoreMap(false);
   if(selectedMeetingPointId!==location.id)travelOverridePointId='';
   selectedMeetingPointId = location.id;
   selectionRevision++;
@@ -660,7 +667,7 @@ function renderMeetingPointList() {
   const use=els.drawLocationUse?.();
   const search=clean(document.getElementById('meetingPointSearch').value).toLowerCase();
   const includeRail=document.getElementById('showRailMeetingList')?.checked!==false;
-  const points = sortedLocations().filter(p=>(includeRail||p.locationType!=='rail-station')&&(!search||(p.name+' '+p.address+' '+(p.lines||[]).join(' ')).toLowerCase().includes(search)));
+  const points = sortedLocations().filter(p=>(map?.railOnly?railPicks.some(r=>r.id===p.id):includeRail||p.locationType!=='rail-station')&&(!search||(p.name+' '+p.address+' '+(p.lines||[]).join(' ')).toLowerCase().includes(search)));
   els.meetingPointCount.textContent = `${points.length} points`;
   els.meetingPointList.innerHTML = points.map(location => {
     const count = assignedCountAt(location.id);
@@ -809,6 +816,7 @@ function renderCongregationList() {
       <input type="checkbox" aria-label="Select ${escapeHtml(congregation.name)}" data-select="${escapeHtml(congregation.id)}" ${selected ? 'checked' : ''} ${isAdmin()&&(selected||!selectedMeetingPointId||canAssignTravel(travel,selectedMeetingPointId)) ? '' : 'disabled'}>
       <div class="congregation-main">
         <button class="congregation-name" data-open-home="${escapeHtml(congregation.id)}" type="button">${escapeHtml(congregation.name)}</button><span class="selection-indicator" data-selection-indicator hidden>Selected congregation</span>
+        ${els.spotCard?.(congregation)||''}
         <small>${escapeHtml([congregation.number?"No. "+congregation.number:"",congregation.language,publisherLabel(congregation),roleLabel(congregation)].filter(Boolean).join(" · "))}</small>
         <small class="service-days-label">Service days: ${escapeHtml(serviceDaysLabel([...new Set([...serviceDaysFor(congregation.id),...stops.map(g=>g.weekday)])]))}</small>
         <small>Current congregation address: ${escapeHtml(home.address||"Not provided")}</small>
@@ -846,7 +854,7 @@ function renderCongregationList() {
 
   els.congregationList.querySelectorAll('[data-congregation]').forEach(row => {
     row.addEventListener('click', event => {
-      if (event.target.closest('input,button,a,select')) return;
+      if (event.target.closest('input,button,a,select,.spot-options')) return;
       const id = row.dataset.congregation;
       locationUi?.select(id,true);
     });
@@ -909,6 +917,7 @@ async function clearSelectedAssignments() {
 
   if (!confirm(`Clear the meeting-point assignment for ${assignedSelected.length} congregation${assignedSelected.length === 1 ? '' : 's'}?`)) return;
 
+  const beforeClear=assignedSelected.map(c=>assignmentFor(c.id)?.meetingPointId);
   const batch = writeBatch(db);
   for (const congregation of assignedSelected) {
     batch.delete(doc(db, 'halls', assignmentDocumentId(congregation.id)));
@@ -920,6 +929,8 @@ async function clearSelectedAssignments() {
   try {
     await batch.commit();
     for(const c of assignedSelected){assignments.delete(c.id);selectedCongregations.delete(c.id);revealedCongregations.delete(c.id);}
+    assignedSelected.forEach((c,i)=>els.rememberSpot?.(c.id,beforeClear[i]));
+    els.afterClear?.(assignedSelected[0],beforeClear[0]);
     toast(`${assignedSelected.length} congregation assignment${assignedSelected.length === 1 ? '' : 's'} cleared.`);
   } catch (error) {
     toast(friendlyError(error), true);
@@ -1048,7 +1059,20 @@ async function loadRailMeetingPoints(){
  catch(error){document.getElementById('railMeetingStatus').textContent='Rail stations could not load. Your existing assignments are retained.';document.getElementById('retryRailMeetingPoints').hidden=false;}
  finally{railLoading=false;document.getElementById('retryRailMeetingPoints').disabled=false;renderAll();}
 }
-document.getElementById('showRailMeetingPoints').addEventListener('change',syncMarkers);
+function restoreMap(fit=true){
+ if(!map?.railOnly)return;
+ map.railOnly=false;
+ document.getElementById('restoreMap').hidden=true;
+ document.getElementById('zoomRailPicks').setAttribute('aria-pressed','false');
+ if(fit){
+  exitSelection();
+  const pts=locations.filter(p=>p.locationType!=='rail-station'||railPicks.some(r=>r.id===p.id));
+  if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[28,28],maxZoom:14});
+ }else{syncMarkers();renderMeetingPointList();locationUi?.render();}
+}
+document.getElementById('restoreMap').addEventListener('click',()=>restoreMap());
+document.getElementById('showAllHomes').addEventListener('click',()=>restoreMap(false),true);
+document.getElementById('showRailMeetingPoints').addEventListener('change',()=>{restoreMap(false);syncMarkers();});
 document.getElementById('meetingPointSearch').addEventListener('input',renderMeetingPointList);
 document.getElementById('retryRailMeetingPoints').addEventListener('click',loadRailMeetingPoints);
 mountMeetingListToggle(document.getElementById('toggleMeetingPointList'),document.getElementById('meetingPointListContent'));
@@ -1176,7 +1200,49 @@ document.addEventListener('click',event=>{
   if(stop.dataset.stopHome)locationUi?.select(stop.dataset.stopHome,true);
  }
 });
+els.spotCard=c=>{
+ const expanded=spotId===c.id;
+ const label=c.planningRole==='volunteer-only'?'Backup meeting options':'Suggest meeting spots';
+ return '<button class="text-button spot-toggle" type="button" data-spots="'+escapeHtml(c.id)+'" aria-expanded="'+expanded+'">'+(expanded?'Hide suggestions':label)+'</button>'+
+  (expanded?suggestions({plan:viewPlan,data:hostingData(),c:withDrive(c),former:formerSpot.get(c.id),saved:assignmentFor(c.id)?.meetingPointId,
+   stops:scheduleFor(c.id),days:serviceDaysFor(c.id),size:viewPlan?.hostCapacity||50}):'');
+};
+els.rememberSpot=(id,site)=>formerSpot.set(id,site);
+function showAlternatives(c,old){
+ els.rememberSpot(c.id,old);spotId=c.id;revealedCongregations.add(c.id);
+ focusedMeetingPointId='';els.searchInput.value='';
+ for(const id of ['planningRoleFilter','meetingFilter','statusFilter','serviceDayFilter','addressFilter'])document.getElementById(id).value='all';
+ const panel=document.getElementById('meetingDayPanel');panel.hidden=true;delete panel.dataset.site;
+ requestAnimationFrame(()=>els.congregationList.querySelector('[data-spots][aria-expanded="true"]')?.scrollIntoView({block:'center'}));
+}
+els.afterClear=showAlternatives;
 const useRoot=document.getElementById('locationUse');
+let backupDay='';
+function drawBackup(){
+ const box=document.getElementById('backupSpots');
+ if(!box)return;
+ box.innerHTML=backupMarkup(viewPlan,hostingData(),backupDay)||'<summary>Backup meeting spots</summary><p>Choose a daily schedule in the directory to compare unused halls by date.</p>';
+}
+useRoot.addEventListener('change',e=>{
+ if(e.target.matches('[data-backup-day]')){backupDay=e.target.value;drawBackup();useRoot.querySelector('[data-backup-day]')?.focus({preventScroll:true});}
+});
+document.addEventListener('click',e=>{
+ const trigger=e.target.closest('[data-spots]'),preview=e.target.closest('[data-spot-map]');
+ if(trigger){
+  const inList=trigger.closest('#congregationList'),id=trigger.dataset.spots;
+  spotId=id===spotId?'':id;
+  renderCongregationList();
+  const next=(inList?els.congregationList:document.getElementById('congregationDetail')).querySelector('[data-spots="'+CSS.escape(id)+'"]');
+  next?.focus({preventScroll:true});next?.scrollIntoView({block:'nearest'});
+ }else if(preview){
+  if(focusedMeetingPointId)clearMeetingFocus();
+  locationUi?.select(preview.dataset.spotHome,false);
+  selectMeetingPoint(preview.dataset.spotMap,true,true);
+  document.getElementById('map').scrollIntoView({block:'center'});
+ }else if(e.target.closest('a[href="#backupSpots"]')){
+  const box=document.getElementById('backupSpots');if(box)box.open=true;
+ }
+});
 let useKey='',useView=null;
 els.drawLocationUse=()=>{
  const points=viewPlan && publicReady?locations.map(p=>withMeetingStatus(p.id,{...p,...publicLocationData.get(String(p.id)),id:String(p.id)})):[];
@@ -1184,7 +1250,12 @@ els.drawLocationUse=()=>{
  if(key===useKey)return useView;
  useKey=key;
  useView=publicReady ? locationUse(viewPlan,points) : null;
+ const keepOpen=useRoot.querySelector('#backupSpots')?.open;
  renderUse(useRoot,useView);
+ const backup=document.createElement('details');backup.id='backupSpots';backup.open=!!keepOpen;
+ useRoot.querySelector('h2').closest('header')?.after(backup);
+ if(!backup.isConnected)useRoot.append(backup);
+ drawBackup();
  const link=document.getElementById('useLink');
  link.hidden=!useView;
  if(useView)link.textContent=(useView.unused+useView.partial)+' locations missing service dates · Review';
@@ -1210,7 +1281,7 @@ document.getElementById('locationMaps').addEventListener('click',()=>{
  try{
   const data=hostingData();
   if(!data.ready)throw Error('Wait for meeting points and hall pins to load.');
-  const options={maps:true,siteId:focusedMeetingPointId};
+  const options={maps:true,siteId:focusedMeetingPointId,railOnly:!!map?.railOnly,selectedStops:railPicks};
   if(viewPlan)printSchedule(document,hostingReport(viewPlan,data),dateLabel,data,options);
   else openPrintPreview(document,currentAssignmentReport(),data,dateLabel,null,options);
  }catch(error){toast(error.message,true);}
@@ -1235,7 +1306,7 @@ function highlightPair(c,home,stops){
  map.pairedSites=new Map(ids.map((id,i)=>[id,i+1]));
  syncMarkers();
 }
-locationUi=initCongregationLocations({map,highlightPair,congregations:CONGREGATIONS,source:CONGREGATION_SOURCE,getLocations:()=>locations,getAddressPoints:()=>[...locations,...HOME_POINTS],resolveHome,saveLanguage,getProfile:id=>addressProfiles.get(id),getAssignment:assignmentFor,getSchedule:scheduleFor,scheduleMarkup,getStatuses:()=>publicLocationData,isReady:()=>publicReady,isApproved:approvedDestination,isAdmin,openLogin,refresh:renderAll,getVisible:()=>filteredCongregations({forMap:true}),mapSelect:selectFromMap,getSelected:()=>selectedCongregations,onCongregationSelected:id=>{selectionRevision++;serviceDayFocus=id;renderServiceDays();},getMeetingPoint:()=>selectedMeetingPointId,getFocusedMeetingPoint:()=>focusedMeetingPointId,clearMeetingFocus,driveState,canAssignTravel,travelOverrideEnabled,setTravelOverride,mapTravelState,loadDrives,saveAddress,saveAssignment,unassignCongregation,escapeHtml,toast,selectMeetingPoint});
+locationUi=initCongregationLocations({map,highlightPair,congregations:CONGREGATIONS,source:CONGREGATION_SOURCE,getLocations:()=>locations,getAddressPoints:()=>[...locations,...HOME_POINTS],resolveHome,saveLanguage,getProfile:id=>addressProfiles.get(id),getAssignment:assignmentFor,getSchedule:scheduleFor,scheduleMarkup,getStatuses:()=>publicLocationData,isReady:()=>publicReady,isApproved:approvedDestination,isAdmin,openLogin,refresh:renderAll,getVisible:()=>filteredCongregations({forMap:true}),mapSelect:selectFromMap,getSelected:()=>selectedCongregations,onCongregationSelected:id=>{selectionRevision++;serviceDayFocus=id;renderServiceDays();},getMeetingPoint:()=>selectedMeetingPointId,getFocusedMeetingPoint:()=>focusedMeetingPointId,clearMeetingFocus,driveState,canAssignTravel,travelOverrideEnabled,setTravelOverride,mapTravelState,loadDrives,saveAddress,saveAssignment,unassignCongregation,onUnassigned:showAlternatives,spotCard:els.spotCard,restoreMap:()=>restoreMap(false),escapeHtml,toast,selectMeetingPoint});
 // Capture Escape before Leaflet consumes it while the map has keyboard focus.
 document.addEventListener('keydown',handleSelectionEscape,true);
 populateMeetingPointOptions();

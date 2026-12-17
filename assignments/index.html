@@ -21,7 +21,7 @@
 <script type="module" src="../assets/site-navigation.mjs?v=quick-20261211"></script>
 <link rel="stylesheet" href="../assets/travel-register.css?v=suitability-20261115-1"><link rel="stylesheet" href="meeting-maps.css?v=maps-20261217a"/>
 <link rel="stylesheet" href="meeting-teams.css?v=teams-20261217a"/>
-<link rel="stylesheet" href="location-use.css?v=use-20261217a"/>
+<link rel="stylesheet" href="location-use.css?v=spots-1217b"/>
 </head>
 <body>
 <div class="app">
@@ -80,7 +80,7 @@
   <span id="resetAssignmentStatus" role="status"></span>
 </section>
 
-<div class="rail-toolbar"><button type="button" id="zoomRailPicks" class="btn outline">★ Show recommended stations</button> <a href="#railSpots" id="editRailPicks">Review or change meeting spots</a></div>
+<div class="rail-toolbar"><button type="button" id="zoomRailPicks" class="btn outline">★ Selected rail stations only</button> <button type="button" class="btn outline" id="restoreMap" hidden>Show all locations</button> <a href="#railSpots" id="editRailPicks">Change rail stations &amp; meeting spots</a> <a href="#backupSpots" id="backupLink">Backup meeting spots</a></div>
 <main class="workspace">
   <section class="map-area" aria-label="Meeting point map">
     
@@ -297,7 +297,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=use-20261217a"></script>
+<script type="module" src="app-v3.mjs?v=spots-1217b"></script>
 </body>
 </html>
 

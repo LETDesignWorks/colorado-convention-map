@@ -42,3 +42,31 @@
  .use-summary .use-tag{font-size:12px}
 }
 @media print{#locationUse{display:none}}
+
+.rail-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.rail-toolbar a{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#zoomRailPicks[aria-pressed=true]{background:#124b89;color:#fff}
+#restoreMap[hidden],.meeting-print [hidden]{display:none!important}
+#backupSpots,#railSpots{scroll-margin-top:90px}
+#backupSpots,.spot-options,.move-grid label,.station-impact{border-radius:10px;border:1px solid #c6ddea;background:#f4f9fd;color:#15456b;padding:12px}
+#backupSpots{margin-top:16px}
+#backupSpots summary,.spot-options b{font-weight:750;color:#0c4269}
+#backupSpots summary{cursor:pointer}
+#backupSpots[open] summary{margin-bottom:14px}
+#backupSpots select,.move-grid select{padding:8px;border:1px solid #94b5cb;border-radius:7px;background:white;color:#183e58;max-width:100%}
+.backup-grid,.move-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;overflow:auto;max-height:56vh}
+.backup-grid div,.spot-options div{padding:8px;background:white;border-radius:6px;border:1px solid #d5e4ea}
+.spot-options small,.backup-grid small,.move-grid small{display:block;color:#3c5768;font-size:13px;line-height:1.4;margin:3px 0;white-space:normal;overflow-wrap:anywhere}
+.move-grid label{display:flex;flex-direction:column;gap:5px;font-weight:500;min-width:0}
+.move-grid select{margin-top:auto;width:100%}
+.spot-toggle.text-button{display:block;font-size:13px;color:#145fa0;text-align:left;padding:4px 0}
+.spot-options{font-size:14px;display:grid;gap:6px;text-align:left;margin:6px 0;overflow-wrap:anywhere}
+.congregation-row:has(.spot-options) .assignment-status{max-width:36%}
+.station-impact{font-size:13px;margin-bottom:8px}
+.meeting-print .mp-controls{display:flex;flex-wrap:wrap;align-items:end;gap:9px}
+.meeting-print .mp-controls label{flex:1 1 140px;min-width:0}
+.meeting-print .mp-controls select{width:100%}
+@media(max-width:700px){
+ .congregation-row:has(.spot-options) .assignment-status{grid-column:2;max-width:100%}
+ .meeting-print .mp-controls label{flex:1 1 42%}
+}

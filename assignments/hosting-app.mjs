@@ -2,7 +2,7 @@ import {locationUseSheet} from './location-use.mjs';
 import {collection,query,where,onSnapshot,doc,setDoc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import {observeSiteAccess,canView,canEdit,isOwner} from '../assets/site-access.mjs?v=access-20261114-1';
 import {HOSTING_TYPE,hostingPayload,readHostingRecord,hostingRevision,hostingSheets,dailyHostingCoverageSheet} from './hosting-model.mjs?v=use-20261217a';
-import {mountHostingPlanner} from './hosting-ui.mjs?v=use-20261217a';
+import {mountHostingPlanner} from './hosting-ui.mjs?v=spots-1217b';
 import {workbookBytes} from './excel-export.mjs?v=assigned-travel-20261115-1';
 export function initHostingPlanner({root,auth,db,getData,onRosterChange,showMeeting,showCongregation,onPicks,focusRail,retryRoutes,prepareRoutes}){
  let generation=0,stop=null,fresh=false,supported=false;const storage=()=>{try{return localStorage;}catch{return null;}};

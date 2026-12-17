@@ -63,7 +63,7 @@ export function initCongregationLocations(ctx){
     const current=pairedId&&congregationById(pairedId);
     ctx.highlightPair?.(current,current&&resolveHome(current),current?targets(pairedId):[]);
     if(!homesLayer)return;
-    homesLayer.clearLayers();
+    homesLayer.clearLayers();if(map?.railOnly)return;
     const selectedIds=ctx.getSelected(),meeting=ctx.getMeetingPoint(),focus=ctx.getFocusedMeetingPoint?.();
     const visible=new Map((focus?congregations.filter(c=>assignedAt(c,focus)):ctx.getVisible()).map(c=>[c.id,c]));
     if(!focus)for(const c of congregations)if(c.id===selectedId||selectedIds.has(c.id)||(meeting&&assignedAt(c,meeting)))visible.set(c.id,c);
@@ -92,6 +92,7 @@ export function initCongregationLocations(ctx){
   }
   function selected(){return congregationById(selectedId);}
   function select(id,pan=false,fromMap=false){
+    if(map?.railOnly)ctx.restoreMap?.();
     if(!congregationById(id))return;
     pairedId=id;selectedId=id;ctx.onCongregationSelected?.(id);savedPoint=ctx.getAssignment(id)?.meetingPointId||'';draftPoint=savedPoint;
     if(fromMap)ctx.mapSelect?.(id);
@@ -125,8 +126,8 @@ export function initCongregationLocations(ctx){
     if(draftPoint&&!locations.some(p=>p.id===draftPoint))draftPoint='';
     const suggested=ctx.isReady()?suggestionsFor(home,locations,ctx.getStatuses()):[];
     const savedName=point?pointLabel(point):assignment?.meetingPointName||'Unassigned';
-    $('congregationDetail').innerHTML=`<span class="eyebrow">SELECTED CONGREGATION</span><h2>${esc(c.name)}</h2><button type="button" class="btn outline" data-roster-id="${esc(c.id)}">Details &amp; contacts</button><div class="field" id="selectedLanguageField"></div><p class="home-address">${esc(home.address||'No address on file')}</p><div class="home-actions"><span class="address-chip ${home.status}">${labels[home.status]}</span><button type="button" class="btn outline" id="editSelectedAddress">${home.address?'Edit address / pin':'Add address'}</button></div>${home.status==='review'?'<p class="address-warning">This older directory address needs confirmation. Confirm or update it before using a suggested meeting point.</p>':''}${ctx.scheduleMarkup?.(c.id)||''}${assignment||!stopsFor(c.id).length?`<p class="saved-assignment"><strong>Saved meeting point:</strong> ${esc(savedName)}</p>`:''}${assignment?`<button type="button" class="btn danger" id="unassignCongregation">${savingAssignment?'Please wait…':'Unassign from meeting point'}</button><p class="intro-copy">Removes this assignment and keeps the congregation, address and map pin.</p>`:''}
-      ${stopsFor(c.id).length?'<p class="intro-copy">Use Daily hosting to change these groups. The controls below save a separate manual map assignment.</p>':''}<h3>Suggested meeting points</h3><p class="intro-copy">Nearest approved or conditional meeting points by straight-line distance. Check driving time, capacity and bus access before assigning.</p>
+    $('congregationDetail').innerHTML=`<span class="eyebrow">SELECTED CONGREGATION</span><h2>${esc(c.name)}</h2>${ctx.spotCard?.(c)||''}<button type="button" class="btn outline" data-roster-id="${esc(c.id)}">Details &amp; contacts</button><div class="field" id="selectedLanguageField"></div><p class="home-address">${esc(home.address||'No address on file')}</p><div class="home-actions"><span class="address-chip ${home.status}">${labels[home.status]}</span><button type="button" class="btn outline" id="editSelectedAddress">${home.address?'Edit address / pin':'Add address'}</button></div>${home.status==='review'?'<p class="address-warning">This older directory address needs confirmation. Confirm or update it before using a suggested meeting point.</p>':''}${ctx.scheduleMarkup?.(c.id)||''}${assignment||!stopsFor(c.id).length?`<p class="saved-assignment"><strong>Saved meeting point:</strong> ${esc(savedName)}</p>`:''}${assignment?`<button type="button" class="btn danger" id="unassignCongregation">${savingAssignment?'Please wait…':'Unassign from meeting point'}</button><p class="intro-copy">Removes this assignment and keeps the congregation, address and map pin.</p>`:''}
+      ${stopsFor(c.id).length?'<p class="intro-copy">Use Daily hosting to change these groups. The controls below save a separate manual map assignment.</p>':''}<h3>Nearby manual meeting points</h3><p class="intro-copy">Nearest approved or conditional meeting points by straight-line distance. Check driving time, capacity and bus access before assigning.</p>
       <div class="suggestion-list">${suggested.length?suggested.map((p,i)=>`<button type="button" class="suggestion" data-suggestion="${esc(p.id)}"><span><strong>${i===0?'Suggested: ':''}${esc(pointLabel(p))}</strong><small>${p.miles<.05?'Same address area':p.miles.toFixed(1)+' mi straight-line'} · ${p.busStatus==='approved'?'Approved':'Conditional — review bus access'}</small></span><span>Choose</span></button>`).join(''):`<p class="intro-copy">${!ctx.isReady()?'Waiting for shared meeting-point reviews.':home.status==='missing'?'Add an address and map pin to see suggestions.':home.status==='review'?'Confirm this address to see suggestions.':!home.point?'Add a map pin for this address to see suggestions.':'No approved or conditional meeting points are available. Choose a meeting point manually below.'}</p>`}</div>
       <div class="field"><label for="congregationDestination">Choose or move this congregation to a meeting point</label><select id="congregationDestination"><option value="">Choose a meeting point…</option>${locations.filter(p=>!ctx.isApproved||ctx.isApproved(p)).map(p=>`<option value="${esc(p.id)}">${esc(pointLabel(p))}</option>`).join('')}</select><small>Choose a suggestion, use this list, or click a meeting-point marker. Save to apply the assignment. The congregation's address stays in place.</small></div>
       <div class="button-row"><button type="button" class="btn primary" id="saveCongregationAssignment">${savingAssignment?'Saving…':isAdmin()?'Save assignment':'Sign in to save assignment'}</button></div><p id="assignmentDraftStatus" class="intro-copy" role="status"></p>`;
@@ -163,6 +164,7 @@ export function initCongregationLocations(ctx){
     savingAssignment=true;renderDetail();
     try{
       await ctx.unassignCongregation(target);
+      if(!ctx.getAssignment(id))ctx.onUnassigned?.(target,assignment.meetingPointId);
       if(selectedId===id)draftPoint=savedPoint=ctx.getAssignment(id)?.meetingPointId||'';
       ctx.refresh();
       ctx.toast(target.name+' is unassigned. Its address and map pin are kept.');
@@ -178,7 +180,7 @@ export function initCongregationLocations(ctx){
     $('saveCongregationAssignment').disabled=savingAssignment||(isAdmin()&&(!ctx.isReady()||!draftPoint||draftPoint===savedPoint||!allowed));
   }
   function drawLines(){
-    if(!linesLayer)return;linesLayer.clearLayers();
+    if(!linesLayer)return;linesLayer.clearLayers();if(map?.railOnly)return;
     const focus=ctx.getFocusedMeetingPoint?.();
     const paired=congregationById(pairedId);
     if(paired&&ctx.highlightPair){

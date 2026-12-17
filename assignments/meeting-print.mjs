@@ -1,6 +1,41 @@
 import {usagePages,usePrintStyles} from './location-use.mjs';
 import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=use-20261217a';
-import {mapPage} from './meeting-map-page.mjs?v=use-20261217a';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=spots-1217b';
+import {picks} from './rail-picks.mjs';
+
+// Request a map extent only. No names, addresses, group data or dates are sent.
+async function streetBackgrounds(sheets,signal){
+ const ready=new Map(),queue=[...new Set(sheets.map(streetUrl).filter(Boolean))];
+ const limit=Date.now()+15000;
+ async function load(){
+  while(queue.length&&!signal.aborted&&Date.now()<limit){
+   const url=queue.shift(),img=new Image();
+   img.referrerPolicy='no-referrer';
+   const loaded=await new Promise(resolve=>{
+    const end=ok=>{clearTimeout(timer);signal.removeEventListener('abort',cancel);img.onload=img.onerror=null;resolve(ok);};
+    const cancel=()=>{img.removeAttribute('src');end(false);};
+    const timer=setTimeout(cancel,Math.min(7000,limit-Date.now()));
+    signal.addEventListener('abort',cancel,{once:true});
+    img.onload=()=>end(img.naturalWidth===750&&img.naturalHeight===693);
+    img.onerror=()=>end(false);img.src=url;
+   });
+   if(loaded)ready.set(url,img);
+  }
+ }
+ await Promise.all(Array.from({length:5},load));
+ return ready;
+}
+
+export function railOverview(stops,locations,atlas,day=''){
+ const items=stops.map(spot=>{
+  const station=locations.find(p=>String(p.id)===spot.id),site=atlas.sites.find(s=>s.id===spot.id);
+  const dates=[...new Set((site?.entries||[]).map(e=>e.date).filter(d=>d&&(!day||day===d)))];
+  const days=dates.length?dates.map(d=>Number(d.slice(5,7))+'/'+Number(d.slice(8))).join(', '):'No meeting';
+  const from=station&&Number.isFinite(+station.lat)&&Number.isFinite(+station.lng)?{lat:+station.lat,lng:+station.lng}:null;
+  return {spot,days,name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};
+ });
+ return {rail:true,site:{pin:null},items};
+}
 
 export const printStyles=gapStyles+usePrintStyles+`
 @page{size:letter landscape;margin:.4in}
@@ -19,8 +54,9 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 @media screen{body{background:#e6edf1;padding:10px}body>section{margin:0 auto 12px;padding:3%;background:white;max-width:10.9in;box-shadow:0 1px 5px #163d5522}section:last-child{margin-bottom:0}}
 `;
 
-export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,siteId='',useOnly=false}={}){
+export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,siteId='',useOnly=false,railOnly=false,selectedStops=null}={}){
  const atlas=atlasFor(report,data,label),{manual,sites,summary}=atlas;
+ const stops=selectedStops||picks(report.plan||{});
  const dialog=doc.createElement('dialog');
  dialog.className='meeting-print';
  dialog.setAttribute('aria-labelledby','print-map-title');
@@ -31,10 +67,11 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  <div class="mp-controls">
  <label>Print content<select data-mode>
  ${manual?'':'<option value="schedule">Schedule</option><option value="use">Meeting location use</option><option value="both">Schedule + location maps</option><option value="over70">Over 70 delegates only</option><option value="atleast70">70 or more delegates</option>'}
- <option value="maps">Location maps only</option><option value="gaps">Unassigned congregations only</option></select></label>
+ <option value="maps">Location maps only</option>${stops.length?'<option value="rail">Selected rail stations only</option>':''}<option value="gaps">Unassigned congregations only</option></select></label>
  <label ${manual?'hidden':''}>Service date<select data-day><option value="">All service dates</option>
  ${(manual?[]:report.days.filter(d=>d.rows.length)).map(d=>option(d.date,label(d.date))).join('')}</select></label>
  <label>Meeting location<select data-site><option value="">All meeting locations</option>${sites.map(s=>option(s.id,s.name)).join('')}</select></label>
+ <label data-style-label>Map style<select data-style><option value="street">Roads &amp; places</option><option value="simple">Simple pins</option></select></label>
  <button type="button" data-print class="btn primary">Print / Save PDF</button></div>
  <div class="mp-info"><strong>${gapSummary(summary)}</strong><span data-message role="status"></span>
  <button type="button" data-retry class="text-button" hidden>Retry drive times</button></div>
@@ -49,21 +86,24 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  if(useOnly&&!manual)mode.value='use';
  if(maps||manual)mode.value=sites.length?'maps':'gaps';
  if(sites.some(s=>s.id===siteId))where.value=siteId;
+ if(railOnly&&stops.length)mode.value='rail';
  function show(html){
   out.body.innerHTML=html;frame.contentWindow.scrollTo(0,0);
  }
  async function update(){
   controller?.abort();controller=new AbortController();
-  const {signal}=controller,kind=mode.value,includeMaps=['both','maps'].includes(kind),onlyGaps=kind==='gaps';
+  const {signal}=controller,kind=mode.value,rail=kind==='rail',includeMaps=['both','maps','rail'].includes(kind),onlyGaps=kind==='gaps';
+  get('[data-style-label]').hidden=!includeMaps;
   where.disabled=when.disabled=onlyGaps||kind==='use';retry.hidden=true;print.disabled=true;
+  if(rail)where.disabled=true;
   if(kind==='use'){
    const html=usagePages(report.use);
    show(html||'<section>No locations to review.</section>');
    message.textContent=html?'Full schedule · '+report.use.summary:'No locations to review.';
    print.disabled=!html;return;
   }
-  const sheets=mapSheets(atlas,where.value,when.value);
-  const list=summary.count||onlyGaps?gapPages(summary,manual):'';
+  const sheets=rail?[railOverview(stops,data.locations,atlas,when.value)]:mapSheets(atlas,where.value,when.value);
+  const list=!rail&&(summary.count||onlyGaps)?gapPages(summary,manual):'';
   if(!onlyGaps&&!sheets.length){
    const note='No assignments match. Choose another location or service date.';
    message.textContent=note;show('<section>'+note+'</section>');return;
@@ -75,25 +115,36 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    message.textContent=note;show('<section>'+note+'</section>');return;
   }
   const review=['schedule','both','maps'].includes(kind)&&!manual?usagePages(report.use,where.value):'';
-  const render=()=>show(schedule+(includeMaps?sheets.map((s,i)=>mapPage(s,atlas,i,sheets.length)).join(''):'')+review+list);
+  let backgrounds=new Map();
+  const render=()=>show(schedule+(includeMaps?sheets.map((s,i)=>{
+   const street=backgrounds.get(streetUrl(s))?.src||'';
+   return rail?railPage(s,atlas,street):mapPage(s,atlas,i,sheets.length,street);
+  }).join(''):'')+review+list);
   render();
   let note='Unassigned names cover the full roster.';
   if(includeMaps){
    const progress=(i,n)=>{message.textContent='Checking drives from home halls to meeting pins… '+(n?i+' / '+n:'');};
-   progress(0,0);
-   await loadMeetingTimes(sheets,{signal,progress});
+   const roads=get('[data-style]').value==='street';
+   message.textContent=roads?'Loading roads and places…':'Preparing pins…';
+   const bg=roads?streetBackgrounds(sheets,signal):Promise.resolve(new Map());
+   if(!rail)await loadMeetingTimes(sheets,{signal,progress});
+   backgrounds=await bg;
    if(signal.aborted)return;
    const entries=sheets.flatMap(s=>s.items);
    const missing=entries.filter(e=>timeFor(e)===undefined);
    retry.hidden=!missing.some(e=>e.key);
    render();
    note=sheets.length+' map '+(sheets.length===1?'sheet':'sheets')+' · '+(missing.length?missing.length+' drives need a route or pin check.':'Drives are from home halls to meeting pins.');
+   if(rail)note=stops.length+' selected stations · Check gathering spots before service.';
+   const fallback=roads?sheets.filter(s=>!backgrounds.has(streetUrl(s))).length:0;
+   if(fallback)note+=' Road background unavailable on '+fallback+' sheet(s). Showing simple pins.';
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   }
   if(signal.aborted)return;
   message.textContent=note;print.disabled=false;
  }
  function refresh(){update().catch(()=>{message.textContent='Could not prepare this preview. Close and try again.';print.disabled=true;});}
- for(const field of [mode,where,when])field.addEventListener('change',refresh);
+ for(const field of [mode,where,when,get('[data-style]')])field.addEventListener('change',refresh);
  retry.addEventListener('click',refresh);
  print.addEventListener('click',()=>{frame.contentWindow.focus();frame.contentWindow.print();});
  get('[data-close]').addEventListener('click',()=>dialog.close());

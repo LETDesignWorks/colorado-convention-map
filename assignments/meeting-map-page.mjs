@@ -20,7 +20,7 @@ function splitWords(value,max){
 function badgeColor(entry){
  return entry.reason?'#606c75':driveLabel(timeFor(entry)).color;
 }
-// Use a local geographic projection with a common scale in both axes. Pins
+// Match the street background exactly using Web Mercator. Pins
 // always stay at their true positions. Only the numbered badges move.
 export function chartLayout({site,items},references){
  const pins=[site.pin,...items.map(e=>e.from)].filter(Boolean);
@@ -28,8 +28,13 @@ export function chartLayout({site,items},references){
  const extents=a=>[Math.min(...a),Math.max(...a)];
  const [west,east]=extents(pins.map(p=>p.lng)),[south,north]=extents(pins.map(p=>p.lat));
  const lat=(south+north)/2,lng=(west+east)/2,lonMiles=69.09*Math.cos(lat*Math.PI/180);
- const scale=Math.min(392/Math.max(3,(east-west)*lonMiles),368/Math.max(3,(north-south)*69.09));
- const project=p=>p&&({x:250+(p.lng-lng)*lonMiles*scale,y:234+(lat-p.lat)*69.09*scale});
+ const unit=6378137*Math.PI/180;
+ const northing=v=>6378137*Math.asinh(Math.tan(Math.max(-85,Math.min(85,v))*Math.PI/180));
+ const mid=(northing(north)+northing(south))/2;
+ const metersPerPixel=Math.max(3*unit/lonMiles/392,(east-west)*unit/392,(northing(north)-northing(south))/368);
+ const scale=unit/lonMiles/metersPerPixel;
+ const project=p=>p&&({x:250+(p.lng-lng)*unit/metersPerPixel,y:234+(mid-northing(p.lat))/metersPerPixel});
+ const bounds=[lng*unit-250*metersPerPixel,mid-228*metersPerPixel,lng*unit+250*metersPerPixel,mid+234*metersPerPixel];
  const center=project(site.pin),marks=[],blocks=[];
  const reserve=(x,y,w,h)=>blocks.push({x,y,w,h});
  const fits=(x,y,w,h)=>x>w&&x<500-w&&y>h&&y<460-h&&!blocks.some(b=>Math.abs(b.x-x)<w+b.w&&Math.abs(b.y-y)<h+b.h);
@@ -58,9 +63,15 @@ export function chartLayout({site,items},references){
   }
   if(labels.length>=12)break;
  }
- return {scale,center,homes,marks,labels,lat,lng,lonMiles};
+ return {scale,center,homes,marks,labels,lat,lng,lonMiles,project,bounds};
 }
-function geography(sheet,references){
+export function streetUrl(sheet){
+ const layout=chartLayout(sheet,[]);
+ if(!layout)return '';
+ const bbox=layout.bounds.map(n=>n.toFixed(1)).join(',');
+ return 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/export?bbox='+bbox+'&bboxSR=3857&imageSR=3857&size=750,693&format=jpg&f=image';
+}
+function geography(sheet,references,street=''){
  const layout=chartLayout(sheet,references);
  if(!layout)return text(250,238,'No verified pins for this location',16,ink,middle);
  const {center,scale,homes,marks,labels,lat,lng,lonMiles}=layout;
@@ -77,28 +88,29 @@ function geography(sheet,references){
  }
  // Geographic context for the longer interstate assignments.
  if(500/scale>115){
-  const x=lon=>250+(lon-lng)*lonMiles*scale,y=a=>234+(lat-a)*69.09*scale;
+  const x=lon=>layout.project({lng:lon,lat}).x,y=a=>layout.project({lat:a,lng}).y;
   for(const [a,b,c,d] of [[-109.05,37,-109.05,41],[-109.05,41,-102.05,41],[-102.05,41,-102.05,37],[-109.05,37,-102.05,37],[-104.05,41,-104.05,45],[-102.05,40,-95.4,40],[-104.05,43,-98.5,43]]){
    bg+=line(x(a),y(b),x(c),y(d),'#9bb0bc',1.6,'6 4');
   }
  }
+ if(street)bg='<rect width="500" height="462" fill="#f4f7fc"/><image href="'+esc(street)+'" width="500" height="462" preserveAspectRatio="none" opacity=".8"/>';
  for(const p of homes)if(p&&center){
-  bg+=line(p.x,p.y,center.x,center.y,'white',4)+line(p.x,p.y,center.x,center.y,'#6185a0',1.9);
+  bg+=line(p.x,p.y,center.x,center.y,'white',4)+line(p.x,p.y,center.x,center.y,'#3667ad',2,'6 4');
  }
- for(const p of labels)bg+=dot(p.x,p.y,2.4,'#6b8491')+text(p.tx,p.y+4,p.name,12,'#476473','text-anchor="middle" stroke="#f0f6f7" paint-order="stroke" stroke-width="4"');
+ if(!street)for(const p of labels)bg+=dot(p.x,p.y,2.4,'#6b8491')+text(p.tx,p.y+4,p.name,12,'#476473','text-anchor="middle" stroke="#f0f6f7" paint-order="stroke" stroke-width="4"');
  let pins='';
  for(const [i,p] of homes.entries()){
   if(!p)continue;
-  const color=badgeColor(sheet.items[i]),mark=marks[i];
+  const color=sheet.rail?'#1657ab':badgeColor(sheet.items[i]),mark=marks[i];
   if(mark){
    bg+=line(p.x,p.y,mark.x,mark.y,color,1.7);
    pins+=numberPin(mark.x,mark.y,i+1,color);
   }
   pins+=dot(p.x,p.y,3.7,color,'white',1.3);
  }
- if(center)pins+=`<g transform="translate(${num(center.x)} ${num(center.y)})"><path d="M0 -20 L20 0 0 20 -20 0 Z" stroke="white" stroke-width="3" fill="${blue}"/>${text(0,5,'M',14,'white',middle)}</g>`;
+ if(center)pins+=`<g transform="translate(${num(center.x)} ${num(center.y)})"><path d="M0 1Q-18 -18 -18 -28A18 18 0 1 1 18 -28Q18 -18 0 1Z" stroke="white" stroke-width="2.5" fill="#c43329"/>${text(0,-22,'M',16,'white',middle)}</g>`;
  return '<svg width="500" height="462" overflow="hidden">'+bg+pins+text(468,22,'N',12,ink,middle)+'<path d="M468 27l-8 23 8-5 8 5z" fill="'+ink+'"/></svg>'+
- '<rect y="462" width="500" height="40" fill="#e6eff2"/>'+line(18,481,18+pixels,481,ink,3)+line(18,475,18,484,ink,2)+line(18+pixels,475,18+pixels,484,ink,2)+text(27+pixels,485,step+' mi',12)+text(485,485,'Straight lines link halls to the meeting pin',12,'#345470','text-anchor="end"');
+ '<rect y="462" width="500" height="40" fill="#e6eff2"/>'+line(18,481,18+pixels,481,ink,3)+line(18,475,18,484,ink,2)+line(18+pixels,475,18+pixels,484,ink,2)+text(27+pixels,485,step+' mi',12)+text(485,485,street?(sheet.rail?'USGS The National Map':'USGS The National Map · Links are not routes'):(sheet.rail?'Station pins · Check entrances':'Straight lines link halls to the meeting pin'),12,'#345470','text-anchor="end"');
 }
 function keyRow(entry,i,spacing){
  const drive=driveLabel(timeFor(entry)),color=badgeColor(entry);
@@ -112,7 +124,7 @@ function keyRow(entry,i,spacing){
  return line(0,top+spacing-3,475,top+spacing-3,'#d5e2e7')+numberPin(15,top+16,i+1,color)+title+note+badge+
  text(472,top+18,entry.reason||(entry.sameSite?'Same site · ≤75 min':drive.text),12.8,color,'font-weight="bold" text-anchor="end"');
 }
-export function mapPage(sheet,atlas,index,total){
+export function mapPage(sheet,atlas,index,total,street=''){
  const {site,items}=sheet;
  const title=site.gathering?[site.name,site.gathering.place].join(' → '):site.name;
  const caption=site.gathering?'Gather at '+site.gathering.address+' · Drive measured to the station pin':site.address||'Address pending';
@@ -124,8 +136,24 @@ export function mapPage(sheet,atlas,index,total){
  ${text(0,19,'M   Meeting point     /     Numbered congregation halls',14,blue,'font-weight="bold"')}
  ${text(520,19,'Congregation and service day',14,ink,'font-weight="bold"')}
  ${text(992,19,'Drive to meeting',14,ink,'text-anchor="end" font-weight="bold"')}
- <g transform="translate(0 34)">${geography(sheet,atlas.references)}</g>
+ <g transform="translate(0 34)">${geography(sheet,atlas.references,street)}</g>
  <g transform="translate(520 34)">${rows}</g></svg>
  <div class="atlas-foot">${h}OSRM road estimates from each home hall, without live traffic. Check dates and permissions before service.<br>
  <strong>${gapSummary(atlas.summary)} · Full roster</strong>${items.some(e=>e.capacity?.flag)?'<br>Potential per group · 2 publishers per delegate · excludes backups. Check host and site limits.':''}</div></section>`;
+}
+
+export function railPage(sheet,atlas,street=''){
+ const items=sheet.items;
+ const rows=items.map((x,i)=>{
+  const top=i*Math.min(80,500/items.length);
+  return numberPin(15,top+16,i+1,'#1657ab')+
+    text(38,top+18,x.name,15,ink,'font-weight="bold"')+
+    text(38,top+36,x.spot.place+' · '+x.days,13,'#124b70')+
+    text(38,top+52,x.spot.address,12,'#405f72')+
+    line(0,top+61,475,top+61,'#d5e2e7');
+ }).join('');
+ return '<section class="atlas-sheet"><div class="map-kicker">Denver 2027 · Field service</div><h1>Selected rail stations</h1>'+
+ '<p>Numbers mark station pins. Check access and the walk to each gathering spot.</p>'+
+ '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 995 518" style="width:100%;display:block;font-family:Arial,sans-serif" role="img" aria-label="Rail stations and proposed gathering places">'+
+ geography(sheet,atlas.references,street)+'<g transform="translate(520 0)">'+rows+'</g></svg></section>';
 }

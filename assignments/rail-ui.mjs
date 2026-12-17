@@ -1,5 +1,5 @@
 import {capacityGuide} from './delegate-capacity.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=use-20261217a';
+import {openPrintPreview} from './meeting-print.mjs?v=spots-1217b';
 import {withBand} from './center-drives.mjs';
 import {picks,railPick,proposedPool,routeLink} from './rail-picks.mjs';
 import {distanceMiles} from './location-model.mjs';
@@ -40,7 +40,8 @@ export function railCards(plan,data){
    <p><b>${esc(x.place)}</b><br>${esc(x.address)}</p><p>${esc(x.note)}</p>
    <button type="button" class="text-button" data-action="map" data-id="${esc(x.id)}">Show station</button> · <a href="${esc(routeLink(p,x))}" target="_blank" rel="noopener">Walking directions</a>
    <details data-stop="${i}"><summary>Change station or meeting spot</summary>
-   <label>Rail station<select data-pick="id">${stations.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===x.id?'selected':'')+'>'+esc(s.name)+'</option>').join('')}</select></label>
+   <div class="station-impact">${esc(plan.name)} · ${count?(plan.proposal?'Updating moves these groups together. ':'Move these groups first. ')+plan.slots.filter(s=>s.meetingPointId===x.id).map(s=>esc(s.date.slice(5).replace('-','/')+' '+(data.congregations?.find(c=>c.id===s.congregationId)?.name||s.congregationId))).join(' · '):'No groups here yet.'}</div>
+   <label>Rail station<select data-pick="id">${stations.filter(s=>s.id===x.id||!picks(plan).some(stop=>stop.id===s.id)).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===x.id?'selected':'')+'>'+esc(s.name)+'</option>').join('')}</select></label>
    <label>Meeting spot<input data-pick="place" maxlength="100" value="${esc(x.place)}"></label>
    <label>Address or cross streets<input data-pick="address" maxlength="150" value="${esc(x.address)}"></label>
    <label>Site check<input data-pick="note" maxlength="180" value="${esc(x.note)}"></label>

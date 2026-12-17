@@ -1,8 +1,9 @@
+import {railMoves,moveMeetings} from './meeting-spots.mjs';
 import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=use-20261217a';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=spots-1217b';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
@@ -20,10 +21,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  root.innerHTML=`<div class="hp-heading"><div><span class="eyebrow">MAY 23–27 + MAY 31–JUNE 1, 2027</span><h2>Daily field service hosting</h2><p>Convention: May 28–30. Plan who hosts delegates each day, with separate demand for DTC and the rest of Denver.</p></div><a class="btn outline" href="../travel-routes/">Check travel routes</a></div>
  <div class="hp-note hp-host-guide"><p><strong>Local congregations have a Kingdom Hall within <span data-hp-radius>25</span> straight-line miles of the Colorado Convention Center. The planner assumes they can host on all service dates until you change their availability.</strong></p><p><strong>Visiting congregations have a Kingdom Hall beyond that radius. Enter the dates they will be in Denver so the planner can suggest them as hosts.</strong></p><p>Plan the early service days around nearby congregations. As convention weekend approaches, give traveling congregations priority on the dates they confirm they will be in Denver.</p><p>“First” sets which hosts the planner tries first. “Local only” limits suggestions to local hosts. You can change an individual congregation’s classification under Congregation availability &amp; hosting coverage.</p></div>
  <fieldset data-hp-editor><legend class="sr-only">Daily hosting plan</legend><div class="hp-grid"><label>Plan name<input data-setting="name" maxlength="140"></label><label>Default delegates per host congregation<input data-setting="hostCapacity" type="number" min="0" max="100000"></label><label>Default delegates per meeting point / day<input data-setting="meetingCapacity" type="number" min="0" max="100000"></label><label>Local radius from Convention Center · miles<input data-setting="localMiles" type="number" min="1" max="200" step="any"></label></div>
- <div data-open-proposal></div><div data-proposal></div><div data-hp-site-use></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
- <details id="railSpots" class="hp-details"><summary>★ Recommended light rail stations &amp; meeting spots</summary>
- <p>Stars mark stations. Check the walk to each gathering spot, step-free access, parking, group size, reservations and train service before approval. Stagger train departures. Distances from the center are straight-line miles.</p>
- <button class="btn outline" type="button" data-action="rail-overview">Show stars on map</button>
+ <div data-open-proposal></div><div data-proposal></div><div data-hp-site-use></div><div data-rail-moves></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
+ <details id="railSpots" class="hp-details"><summary>★ Selected light rail stations · Change stations or meeting spots</summary>
+ <p>Open the shared plan to edit it for the team. Choose Change station below, select a different station and enter its gathering spot. Stars mark stations. Check the walk to each gathering spot, step-free access, parking, group size, reservations and train service before approval. Stagger train departures. Distances from the center are straight-line miles.</p>
+ <button class="btn outline" type="button" data-action="rail-overview">Show selected stations only</button>
  <a href="https://app.rtd-denver.com/en-US/facilities" target="_blank" rel="noopener">RTD stations</a> · <a href="https://denvergov.org/files/assets/public/v/1/parks-and-recreation/documents/rentals-amp-permits/2027_parkclosures.pdf" target="_blank" rel="noopener">Denver park closures</a>
  <div class="rail-cards" data-picks></div></details>
  <p class="intro-copy">The 75-minute label estimates the drive from the Colorado Convention Center (CCC) to the home hall without live traffic. Exactly 75 minutes is in the shorter band. <span data-route-stats></span> <button type="button" class="text-button" data-action="retry-routes">Retry missing routes</button></p>
@@ -83,8 +84,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  function slotTable(rows,suggestion=false){return '<div class="hp-table"><table><thead><tr><th>Congregation</th><th>Meeting for service</th><th>Pickup area</th><th>Delegates</th><th>Notes</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>{
   const c=data.congregations.find(c=>c.id===r.congregationId),p=data.locations.find(p=>String(p.id)===r.meetingPointId),spot=railPick(plan,r.meetingPointId),prof=report.profiles.get(r.congregationId);return `<tr class="${r.issues?.length?'hp-warning':''}"><th>${esc(withBand(c)||r.congregationId)}${suggestion?'':'<small><button type="button" class="text-button" data-action="staff" data-id="'+esc(r.id)+'">Add congregation or backup</button></small>'}</th><td>${esc(p?.name||r.meetingPointId)}<small>${spot?esc(spot.place)+' · ':''}${esc(spot?.address||p?.address||'Location missing')}</small></td><td>${r.hub==='dtc'?'DTC hotels / center':'Convention Center / Denver'}</td><td>${r.delegates}</td><td>${r.staffing?staffCell(r):''}${esc(r.reason||r.issues?.join(' ')||'Planned')}${prof?.assumed?(prof.kind==='local'?'<small>Local availability assumed — confirm dates.</small>':'<small>Confirm host dates before counting.</small>'):''}${suggestion?'':'<button type="button" class="text-button" data-action="profile" data-id="'+esc(r.congregationId)+'">Review dates</button>'}</td><td>${p?'<button type="button" class="text-button" data-action="map" data-id="'+esc(p.id)+'">Show on map</button>':''}${suggestion?'':`<button type="button" class="text-button" data-action="edit-slot" data-id="${esc(r.id)}">Edit</button><button type="button" class="text-button" data-action="remove-slot" data-id="${esc(r.id)}">Remove</button>`}</td></tr>`;
  }).join('')+'</tbody></table></div>';}
- let teamMarkup='', reserveMarkup='', includeReserves=false;
+ let movesMarkup='',teamMarkup='', reserveMarkup='', includeReserves=false;
  function renderDay(redrawStaff=true){
+  const moves=$('[data-rail-moves]'),nextMoves=railMoves(report,data);
+  if(moves&&movesMarkup!==nextMoves){moves.innerHTML=nextMoves;movesMarkup=nextMoves;}
   const review=$('[data-team-choices]');
   const nextReserve=reserveSummary(report,data);
   if(nextReserve!==reserveMarkup){
@@ -232,6 +235,11 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   }catch(error){$('[data-hp-save-note]').textContent=error.message+' The last valid entry is kept.';}
  });
  root.addEventListener('change',event=>{const el=event.target;if(busy)return;try{
+  if(el.dataset.railMove){
+   const count=[...root.querySelectorAll('[data-rail-move]')].filter(s=>s.value).length;
+   $('[data-move-count]').textContent=count+' selected · Apply to update this plan.';
+   return;
+  }
   if(el.dataset.pick==='id'){
     const form=el.closest('[data-stop]'),existing=picks(plan).find(s=>s.id===el.value);
     for(const input of form.querySelectorAll('input[data-pick]'))input.value=existing?.[input.dataset.pick]||'';
@@ -248,7 +256,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  $('[data-hp-search]').addEventListener('input',renderAvailability);
  function resetManual(){for(const field of ['id','congregationId','meetingPointId'])$('[data-manual="'+field+'"]').value='';$('[data-manual="delegates"]').value=plan.hostCapacity;$('[data-action="manual-save"]').textContent='Add hosting slot';$('[data-action="manual-cancel"]').hidden=true;$('[data-hp-manual-note]').textContent='';}
  function openPlan(value,reference=null,pending=false){
-  includeReserves=false;
+  includeReserves=false;movesMarkup=null;
   stopSync();staffingId='';plan=cleanHostingPlan(value);active=reference;editingShared=Boolean(reference && canWrite);dirty=pending;resumeId='';profileId='';preview=null;pendingLoad=null;resetManual();render();
  }
  function load(value,reference=null){
@@ -293,6 +301,14 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  let pendingLoad=null;
  root.addEventListener('click',async event=>{const el=event.target.closest('button[data-action]');if(!el||el.disabled||busy)return;const action=el.dataset.action;try{
   if(action==='day'){selectedDay=el.dataset.date;preview=null;resetManual();renderDays();renderDay();renderAvailability();return;}
+  if(action==='move-stations'){
+   const items=[...root.querySelectorAll('[data-rail-move]')].filter(s=>s.value).map(s=>({id:s.dataset.railMove,from:s.dataset.from,to:s.value}));
+   try{
+    change(next=>moveMeetings(next,data,items));resetManual();
+    say(items.length+' rail meetings moved to halls. Dates and teams stayed together.');
+   }catch(error){$('[data-move-count]').textContent=error.message;}
+   return;
+  }
   if(action==='return-reserves'){
    let removed=0;
    includeReserves=false;
@@ -371,9 +387,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    const form=el.closest('[data-stop]'),index=Number(form.dataset.stop);
    const item=Object.fromEntries([...form.querySelectorAll('[data-pick]')].map(input=>[input.dataset.pick,input.value]));
    try{
+    if(!data.ready)throw Error(waiting);
     change(p=>changePick(p,index,item,data));
     $('[data-stop="'+index+'"]').closest('article').querySelector('summary').focus();
-    say('Meeting spot updated in this plan.');
+    say('Meeting spot updated in this plan. Check group travel and site approval.');
    }catch(error){form.querySelector('p').textContent=error.message;}
    return;
   }
