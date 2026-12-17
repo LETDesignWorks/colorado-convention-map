@@ -26,9 +26,15 @@ test('congregation map keeps assignment check marks without graying distant cong
   L:{divIcon:options=>options,marker:(_point,options)=>{icons.push(options.icon.html);return {addTo(){return this;},bindPopup(){return this;},bindTooltip(){return this;},on(){return this;}};}},
   ctx:{getSelected:()=>new Set(['far']),getMeetingPoint:()=>'',getVisible:()=>congregations,getAssignment:id=>id==='far'?{meetingPointId:'meeting'}:null,getLocations:()=>[{id:'meeting',name:'Meeting'}],mapTravelState:c=>({status:{far:'over',near:'within',unknown:'unknown'}[c.id]}),driveState:()=>{throw Error('Expected the overall map travel state');}}
  });
- vm.runInContext(source.slice(source.indexOf('  function renderHomes()'),source.indexOf('  function selected()')),context);context.renderHomes();
+ vm.runInContext(source.slice(source.indexOf('  const stopsFor='),source.indexOf('  function selected()')),context);context.renderHomes();
  assert.doesNotMatch(icons[0],/over-limit/);assert.match(icons[0],/assigned-badge/);assert.match(icons[0],/✓1/);assert.match(icons[0],/selection-badge/);
- assert.doesNotMatch(icons[1],/over-limit/);assert.doesNotMatch(icons[2],/over-limit/);dom.window.close();
+ assert.doesNotMatch(icons[1],/over-limit/);assert.doesNotMatch(icons[2],/over-limit/);
+ context.ctx.getSchedule=id=>id==='near'?[{meetingPointId:'stop1',place:'First'},{meetingPointId:'stop2',place:'Second'}]:[];
+ context.ctx.getMeetingPoint=()=> 'stop2';context.renderHomes();
+ assert.match(icons[1],/assigned-badge/);assert.match(icons[1],/saved-here/);assert.doesNotMatch(icons[2],/assigned-badge/);
+ context.ctx.getFocusedMeetingPoint=()=> 'stop1';context.renderHomes();
+ assert.equal(icons.length,1);assert.match(icons[0],/assigned-badge/);
+ dom.window.close();
 });
 test('overall map checks use approved meeting locations only and selected-point checks stay specific',()=>{
  const source=fs.readFileSync(new URL('../assignments/app-v3.mjs',import.meta.url),'utf8'),seen=[];
