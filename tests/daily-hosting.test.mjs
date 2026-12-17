@@ -136,3 +136,40 @@ test('support is reserved for its group on that date and duplicate or invalid co
  assert.throws(()=>cleanHostingPlan(plan),/only once/);plan.slots[0].support.pop();
  plan.slots[0].support[0].publishers=-1;assert.throws(()=>cleanHostingPlan(plan),/whole number/);
 });
+
+import {centerRoutes,driveBand} from '../assignments/center-drives.mjs';
+import {changePick,picks,railDefaults,cleanPicks} from '../assignments/rail-picks.mjs';
+test('CCC labels use unrounded driving seconds, reject bad pins and group shared halls',async()=>{
+ assert.equal(driveBand(4500),'≤75 min');
+ assert.equal(driveBand(4500.01),'Over 75 min');
+ assert.equal(driveBand(null),'Check route');
+ let calls=0;
+ const routes=centerRoutes({lat:39.74,lng:-105},async url=>{
+   calls++;assert.match(url,/driving\/-105.000000,39.740000;.*sources=0&destinations=1;2/);
+   return {ok:true,json:async()=>({code:'Ok',durations:[[4498,4600]]})};
+ });
+ const a={point:{lat:40,lng:-105}},b={point:{lat:40.1,lng:-105}},bad={point:{lat:39,lng:106}};
+ await routes.ensure([a,b,b,bad]);await routes.ensure([a]);
+ assert.equal(calls,1);assert.equal(routes.label(a),'≤75 min · 75 min');
+ assert.equal(routes.label(b),'Over 75 min · 77 min');assert.equal(routes.label(bad),'Check route');
+});
+test('proposal changes follow the station, persist, and never approve it',()=>{
+ const plan=defaultHostingPlan();plan.proposal=true;
+ const date=plan.days[0].date,id=railDefaults[0].id;
+ plan.slots=[{id:'draft',date,meetingPointId:id,hub:'ccc',delegates:50,congregationId:'test'}];
+ const station={id:'rtd-12345',lat:39.72,lng:-105,locationType:'rail-station',busStatus:'not-reviewed'};
+ const data={locations:[station],congregations:[],centers:[]};
+ changePick(plan,0,{id:station.id,place:'Park',address:'Test street'},data);
+ const restored=cleanHostingPlan(JSON.parse(hostingPayload(plan).planJson));
+ assert.equal(restored.slots[0].meetingPointId,station.id);
+ assert.equal(picks(restored)[0].place,'Park');
+ assert.equal(hostingReport(restored,data).approvalProblems,1);
+ assert.throws(()=>cleanPicks([railDefaults[0],railDefaults[0]]));
+ assert.equal(picks(defaultHostingPlan())[0].id,id);
+});
+test('five-group daily venue limit is independent of delegate capacity',()=>{
+ const plan=defaultHostingPlan();plan.meetingLimits=[{id:'one',groups:5,capacity:250}];
+ plan.slots=Array.from({length:6},(_,i)=>({id:'group'+i,congregationId:'c'+i,date:plan.days[0].date,delegates:25,hub:'ccc',meetingPointId:'one'}));
+ const check=()=>hostingReport(plan,{}).rows.some(r=>r.issues.some(s=>s.includes('group limit')));
+ assert.equal(check(),true);plan.slots.pop();assert.equal(check(),false);
+});

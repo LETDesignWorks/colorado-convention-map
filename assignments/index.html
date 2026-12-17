@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="styles.css?v=quick-20261211"/>
 <link rel="stylesheet" href="publisher.css?v=20261210"/>
 <link rel="stylesheet" href="report.css?v=reports-20261115-1"/>
-<link rel="stylesheet" href="hosting.css?v=teams-20261211"/>
+<link rel="stylesheet" href="hosting.css?v=rail-20261216"/>
 <link rel="stylesheet" href="parking.css?v=rtd-parking-20261122-1"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="../assets/branding.js?v=quick-20261211"></script>
@@ -72,6 +72,7 @@
 
 <main class="workspace">
   <section class="map-area" aria-label="Meeting point map">
+    <div class="rail-toolbar"><button type="button" id="zoomRailPicks" class="btn outline">★ Show recommended stations</button> <a href="#railSpots" id="editRailPicks">Review or change meeting spots</a></div>
     <div id="map" role="application" aria-label="Interactive congregation meeting-point assignment map" tabindex="0"></div>
     <div class="map-assignment-tools" hidden aria-label="Assign congregations on map"><strong id="mapSelectionCount">0 selected</strong><p id="mapSelectionNames"></p><p id="mapAssignmentDestination">Click a meeting-point marker to choose the destination.</p><div class="button-row"><button id="mapAssignSelected" class="btn primary" type="button" disabled>Assign selected</button><button id="mapUnassignSelected" class="btn danger" type="button" disabled>Unassign selected</button><button id="mapClearSelection" class="btn outline" type="button">Clear</button></div><p id="mapAssignmentStatus" role="status"></p></div>
     <div class="zoom-homes"><button class="btn outline" id="showAllHomes" type="button">Fit all pins</button>
@@ -274,7 +275,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=quick-20261211"></script>
+<script type="module" src="app-v3.mjs?v=rail-20261216"></script>
 </body>
 </html>
 

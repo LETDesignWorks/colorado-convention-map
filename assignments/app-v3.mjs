@@ -5,7 +5,22 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {initHostingPlanner} from './hosting-app.mjs?v=teams-20261211';
+import {initHostingPlanner} from './hosting-app.mjs?v=rail-20261216';
+import {railDefaults} from './rail-picks.mjs';
+let railPicks=railDefaults;
+function updateRailPicks(next){
+  if(JSON.stringify(next)===JSON.stringify(railPicks))return;
+  railPicks=next;
+  syncMarkers();
+}
+function focusRail(){
+  if(!map)return;
+  document.getElementById('showRailMeetingPoints').checked=true;
+  clearMeetingFocus();
+  const pts=locations.filter(p=>railPicks.some(r=>r.id===p.id));
+  if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14});
+  document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
+}
 import {isApprovedMeeting} from './hosting-model.mjs';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -33,7 +48,8 @@ import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, sugge
 import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=language-20261130';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
-import {downloadAssignmentWorkbook} from './excel-export.mjs?v=smpw-20261211';
+import {downloadAssignmentWorkbook} from './excel-export.mjs?v=rail-20261216';
+import {centerRoutes,withBand} from './center-drives.mjs';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
 import {printAssignmentReport} from './report-pdf.mjs?v=reports-20261115-1';
@@ -72,7 +88,17 @@ let nearestMeetingPointId = '';
 let assignmentsUnsubscribe = null;
 let publicReady=false, locationUi, hostingPlanner, parkingUi;
 function approvedDestination(point){return Boolean(point)&&isApprovedMeeting(withMeetingStatus(point.id,{...point,...publicLocationData.get(String(point.id))}));}
-function hostingData(){return {ready:publicReady,congregations:CONGREGATIONS.map(c=>({...c,home:resolveHome(c)})),locations:locations.map(p=>withMeetingStatus(p.id,{...p,...publicLocationData.get(String(p.id)),id:String(p.id)})),centers:CENTERS,assignments:[...assignments].map(([id,a])=>({...a,congregationId:id}))};}
+const cccRoutes=centerRoutes(CENTERS.find(p=>p.id==='ccc'));
+async function refreshRoutes(retry=false){
+  if(!publicReady)return;
+  await cccRoutes.ensure(CONGREGATIONS.map(resolveHome),retry);
+  hostingPlanner?.update();
+}
+function withDrive(c){
+  const home=resolveHome(c);
+  return {...c,home,centerDrive:cccRoutes.label(home)};
+}
+function hostingData(){return {ready:publicReady,congregations:CONGREGATIONS.map(withDrive),locations:locations.map(p=>withMeetingStatus(p.id,{...p,...publicLocationData.get(String(p.id)),id:String(p.id)})),centers:CENTERS,assignments:[...assignments].map(([id,a])=>({...a,congregationId:id}))};}
 let participationUi,participationSupported=false;const participationRecords=new Map();
 let reportDataLoaded=false, reportDataError='', excelExportBusy=false, pdfExportBusy=false;
 const addressProfiles = new Map();
@@ -332,6 +358,8 @@ function assignedCountAt(locationId) {
 }
 
 function meetingPointIcon(location) {
+  const ix=railPicks.findIndex(p=>p.id===location.id);
+  if(ix>=0)return tagMeetingIcon(L.divIcon({className:'rail-recommendation',html:'<span>★ '+(ix+1)+'</span>',iconSize:[44,36],iconAnchor:[22,18]}),location);
   const count = assignedCountAt(location.id);
   const selected = location.id === selectedMeetingPointId;
   const className = location.locationType==='rail-station'?'rail-station':location.locationType === 'meeting-area'
@@ -393,7 +421,8 @@ function syncMarkers() {
   for (const location of visibleLocations) {
     let marker = markers.get(location.id);
     const count = assignedCountAt(location.id);
-    const tooltip = `${markerLabel(location)} — ${location.name} • ${count} assigned`;
+    const pick=location.locationType==='rail-station' && railPicks.find(r=>r.id===location.id);
+    const tooltip = pick ? location.name+' → '+pick.place+' · '+pick.address+' · Check access' : `${markerLabel(location)} — ${location.name} • ${count} assigned`;
 
     if (!marker) {
       marker = L.marker([location.lat, location.lng], { icon: meetingPointIcon(location) }).addTo(map);
@@ -404,6 +433,10 @@ function syncMarkers() {
       marker.setLatLng([location.lat, location.lng]);
       marker.setIcon(meetingPointIcon(location));
       marker.setTooltipContent(escapeHtml(tooltip));
+    }
+    if(location.locationType==='rail-station'){
+      marker.setZIndexOffset(pick ? 2200 : 0);
+      marker.getElement()?.setAttribute('aria-label',tooltip);
     }
   }
 }
@@ -743,6 +776,7 @@ function renderAll() {
   updateTravelRegister();
   renderAssignmentReport();
   hostingPlanner?.update();
+  if(publicReady&&hostingPlanner)void refreshRoutes();
 }
 
 async function assignSelected() {
@@ -1033,6 +1067,8 @@ els.signOutButton.addEventListener('click', async () => {
 });
 
 initMap();
+document.getElementById('zoomRailPicks').addEventListener('click',focusRail);
+document.getElementById('editRailPicks').addEventListener('click',()=>{const d=document.getElementById('railSpots');if(d)d.open=true;});
 mountTravelAreas(document.getElementById('travelAreasCard'),{map});
 participationUi=mountParticipation(document.getElementById('participationCard'),{save:saveParticipation,remove:removeParticipation,meetingName:id=>assignmentFor(id)?.meetingPointName||''});
 document.getElementById('resetAllAssignments').addEventListener('click',resetAllAssignments);
@@ -1050,7 +1086,7 @@ try {
   auth = getAuth(app);
   db = getFirestore(app);
   await setPersistence(auth, browserLocalPersistence);
-  hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
+  hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,onPicks:updateRailPicks,focusRail,retryRoutes:()=>refreshRoutes(true),prepareRoutes:async()=>{await refreshRoutes();return c=>({...c,name:withBand(withDrive(c))});},showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
   if (location.hash === '#dailyHosting') jumpToAssignmentTool('dailyHosting');
   registerScenarioContext('assignments',{
    getData:hostingData,getSelectedIds:()=>[...selectedCongregations],getHostingPlan:()=>hostingPlanner.getPlan(),
@@ -1131,8 +1167,9 @@ document.getElementById('exportAssignments').addEventListener('click',async()=>{
     const point=locations.find(p=>p.id===selectedMeetingPointId);
     await loadDrives(selectedMeetingPointId);
     await prepareAssignmentDrives({congregations:CONGREGATIONS,locations,assignmentFor,resolveHome,drives,onProgress:(done,total)=>{button.textContent='Checking assigned travel '+done+' / '+total+'…';}});
+    const tagged=await hostingPlanner?.prepareRoutes?.()??(c=>c);
     const delegatesPerCongregation=reportExportFactor();
-    downloadAssignmentWorkbook({congregations:CONGREGATIONS,visible:filteredCongregations(),selected:selectedCongregations,locations,resolveHome,assignmentFor,driveState,point,serviceDaysFor,hostingCoverage:hostingPlanner?.getCoverageSheet(),sharedReady:publicReady,delegatesPerCongregation});
+    downloadAssignmentWorkbook({congregations:CONGREGATIONS.map(tagged),visible:filteredCongregations().map(tagged),selected:selectedCongregations,locations,resolveHome,assignmentFor,driveState,point,serviceDaysFor,hostingCoverage:hostingPlanner?.getCoverageSheet(),sharedReady:publicReady,delegatesPerCongregation});
     toast('Excel export ready. By meeting location lists each location, its congregations, driving time and road miles. Overview has the charts; edit C5 there to adjust delegates.');
   }catch(error){toast('Excel export failed: '+error.message,true);}finally{excelExportBusy=false;updateReportExportButtons();button.textContent='Export Excel';}
 });
