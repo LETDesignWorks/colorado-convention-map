@@ -74,9 +74,9 @@ test('backup finds parking with names and addresses but does not invent fee or a
 });
 test('selected meeting point render passes rail, hall and cleared selections to parking controller',()=>{
  const source=readFileSync(new URL('../assignments/app-v3.mjs',import.meta.url),'utf8');
- const code=source.slice(source.indexOf('function renderSelectedMeetingPoint()'),source.indexOf('function renderMeetingPointList()'));
+ const code=source.slice(source.indexOf('function renderSelectedMeetingPoint('),source.indexOf('function renderMeetingPointList()'));
  const node=()=>({textContent:'',innerHTML:'',hidden:false}),seen=[];
- const context=vm.createContext({parkingUi:{selectStation:p=>seen.push(p)},locations:[station,{id:'hall',name:'Hall'}],selectedMeetingPointId:station.id,
+ const context=vm.createContext({renderMeetingDays(){},parkingUi:{selectStation:p=>seen.push(p)},locations:[station,{id:'hall',name:'Hall'}],selectedMeetingPointId:station.id,
  els:{selectedPointTitle:node(),selectedPointCount:node(),selectedPointDetail:node(),selectedPointCongregations:node(),selectedPointActions:node(),openPointMapLink:node()},assignedCongregationsAt:()=>[],markerLabel:()=>'',approvedDestination:()=>true,escapeHtml:String,locationTypeLabel:()=>'',bindUnassignButtons(){}});
  vm.runInContext(code,context);context.renderSelectedMeetingPoint();context.selectedMeetingPointId='hall';context.renderSelectedMeetingPoint();context.selectedMeetingPointId='';context.renderSelectedMeetingPoint();
  assert.equal(seen[0].id,station.id);assert.equal(seen[1].id,'hall');assert.equal(seen[2],undefined);

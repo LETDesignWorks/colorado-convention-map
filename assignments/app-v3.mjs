@@ -5,8 +5,9 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {mountRoster} from './roster-ui.mjs?v=spots-1';
-import {initHostingPlanner} from './hosting-app.mjs?v=maps-20261217a';
+import {meetingPanel} from './meeting-days.mjs?v=teams-20261217a';
+import {mountRoster} from './roster-ui.mjs?v=teams-20261217a';
+import {initHostingPlanner} from './hosting-app.mjs?v=teams-20261217a';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -544,7 +545,7 @@ function selectMeetingPoint(id, pan = false, keepFilters = false, overview = fal
   if (isAdmin()) els.assignmentDestination.value = approvedDestination(location)?location.id:'';
   syncMarkers();
   renderMeetingPointList();
-  renderSelectedMeetingPoint();
+  renderSelectedMeetingPoint(pan);
 
   locationUi?.meetingPointChosen(location);
   renderCongregationList();
@@ -597,8 +598,40 @@ function bindUnassignButtons(container) {
   }));
 }
 
-function renderSelectedMeetingPoint() {
+function renderMeetingDays(location, open) {
+  const panel = document.getElementById('meetingDayPanel');
+  if (!location || (!open && panel.dataset.site!==location.id)) {
+    panel.hidden=true;
+    delete panel.dataset.site;
+    panel.replaceChildren();
+    return;
+  }
+  const report=viewPlan ? hostingReport(viewPlan,hostingData()) : null;
+  const manual=CONGREGATIONS.filter(c=>assignmentFor(c.id)?.meetingPointId===location.id)
+    .map(c=>({c,weekdays:serviceDaysFor(c.id)}));
+  const html=meetingPanel(location,report,manual,publicReady);
+  if (open || panel.innerHTML!==html) panel.innerHTML=html;
+  panel.dataset.site=location.id;
+  panel.hidden=false;
+  panel.onclick=event=>{
+    if(!event.target.closest('[data-close-days]'))return;
+    panel.hidden=true;
+    delete panel.dataset.site;
+    const mapNode=document.getElementById('map');
+    if(window.matchMedia('(max-width:820px)').matches)mapNode.scrollIntoView({block:'center'});
+    mapNode.focus({preventScroll:true});
+  };
+  if (open) {
+    panel.parentElement.scrollTop=0;
+    panel.focus({preventScroll:true});
+    if(window.matchMedia('(max-width:820px)').matches)panel.scrollIntoView({block:'start'});
+    else if (panel.getBoundingClientRect().top < 60) panel.scrollIntoView({block:'start'});
+  }
+}
+
+function renderSelectedMeetingPoint(open = false) {
   const location = locations.find(item => item.id === selectedMeetingPointId);
+  renderMeetingDays(location,open);
   parkingUi?.selectStation(location);
   if (!location) {
     els.selectedPointTitle.textContent = 'Select a meeting point';

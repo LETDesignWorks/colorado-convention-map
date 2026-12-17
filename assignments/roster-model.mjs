@@ -63,7 +63,7 @@ export function rosterRows(data,plan){
   const team=[s.congregationId,...(s.support||[]).map(h=>h.id)];
   for(const id of team){
    const c=byId.get(id);
-   if(c)c.groups.push({date:s.date,group:s.id,meetingPointId:String(s.meetingPointId),address:pick?.address||site?.address||'',role:id===s.congregationId?'Lead':'Support',
+   if(c)c.groups.push({date:s.date,group:s.id,meetingPointId:String(s.meetingPointId),address:pick?.address||site?.address||'',role:id===s.congregationId?'Lead':c.planningRole==='volunteer-only'?'Backup':'Support',
     place:[site?.name||s.meetingPointId,pick?.place].filter(Boolean).join(' → '),
     partners:team.filter(x=>x!==id).map(x=>byId.get(x)?.name||x).join(', ')});
   }
