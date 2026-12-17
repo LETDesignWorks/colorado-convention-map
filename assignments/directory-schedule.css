@@ -1,0 +1,20 @@
+#mapReportsNote:not([hidden]){margin:16px 24px;padding:12px;background:#fff7df;border-radius:10px;color:#654310}
+.directory-schedule{flex:1 0 100%;min-width:0;padding:10px 12px;border-radius:10px;background:#eff6fc;color:#294a63;line-height:1.45;font-size:13px}
+.directory-schedule [hidden],#scheduleExcel[hidden],#schedulePrint[hidden]{display:none!important}
+.directory-schedule select{display:block;margin:5px 0;overflow:hidden;text-overflow:ellipsis}
+.directory-schedule a,.scheduled-stop button{color:#0e517a;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+#directory .congregation-row.has-schedule:not(.selected){background:#f6fbff;border-color:#aecbdc}
+#directory .has-schedule .congregation-name{color:#174569}
+#directory .assignment-status{overflow-wrap:anywhere}
+.schedule-slots{width:100%;min-width:0}
+.schedule-slots .status-chip{font-size:11px;background:#d4efe3;color:#105639}
+.scheduled-stop{line-height:1.35;margin:6px 0 0;font-size:13px}
+.scheduled-stop+.scheduled-stop{padding-top:6px;border-top:1px solid #cddce5}
+.scheduled-stop button{border:0;background:transparent;font:inherit;font-weight:700;text-align:inherit;cursor:pointer;padding:3px 0}
+.scheduled-stop small,.scheduled-stop b{display:block;font-size:12px;color:#315169}
+.scheduled-stop .check-site{color:#8d4a09;font-weight:650}
+.scheduled-stop small{line-height:1.4}
+#directory .has-schedule .assignment-status{align-content:start}
+#directory .has-schedule .assignment-status strong{font-size:13px}
+#directory .has-schedule .status-chip{white-space:normal}
+@media(max-width:560px){.schedule-slots{border-top:1px solid #cddce5;padding-top:6px}.scheduled-stop{margin:3px 0}}

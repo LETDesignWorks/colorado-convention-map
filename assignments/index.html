@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="styles.css?v=quick-20261211"/>
 <link rel="stylesheet" href="publisher.css?v=20261210"/>
 <link rel="stylesheet" href="report.css?v=reports-20261115-1"/>
+<link rel="stylesheet" href="directory-schedule.css?v=spots-1"/>
 <link rel="stylesheet" href="roster.css?v=20261217a"/>
 <link rel="stylesheet" href="hosting.css?v=rail-20261216c"/>
 <link rel="stylesheet" href="parking.css?v=rtd-parking-20261122-1"/>
@@ -63,9 +64,11 @@
   <details id="assignmentActions" open>
     <summary>Export, travel &amp; unassign all</summary>
     <div class="assignment-actions">
-  <a class="btn outline" href="../activity-planning/#delegateCounts">Activity delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
+  <a class="btn outline" href="../activity-planning/#delegateCounts">Activity delegate counts</a><a class="btn outline" href="../travel-routes/#meetingRanking">Rank travel from Convention Center</a><button type="button" class="btn outline" id="scheduleExcel" hidden>Schedule Excel</button>
+  <button type="button" class="btn outline" id="schedulePrint" hidden>Print schedule / Save PDF</button>
+  <button class="btn outline" id="exportAssignments" type="button" disabled>Export Excel</button>
   <button class="btn outline" id="exportAssignmentPdf" type="button" disabled>Print / Save PDF</button>
-  <button class="btn danger" id="resetAllAssignments" type="button" aria-describedby="resetAssignmentHelp" title="Unassign congregations from every meeting location using the main account" disabled>Unassign all</button>
+  <button class="btn danger" id="resetAllAssignments" type="button" aria-describedby="resetAssignmentHelp" title="Clear manual meeting points only. Daily schedules are kept." disabled>Unassign all</button>
   <span class="sr-only" id="resetAssignmentHelp">Remove congregation assignments from every meeting location. The main account can download a backup and confirm.</span>
     </div>
   </details>
@@ -99,6 +102,11 @@
         <span class="count-chip" id="visibleCount" role="status">0 shown</span>
       </div>
       <div class="directory-tools">
+        <div class="directory-schedule">
+          <label hidden>Schedule on map &amp; in directory<select id="directorySchedule" aria-label="Directory schedule"></select></label>
+          <div id="directoryScheduleInfo" role="status">Loading meeting assignments…</div>
+          <a href="#dailyHosting" id="directoryHostingLink">Daily hosting</a>
+        </div>
   <div class="search-field">
     <label for="searchInput">Search congregations</label>
     <input id="searchInput" type="search" placeholder="Name, address or meeting point" aria-controls="congregationList"/>
@@ -217,6 +225,7 @@
   </aside>
 </main>
 
+<div id="mapReportsNote" hidden>Publisher coverage and assignment progress below use the manual map. For daily groups and pending assignments, use the schedule reports above.</div>
 <section id="publisherCoverage" aria-label="Publisher coverage"></section>
 
 <section id="roster" aria-label="Congregation roster and contacts"></section>
@@ -279,7 +288,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=roster-20261217b"></script>
+<script type="module" src="app-v3.mjs?v=spots-1"></script>
 </body>
 </html>
 

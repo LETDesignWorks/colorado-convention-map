@@ -63,13 +63,34 @@ export function rosterRows(data,plan){
   const team=[s.congregationId,...(s.support||[]).map(h=>h.id)];
   for(const id of team){
    const c=byId.get(id);
-   if(c)c.groups.push({date:s.date,group:s.id,role:id===s.congregationId?'Lead':'Support',
+   if(c)c.groups.push({date:s.date,group:s.id,meetingPointId:String(s.meetingPointId),address:pick?.address||site?.address||'',role:id===s.congregationId?'Lead':'Support',
     place:[site?.name||s.meetingPointId,pick?.place].filter(Boolean).join(' → '),
     partners:team.filter(x=>x!==id).map(x=>byId.get(x)?.name||x).join(', ')});
   }
  }
  for(const c of rows)c.groups.sort((a,b)=>a.date.localeCompare(b.date));
  return rows.sort((a,b)=>a.name.localeCompare(b.name));
+}
+
+// A preview never opens a shared plan for editing. On a new device an empty
+// planner can still display the most recently saved, populated proposal.
+export function scheduleView(current,shared,choice='auto'){
+ if(choice==='map')return null;
+ if(choice==='current')return current;
+ const selected=shared.find(r=>r.id===choice);
+ if(selected)return selected.plan;
+ if(current?.slots?.length)return current;
+ const latest=shared.filter(r=>r.plan.proposal&&r.plan.slots.length)
+   .sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+ return latest?.plan||current;
+}
+
+export function scheduleIndex(rows){
+ const index=new Map();
+ for(const c of rows)if(c.groups.length)index.set(c.id,c.groups.map(g=>({
+  ...g,weekday:new Date(g.date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday:'long'})
+ })));
+ return index;
 }
 
 export function rosterSheet(rows){

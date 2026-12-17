@@ -183,3 +183,33 @@ test('spreadsheet import validates daily targets, duplicate use and preserves or
  assert.throws(()=>pasteSchedule('1 AH A A',plan,data),/Duplicate/);
  assert.throws(()=>pasteSchedule('2 AH A',plan,data),/Day 1/);
 });
+
+import {scheduleView,scheduleIndex,rosterRows} from '../assignments/roster-model.mjs';
+test('new devices preview the latest populated proposal and can switch without rewriting a plan',()=>{
+ const empty=defaultHostingPlan(),earlier={...empty,proposal:true,slots:[validSlot('A')]},later={...empty,proposal:true,slots:[validSlot('B')]};
+ const items=[{id:'old',updated:6,plan:earlier},{id:'new',updated:9,plan:later},{id:'blank',updated:11,plan:empty}];
+ assert.equal(scheduleView(empty,items),later);
+ assert.equal(scheduleView(earlier,items),earlier);
+ assert.equal(scheduleView(earlier,items,'new'),later);
+ assert.equal(scheduleView(empty,items,'current'),empty);
+ assert.equal(scheduleView(empty,[]),empty);
+ assert.equal(scheduleView(later,items,'map'),null);
+ assert.deepEqual(empty.slots,[]);
+});
+test('tentative lead and support dates stay visible without adding unapproved groups to coverage',()=>{
+ const data=fixture(),plan=setup(SERVICE_DATES[3],50,0);
+ plan.proposal=true;
+ for(const c of data.congregations)c.planningRole='invited';
+ plan.slots=[validSlot('B',{meetingPointId:'Conditional',date:SERVICE_DATES[3],congregationId:'Visiting',support:[{id:'Local_central',publishers:35}]}),validSlot('A')];
+ const before=JSON.stringify(plan);
+ const index=scheduleIndex(rosterRows(data,plan)),report=hostingReport(plan,data);
+ assert.equal(index.size,2);
+ assert.deepEqual(index.get('Local_central').map(g=>[g.weekday,g.meetingPointId,g.role]),[['Sunday','Denver_hall','Lead'],['Wednesday','Conditional','Support']]);
+ assert.equal(index.get('Visiting')[0].partners,'Local central');
+ assert.equal(report.days[3].planned.ccc,0);
+ assert.equal(report.scheduledDates.has('Visiting'),false);
+ assert.equal(report.listedDates.get('Visiting').has(SERVICE_DATES[3]),true);
+ assert.match(exportedDates('Visiting'),/2027-05-26 \(pending\)/);
+ function exportedDates(id){const s=hostingSheets(plan,data).find(x=>x.name==='Congregation availability');return s.rows[data.congregations.findIndex(c=>c.id===id)][7];}
+ assert.equal(JSON.stringify(plan),before);
+});

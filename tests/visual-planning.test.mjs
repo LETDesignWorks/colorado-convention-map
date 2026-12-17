@@ -184,3 +184,16 @@ test('A wrong-hemisphere US pin cannot force the map to world scale or change th
  }
  assert.equal(review({sourceName:'Other country'},bad),bad);
 });
+
+test('day and meeting filters match the same stop and include support groups',()=>{
+ const f=directory(),els=f.ctx.els;
+ f.checked.checked=true;
+ els.dailyStops=new Map([['c',[{weekday:'Tuesday',place:'Park by rail',meetingPointId:'rail',role:'Support'},{weekday:'Wednesday',place:'South hall',meetingPointId:'south',role:'Lead'}]]]);
+ els.statusFilter.value='assigned';assert.deepEqual(f.ids(false),['a','b','c']);
+ els.statusFilter.value='unassigned';assert.deepEqual(f.ids(false),[]);
+ els.statusFilter.value='all';els.searchInput.value='park by rail';assert.deepEqual(f.ids(true),['c']);
+ els.searchInput.value='';els.meetingFilter.value='rail';
+ f.ctx.document.getElementById=id=>id==='serviceDayFilter'?{value:'Wednesday'}:f.checked;
+ f.ctx.serviceDaysFor=()=>[];
+ assert.deepEqual(f.ids(false),[]);els.meetingFilter.value='south';assert.deepEqual(f.ids(false),['c']);
+});

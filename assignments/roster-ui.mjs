@@ -1,8 +1,8 @@
-import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE} from './roster-model.mjs?v=20261217a';
+import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE,scheduleView,scheduleIndex} from './roster-model.mjs?v=spots-1';
 import {roleLabel,knownPublishers} from './publisher-planning.mjs';
 import {workbookBytes} from './excel-export.mjs?v=assigned-travel-20261115-1';
 
-export function mountRoster({root,esc,getData,getPlan,getShared,read,save,authorized}){
+export function mountRoster({root,esc,getData,getPlan,getShared,picker,onSchedule,read,save,authorized}){
  const $=q=>root.querySelector(q);
  root.innerHTML=`<details><summary><span>Congregation roster &amp; contacts</span> <small data-count></small></summary>
  <div class="roster-content">
@@ -22,7 +22,7 @@ export function mountRoster({root,esc,getData,getPlan,getShared,read,save,author
  <dialog aria-labelledby="roster-name"><form method="dialog"><button class="btn outline" autofocus>Close</button></form><div data-card></div></dialog>`;
  const box=$('details'),dialog=$('dialog'),card=$('[data-card]'),search=$('input[type=search]'),filter=$('select'),source=$('[data-source]');
  const file=$('input[type=file]'),paste=$('textarea'),note=$('[data-import-note]'),commit=$('[data-save]'),access=$('[data-access]');
- let rows=[],plan,offset=0,owner='',serial=0,revision=null,contacts=new Map(),pending=null,active='',timer;
+ let choice="auto",lastOptions="",rows=[],plan,offset=0,owner='',serial=0,revision=null,contacts=new Map(),pending=null,active='',timer;
  const size=20,valid=()=>owner&&authorized(owner);
  const count=c=>knownPublishers(c)?c.publishers:'Pending';
  const dates=c=>c.groups.map(g=>g.date.slice(5).replace('-','/')).join(', ');
@@ -53,11 +53,21 @@ export function mountRoster({root,esc,getData,getPlan,getShared,read,save,author
   ${c.groups.map(g=>'<p><strong>'+esc(g.date+' · '+g.role)+'</strong><br>'+esc(g.place)+(g.partners?'<br>With '+esc(g.partners):'')+'</p>').join('')||'<p>No groups in this plan.</p>'}`;
  }
  function refresh(){
-  const data=getData(),shared=getShared(),selected=shared.find(r=>r.id===source.value);
-  const options='<option value="">Current planner</option>'+shared.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.plan.name)+'</option>').join('');
-  if(source.innerHTML!==options){source.innerHTML=options;source.value=selected?.id||'';}
-  $('[data-schedules]').hidden=!shared.length;
-  plan=selected?.plan||getPlan();rows=rosterRows(data,plan);
+  const data=getData(),shared=getShared(),current=getPlan();
+  const options='<option value="auto">Automatic · open plan or latest proposal</option><option value="current">Current planner</option>'+shared.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.plan.name)+'</option>').join('');
+  if(lastOptions!==options){
+   lastOptions=options;
+   source.innerHTML=options;
+   picker.innerHTML=options+'<option value="map">Manual map only</option>';
+  }
+  if(!['auto','map','current'].includes(choice)&&!shared.some(r=>r.id===choice))choice='auto';
+  source.value=choice==='map'?'current':choice;
+  picker.value=choice;
+  picker.parentElement.hidden=!shared.length&&!current?.slots?.length;
+  $('[data-schedules]').hidden=!shared.length&&choice!=='map';
+  plan=scheduleView(current,shared,source.value);
+  rows=rosterRows(data,plan);
+  onSchedule(choice==='map'?null:plan,choice==='map'?new Map():scheduleIndex(rows),choice);
   $('[data-count]').textContent=rows.length+' total · '+rows.filter(c=>c.planningRole==='volunteer-only').length+' volunteer only';
   $('[data-open]').textContent=(plan?.name||'Open plan')+' · '+rows.filter(c=>c.groups.length).length+' congregations in '+(plan?.slots?.length||0)+' groups';
   if(box.open)list();
@@ -72,7 +82,7 @@ export function mountRoster({root,esc,getData,getPlan,getShared,read,save,author
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-roster-id]');if(button)show(button.dataset.rosterId);
  });
- source.onchange=()=>{offset=0;refresh();};
+ source.onchange=picker.onchange=e=>{choice=e.target.value;offset=0;refresh();};
  box.addEventListener('toggle',()=>{if(box.open)refresh();});
  for(const el of [search,filter])el.addEventListener('input',()=>{offset=0;list();});
  $('[data-next]').onclick=()=>{offset+=size;list();};
@@ -111,7 +121,7 @@ export function mountRoster({root,esc,getData,getPlan,getShared,read,save,author
   finally{commit.disabled=false;}
  };
  async function setOwner(uid,saved=false){
-  if(owner!==uid)source.value='';
+  if(owner!==uid)choice='auto';
   const token=++serial;owner=uid;contacts.clear();revision=null;clearImport();
   $('[data-private]').hidden=true;$('[data-private]').open=false;
   card.replaceChildren();if(dialog.open)dialog.close();active='';
@@ -129,5 +139,5 @@ export function mountRoster({root,esc,getData,getPlan,getShared,read,save,author
   if(token===serial&&active)details();
  }
  setOwner('');refresh();
- return {setOwner,show,refresh:()=>{clearTimeout(timer);timer=setTimeout(refresh,130);}};
+ return {setOwner,show,refresh:(follow=false)=>{if(follow)choice='auto';clearTimeout(timer);timer=setTimeout(refresh,100);}};
 }

@@ -4,7 +4,7 @@ import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
-import {SERVICE_DATES,POLICIES,dateLabel,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=rail-20261216c';
+import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=spots-1';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-20261216';
@@ -95,9 +95,9 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   $('[data-hp-preview]').innerHTML=preview?'<div class="hp-preview"><h4>Suggested additions — review before adding</h4><p>'+preview.slots.length+' host congregations · Remaining unmet demand: '+preview.remaining.ccc+' Denver, '+preview.remaining.dtc+' DTC.</p>'+slotTable(preview.slots,true)+(preview.slots.length?'<button type="button" class="btn primary" data-action="accept">Add these suggestions to the day</button>':preview.remaining.ccc+preview.remaining.dtc===0?'<p>All congregation hosting needs for this day are covered.</p>':'<p>More availability or capacity is needed. Review the congregation dates and approved meeting-point capacities.</p>')+' <button type="button" class="btn outline" data-action="dismiss">Dismiss suggestions</button></div>':'';
  }
  function renderAvailability(){
-  if(!report)return;const q=$('[data-hp-search]').value.trim().toLowerCase(),filter=$('[data-hp-filter]').value,unplanned=new Set(report.unplanned.map(c=>c.id));
+  if(!report)return;const q=$('[data-hp-search]').value.trim().toLowerCase(),filter=$('[data-hp-filter]').value,unplanned=new Set(data.congregations.filter(c=>!report.listedDates.has(c.id)).map(c=>c.id));
   const congregations=data.congregations.filter(c=>{const p=report.profiles.get(c.id);return (!q||(c.name+' '+(c.home?.address||'')).toLowerCase().includes(q))&&(filter==='all'||filter==='unplanned'&&unplanned.has(c.id)||filter==='available'&&p.available.includes(selectedDay)||filter==='visiting'&&p.kind==='visiting'||filter==='unknown'&&p.kind==='unknown');});
-  $('[data-hp-congregations]').innerHTML='<p>'+congregations.length+' congregations shown</p><table><thead><tr><th>Congregation</th><th>Host type / distance from Convention Center</th><th>Available dates</th><th>Hosting or support dates</th><th>Actions</th></tr></thead><tbody>'+congregations.map(c=>{const p=report.profiles.get(c.id),dates=[...(report.scheduledDates.get(c.id)||[])].sort().map(dateLabel);return `<tr><th>${esc(withBand(c))}<small>${esc(c.home?.address||'Address needed')}</small></th><td>${p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away'}<small>${p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles'}</small></td><td>${p.available.map(dateLabel).join(', ')||'Enter available dates'}<small>${p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered'}</small></td><td>${dates.join(', ')||'Not yet scheduled'}</td><td><button type="button" class="text-button" data-action="profile" data-id="${esc(c.id)}">Edit availability</button><button type="button" class="text-button" data-action="congregation" data-id="${esc(c.id)}">Address / map</button></td></tr>`;}).join('')+'</tbody></table>';
+  $('[data-hp-congregations]').innerHTML='<p>'+congregations.length+' congregations shown</p><table><thead><tr><th>Congregation</th><th>Host type / distance from Convention Center</th><th>Available dates</th><th>Hosting or support dates</th><th>Actions</th></tr></thead><tbody>'+congregations.map(c=>{const p=report.profiles.get(c.id),dates=hostingDates(report,c.id,dateLabel);return `<tr><th>${esc(withBand(c))}<small>${esc(c.home?.address||'Address needed')}</small></th><td>${p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away'}<small>${p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles'}</small></td><td>${p.available.map(dateLabel).join(', ')||'Enter available dates'}<small>${p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered'}</small></td><td>${dates.join(', ')||'Not yet scheduled'}</td><td><button type="button" class="text-button" data-action="profile" data-id="${esc(c.id)}">Edit availability</button><button type="button" class="text-button" data-action="congregation" data-id="${esc(c.id)}">Address / map</button></td></tr>`;}).join('')+'</tbody></table>';
  }
  function renderProfile(){
   const c=data.congregations.find(c=>c.id===profileId);if(!c){$('[data-hp-profile]').replaceChildren();return;}const p=report.profiles.get(c.id);
@@ -128,7 +128,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   // Update derived values without removing the next field while a blur/change fires.
   for(const input of root.querySelectorAll('[data-meeting-limit]'))input.value=meetingCapacity(plan,input.dataset.meetingLimit);
   const profile=report.profiles.get(profileId);if(profile){const capacity=$('[data-profile="capacity"]');if(capacity)capacity.value=profile.capacity;root.querySelectorAll('[data-profile-date]').forEach(input=>input.checked=profile.available.includes(input.dataset.profileDate));}
-  const body=$('[data-hp-congregations] tbody');if(body){for(const row of body.rows){const c=data.congregations.find(c=>c.id===row.querySelector('[data-action="profile"]')?.dataset.id);if(!c)continue;const p=report.profiles.get(c.id);row.cells[1].innerHTML=(p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away')+'<small>'+(p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles')+'</small>';row.cells[2].innerHTML=(p.available.map(dateLabel).join(', ')||'Enter available dates')+'<small>'+(p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered')+'</small>';row.cells[3].textContent=[...(report.scheduledDates.get(c.id)||[])].sort().map(dateLabel).join(', ')||'Not yet scheduled';}}
+  const body=$('[data-hp-congregations] tbody');if(body){for(const row of body.rows){const c=data.congregations.find(c=>c.id===row.querySelector('[data-action="profile"]')?.dataset.id);if(!c)continue;const p=report.profiles.get(c.id);row.cells[1].innerHTML=(p.kind==='unknown'?'Needs address or classification':p.kind==='local'?'Local':'Visiting / farther away')+'<small>'+(p.fromCenter===null?'Distance unknown':p.fromCenter.toFixed(1)+' straight-line miles')+'</small>';row.cells[2].innerHTML=(p.available.map(dateLabel).join(', ')||'Enter available dates')+'<small>'+(p.assumed?(p.kind==='local'?'Assumed — confirm':'Availability not entered'):'Dates entered')+'</small>';row.cells[3].textContent=hostingDates(report,c.id,dateLabel).join(', ')||'Not yet scheduled';}}
   controls();
  }
  function remember(){
@@ -234,7 +234,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  }
  function load(value,reference=null){
   const switching=reference && reference.id!==active?.id;
-  openPlan(value,reference);
+  openPlan(value,reference);onRosterChange(true);
   if(switching && canRead && fresh){resumeId=reference.id;reconcileShared();}
   remember();controls();say('Hosting plan loaded.');
  }
@@ -382,8 +382,8 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  clock.addEventListener('pagehide',flush);
  root.ownerDocument.addEventListener('visibilitychange',()=>{if(root.ownerDocument.hidden)flush();});
  return {getPlan:()=>structuredClone(plan),getReport:()=>report,loadPlan:load,
-  getRosterPlans:()=>canRead&&fresh?records.map(({id,plan})=>({id,plan:structuredClone(plan)})):[],
-  applyScenarioPlan(value){if(busy)throw Error('Wait for the current save to finish.');openPlan(value);markEdited();controls();say('Scenario opened as a new device draft.');},
+  getRosterPlans:()=>canRead&&fresh?records.map(({id,plan,updated})=>({id,updated,plan:structuredClone(plan)})):[],
+  applyScenarioPlan(value){if(busy)throw Error('Wait for the current save to finish.');openPlan(value);onRosterChange(true);markEdited();controls();say('Scenario opened as a new device draft.');},
   setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();schedule();if(!data.ready)say(waiting);else if($('[data-hp-status]').textContent===waiting)say('');}},
   setShared({items=[],read=false,write=false,current=false,enabled=false,reset=false,note='',accountId=owner}={}){
    if(reset||accountId!==owner||(!read&&canRead)){
