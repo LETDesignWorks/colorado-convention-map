@@ -1,3 +1,4 @@
+import {capacityLegend,serviceDay} from './schedule-labels.mjs';
 import {panelUse} from './location-use.mjs';
 import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {knownPublishers} from './publisher-planning.mjs';
@@ -38,7 +39,7 @@ export function meetingDays(report, siteId, manual=[]) {
       for (const c of people) scheduled.add(c.id);
       groups.push({number:i+1,delegates:r.delegates,members:people,capacity:r.capacity,review:!r.valid});
     });
-    if (groups.length) days.push(dailyTotals(label(day.date),groups));
+    if (groups.length) days.push({...dailyTotals(label(day.date),groups),weekday:serviceDay(day.date).weekday});
   }
   for (const {c,weekdays:wd} of manual) {
     if (scheduled.has(c.id)) continue;
@@ -58,12 +59,12 @@ function dayMarkup(day) {
   return '<section class="md-day"><h3>'+esc(day.title)+'</h3>'+
     '<div class="md-stats"><strong>'+counts+'</strong>'+
     (day.standby?'<strong class="team-reserve">+ '+fmt(day.standby)+' on call</strong>':'')+
-    (day.delegates?'<span>'+fmt(day.delegates)+' delegates</span>':'')+'</div>'+
+    (day.delegates?'<span>Delegate count · '+fmt(day.delegates)+'</span>':'')+'</div>'+
     (day.missing?'<small>'+day.missing+' count(s) pending</small>':'')+
     (day.duplicates?'<small>Check duplicate assignments. Each congregation counted once.</small>':'')+
     day.groups.map(g=>'<div class="md-group">'+(g.number?'<div class="md-subhead">Group '+g.number+' · '+g.delegates+' delegates'+(g.review?' · Needs review':'')+'</div>':'')+
       (g.capacity?.flag?'<p><strong>'+esc(capacityNote(g.capacity))+'</strong></p>':'')+
-      '<ul>'+g.members.map(m=>'<li'+(m.reserve?' class="team-reserve"':'')+'><span>'+esc(m.name)+'<small>'+m.role+
+      '<ul>'+g.members.map(m=>'<li'+(m.reserve?' class="team-reserve"':'')+'><span>'+esc(m.name)+' · <strong>'+esc(day.weekday||day.title)+'</strong><small>'+m.role+
       (m.estimate && m.count!=null?' · roster estimate':'')+(m.issue?' · '+esc(m.issue):'')+'</small></span><b>'+
       (m.count==null?'Pending':fmt(m.count))+'</b></li>').join('')+'</ul></div>').join('')+'</section>';
 }
@@ -80,6 +81,7 @@ export function meetingPanel(location, report, manual, ready) {
     (!ready?'<p>Checking assignments…</p>':'')+
     (days.length || extra.length ? '<p>Planned counts include roster estimates and proposed partners. Confirm attendance and dates. On-call help is separate.</p>':
       ready?'<p>No congregations assigned here in this view.</p>':'')+
+    (days.length?'<p class="md-capacity-key">'+capacityLegend+'</p>':'')+
     days.map(dayMarkup).join('')+
     (extra.length?'<h3>Manual assignments</h3><p>Weekday only. Listed separately from dated meetings.</p>'+extra.map(dayMarkup).join(''):'')+
     '<button type="button" class="btn outline md-back" data-close-days>Back to map</button>';

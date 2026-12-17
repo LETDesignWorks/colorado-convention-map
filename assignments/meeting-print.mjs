@@ -1,6 +1,6 @@
 import {usagePages,usePrintStyles} from './location-use.mjs';
 import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=use-20261217a';
-import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=spots-1217b';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=days-1217d';
 import {picks} from './rail-picks.mjs';
 
 // Request a map extent only. No names, addresses, group data or dates are sent.
@@ -50,6 +50,16 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 .atlas-foot{padding-top:6pt;border-top:1pt solid #b0c5d4;font-size:8.6pt;line-height:1.5;color:#385369}
 .cap-flag{display:block;width:max-content;max-width:100%;margin:2pt 0;padding:1pt 3pt;color:#07543d;background:#dff6e8;border:1pt solid currentColor;border-radius:3pt;font-size:9pt}
 .cap-at{color:#764006;background:#fff3d9}.cap-guide{font-size:9pt;color:#164761}
+.service-schedule thead{display:table-header-group}
+.service-schedule th{background:#dbeaf1;color:#173c56;vertical-align:middle}
+.service-schedule th:nth-child(4),.assigned-delegates{text-align:center}
+.assigned-delegates{font-size:11pt;font-weight:bold;font-variant-numeric:tabular-nums}
+.service-schedule .capacity-key{background:#f0f7f5;color:#234953;font-size:8.8pt;line-height:1.32}
+.capacity-key strong,.atlas-foot .capacity-key strong{color:#07543d}
+.schedule-member{font-size:9.5pt;line-height:1.24}
+.schedule-member+.schedule-member{margin-top:3pt}
+.schedule-member small{font-size:8.5pt}
+.service-weekday{display:inline-block;white-space:nowrap;padding:0 3pt;border-radius:3pt;background:#e8f1ff;color:#194d84;font-size:8.8pt;font-weight:bold}
 .schedule-count{font-size:9pt;font-weight:bold;color:#873b1a}
 @media screen{body{background:#e6edf1;padding:10px}body>section{margin:0 auto 12px;padding:3%;background:white;max-width:10.9in;box-shadow:0 1px 5px #163d5522}section:last-child{margin-bottom:0}}
 `;

@@ -1,3 +1,4 @@
+import {capacityLegend,serviceDay} from './schedule-labels.mjs';
 import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs?v=use-20261217a';
 
 const ink='#143a5c',blue='#1158aa';
@@ -114,15 +115,17 @@ function geography(sheet,references,street=''){
 }
 function keyRow(entry,i,spacing){
  const drive=driveLabel(timeFor(entry)),color=badgeColor(entry);
- const top=i*spacing,lines=splitWords(entry.name,34),small=lines.length>1;
- const status=[entry.when,entry.team,entry.role,entry.status?'Pending':''].filter(Boolean).join(' · ');
+ const day=entry.date?serviceDay(entry.date):null;
+ const name=day?day.weekday+' · '+entry.name:entry.name;
+ const top=i*spacing,lines=splitWords(name,34),small=lines.length>1;
+ const status=[day?.monthDay||entry.when,entry.team,entry.role,entry.status?'Pending':''].filter(Boolean).join(' · ');
  const title=lines.map((part,k)=>text(38,top+18+k*16,part,small?14:15,ink,'font-weight="bold"')).join('');
  const details=splitWords(status,65);
  const flag=entry.capacity?.flag;
  const badge=flag?text(472,top+(small?52:39),flag+' · '+entry.capacity.max+' max',12.5,entry.capacity.max>70?'#07543d':'#834400','font-weight="bold" text-anchor="end"'):'';
  const note=details.map((part,k)=>text(38,top+(small?52:39)+k*14,part,12.5,entry.role==='Backup'?'#743887':'#405f72')).join('');
- return line(0,top+spacing-3,475,top+spacing-3,'#d5e2e7')+numberPin(15,top+16,i+1,color)+title+note+badge+
- text(472,top+18,entry.reason||(entry.sameSite?'Same site · ≤75 min':drive.text),12.8,color,'font-weight="bold" text-anchor="end"');
+ return '<g><title>'+esc(entry.name+' · '+entry.when)+'</title>'+line(0,top+spacing-3,475,top+spacing-3,'#d5e2e7')+numberPin(15,top+16,i+1,color)+title+note+badge+
+ text(472,top+18,entry.reason||(entry.sameSite?'Same site · ≤75 min':drive.text),12.8,color,'font-weight="bold" text-anchor="end"')+'</g>';
 }
 export function mapPage(sheet,atlas,index,total,street=''){
  const {site,items}=sheet;
@@ -138,8 +141,9 @@ export function mapPage(sheet,atlas,index,total,street=''){
  ${text(992,19,'Drive to meeting',14,ink,'text-anchor="end" font-weight="bold"')}
  <g transform="translate(0 34)">${geography(sheet,atlas.references,street)}</g>
  <g transform="translate(520 34)">${rows}</g></svg>
- <div class="atlas-foot">${h}OSRM road estimates from each home hall, without live traffic. Check dates and permissions before service.<br>
- <strong>${gapSummary(atlas.summary)} · Full roster</strong>${items.some(e=>e.capacity?.flag)?'<br>Potential per group · 2 publishers per delegate · excludes backups. Check host and site limits.':''}</div></section>`;
+ <div class="atlas-foot"><div class="capacity-key">${capacityLegend}</div>
+ ${h}Drive times are OSRM estimates without traffic. Confirm turnout and venue limits before adding delegates.<br>
+ <strong>${gapSummary(atlas.summary)} · Full roster</strong></div></section>`;
 }
 
 export function railPage(sheet,atlas,street=''){
