@@ -1,4 +1,4 @@
-import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE,scheduleView,scheduleIndex} from './roster-model.mjs?v=teams-20261217a';
+import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE,scheduleView,scheduleIndex} from './roster-model.mjs?v=capacity-20261217a';
 import {roleLabel,knownPublishers} from './publisher-planning.mjs';
 import {workbookBytes} from './excel-export.mjs?v=assigned-travel-20261115-1';
 

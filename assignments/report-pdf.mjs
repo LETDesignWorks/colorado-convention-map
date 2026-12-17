@@ -1,4 +1,5 @@
-import {gapStyles,gapPages,gaps} from './meeting-atlas.mjs';
+import {manualCapacity,capacityGuide} from './delegate-capacity.mjs';
+import {gapStyles,gapPages,gaps} from './meeting-atlas.mjs?v=capacity-20261217a';
 import {printRibbonMarkup,waitForPrintRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
 
 const WEEKDAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -7,6 +8,13 @@ const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;'
 const count=value=>Number.isFinite(Number(value))?Math.max(0,Math.round(Number(value))):0;
 const number=value=>count(value).toLocaleString('en-US');
 
+function manualFlags(records=[]){
+  const entries=records.map(c=>({c,x:manualCapacity(c)})).filter(e=>e.x?.flag);
+  if(!entries.length)return '';
+  return '<section class="gap-sheet"><h1>Delegate potential · Individual congregations</h1><p>'+capacityGuide+'</p>'+
+   '<p>Manual map assignments only. See the daily schedule for combined teams.</p>'+
+   entries.map(({c,x})=>'<p style="break-inside:avoid;border-top:1px solid #dbe4ed;padding:6px 0"><strong>'+x.flag+' · '+escapeHtml(c.name)+'</strong> · '+x.publishers+' publishers · up to '+x.max+' delegates<br>'+escapeHtml(c.meetingPointName)+' · '+escapeHtml(c.days.join(', ')||'Day not set')+'</p>').join('')+'</section>';
+}
 function prepared(report){
   if(!report||!Array.isArray(report.days))throw Error('The assignment report is not ready. Wait for the summary to load, then try again.');
   return {...report,total:count(report.total),assigned:count(report.assigned),unassigned:count(report.unassigned),delegatesPerCongregation:count(report.delegatesPerCongregation),
@@ -67,6 +75,7 @@ export function renderAssignmentReportHtml(input){
   <table class="daily-table"><caption style="text-align:left;font-weight:700;font-size:16px;color:#0b447e;margin:2px 0 8px">Daily planning totals</caption><colgroup><col style="width:18%"><col style="width:19%"><col style="width:22%"><col style="width:21%"><col style="width:20%"></colgroup><thead><tr><th scope="col">Service day</th><th scope="col">Scheduled<br>congregations</th><th scope="col">Assigned to<br>a meeting location</th><th scope="col">Meeting location<br>still needed</th><th scope="col">Estimated<br>delegates</th></tr></thead><tbody>${report.days.map(row=>`<tr><th scope="row" style="background:transparent;color:#18344d;text-align:left;font-weight:400;padding:8px 10px;border-bottom:1px solid #e0e7ed">${row.day}</th><td>${number(row.totalCongregations)}</td><td>${number(row.assignedCongregations)}</td><td>${number(row.unassignedCongregations)}</td><td>${number(row.estimatedDelegates)}</td></tr>`).join('')}</tbody></table>
   <p class="method-note"><strong>Counting rule:</strong> Each assigned congregation counts separately, including congregations sharing the same meeting location. A congregation scheduled on several weekdays appears on each of those days. Daily estimates should not be added together as a count of unique delegates.</p><p class="method-note">Congregations with service days but no meeting location are included in the scheduled-congregation column and excluded from the delegate estimate. Change the delegates-per-congregation setting on the assignments page, then create a new report to use another estimate.</p>
   <p class="freshness${report.sharedReady?'':' stale'}">${statusNote(report)}</p><footer class="page-footer"><span>Denver 2027 · Congregation assignment planning</span><span>Daily estimates · 2 of 2 overview pages</span></footer></section>
+  ${manualFlags(report.records)}
   ${report.records?.length&&report.unassigned?gapPages(gaps(report.records,new Set(report.records.filter(c=>c.assigned).map(c=>c.id))),true):''}</main><p class="screen-note">Use Letter paper and 100% scale. Turn off browser headers and footers for a clean PDF.</p></body></html>`;
 }
 

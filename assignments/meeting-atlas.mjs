@@ -1,3 +1,4 @@
+import {manualCapacity} from './delegate-capacity.mjs';
 import {validPoint,addressKey,distanceMiles} from './location-model.mjs';
 import {railPick} from './rail-picks.mjs';
 
@@ -58,7 +59,7 @@ export const gapStyles=`
 export function atlasFor(report,data,label){
  const manual=!report.plan,byId=new Map(data.congregations.map(c=>[c.id,c]));
  const sites=new Map(),placed=new Set();
- function add(id,siteId,site,date,when,role,status,team){
+ function add(id,siteId,site,date,when,role,status,team,capacity){
   if(!siteId)return;
   placed.add(id);
   if(!sites.has(siteId))sites.set(siteId,{id:siteId,name:site?.name||siteId,address:site?.address||'',pin:point(site),
@@ -69,15 +70,15 @@ export function atlasFor(report,data,label){
   const address=s=>addressKey(s).replace(/\s+\d{5}(-\d{4})?$/,'');
   const sameSite=!!key&&(coord(from)===coord(to)||(distanceMiles(from,to)<0.12&&
     !!address(home.address)&&address(home.address)===address(site?.address)));
-  sites.get(siteId).entries.push({id,name:c?.name||id,from,to,key,sameSite,date,when,role,status,team,
+  sites.get(siteId).entries.push({id,name:c?.name||id,from,to,key,sameSite,date,when,role,status,team,capacity,
    reason:!to?'Site pin needed':home?.status==='review'?'Review address':!from?'Hall pin needed':''});
  }
  if(manual){
   for(const r of report.records)if(r.assigned)add(r.id,r.meetingPointId,data.locations.find(p=>String(p.id)===r.meetingPointId)||{name:r.meetingPointName},
-   '',r.days.map(d=>d.slice(0,3)).join(', ')||'Day not set',r.planningRole==='volunteer-only'?'Backup':'Manual',!r.days.length,'');
+   '',r.days.map(d=>d.slice(0,3)).join(', ')||'Day not set',r.planningRole==='volunteer-only'?'Backup':'Manual',!r.days.length,'',manualCapacity(r));
  }else{
   for(const day of report.days)day.rows.forEach((r,index)=>{
-   const append=(id,role,check)=>add(id,r.meetingPointId,r.point,day.date,label(day.date),role,check,'Group '+(index+1));
+   const append=(id,role,check)=>add(id,r.meetingPointId,r.point,day.date,label(day.date),role,check,'Group '+(index+1),r.capacity?.members.includes(id)?r.capacity:null);
    append(r.congregationId,'Lead',!r.valid);
    for(const h of r.staffing.helpers)append(h.id,h.reserve?'Backup':'Support',!r.valid||!!h.issue);
   });

@@ -1,3 +1,4 @@
+import {capacityNote} from './delegate-capacity.mjs';
 import {knownPublishers} from './publisher-planning.mjs';
 import {railPick} from './rail-picks.mjs';
 
@@ -34,7 +35,7 @@ export function meetingDays(report, siteId, manual=[]) {
         count:s.leadCount,role:'Lead',estimate:s.estimated,reserve:r.congregation?.planningRole==='volunteer-only'},
         ...s.helpers.map(h=>({id:h.id,name:h.name,count:h.publishers,role:h.reserve?'On call':'Support',reserve:h.reserve,issue:h.issue}))];
       for (const c of people) scheduled.add(c.id);
-      groups.push({number:i+1,delegates:r.delegates,members:people,review:!r.valid});
+      groups.push({number:i+1,delegates:r.delegates,members:people,capacity:r.capacity,review:!r.valid});
     });
     if (groups.length) days.push(dailyTotals(label(day.date),groups));
   }
@@ -60,6 +61,7 @@ function dayMarkup(day) {
     (day.missing?'<small>'+day.missing+' count(s) pending</small>':'')+
     (day.duplicates?'<small>Check duplicate assignments. Each congregation counted once.</small>':'')+
     day.groups.map(g=>'<div class="md-group">'+(g.number?'<div class="md-subhead">Group '+g.number+' · '+g.delegates+' delegates'+(g.review?' · Needs review':'')+'</div>':'')+
+      (g.capacity?.flag?'<p><strong>'+esc(capacityNote(g.capacity))+'</strong></p>':'')+
       '<ul>'+g.members.map(m=>'<li'+(m.reserve?' class="team-reserve"':'')+'><span>'+esc(m.name)+'<small>'+m.role+
       (m.estimate && m.count!=null?' · roster estimate':'')+(m.issue?' · '+esc(m.issue):'')+'</small></span><b>'+
       (m.count==null?'Pending':fmt(m.count))+'</b></li>').join('')+'</ul></div>').join('')+'</section>';

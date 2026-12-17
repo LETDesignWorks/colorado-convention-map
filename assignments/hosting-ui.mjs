@@ -1,11 +1,12 @@
+import {capacityNote} from './delegate-capacity.mjs';
 import {teamOptions, pairingPanel, addTeamChoices} from './meeting-teams.mjs?v=teams-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=maps-20261217a';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=capacity-20261217a';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
-import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=spots-1';
+import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=capacity-20261217a';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-20261216';
@@ -77,7 +78,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  function staffCell(row){
   const s=row.staffing, count=s.leadCount===null?'Lead publisher count pending':s.leadCount+(s.estimated?' on lead roster (estimate)':' expected from lead');
   const team=s.helpers.map(h=>'<small class="'+(h.reserve?'hp-reserve':'')+'">'+esc(withBand(h))+' · '+h.publishers+(h.reserve?' ministry backup':' supporting publishers')+(h.issue?' · '+esc(h.issue)+' <button class="text-button" type="button" data-action="profile" data-id="'+esc(h.id)+'">Review partner dates</button>':'')+'</small>').join('');
-  return '<div class="hp-staff-cell"><strong>'+esc(plan.proposal?proposedPool(row)+' potential publishers · '+Math.max(0,100-proposedPool(row))+' short before backups':staffingSummary(s))+'</strong><small>'+count+'</small>'+team+'</div>';
+  return '<div class="hp-staff-cell"><strong>'+esc(plan.proposal?proposedPool(row)+' potential publishers · '+Math.max(0,100-proposedPool(row))+' short before backups':staffingSummary(s))+'</strong>'+(row.capacity?.flag?'<small><b>'+esc(capacityNote(row.capacity))+'</b></small>':'')+'<small>'+count+'</small>'+team+'</div>';
  }
  function slotTable(rows,suggestion=false){return '<div class="hp-table"><table><thead><tr><th>Congregation</th><th>Meeting for service</th><th>Pickup area</th><th>Delegates</th><th>Notes</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>{
   const c=data.congregations.find(c=>c.id===r.congregationId),p=data.locations.find(p=>String(p.id)===r.meetingPointId),spot=railPick(plan,r.meetingPointId),prof=report.profiles.get(r.congregationId);return `<tr class="${r.issues?.length?'hp-warning':''}"><th>${esc(withBand(c)||r.congregationId)}${suggestion?'':'<small><button type="button" class="text-button" data-action="staff" data-id="'+esc(r.id)+'">Add congregation or backup</button></small>'}</th><td>${esc(p?.name||r.meetingPointId)}<small>${spot?esc(spot.place)+' · ':''}${esc(spot?.address||p?.address||'Location missing')}</small></td><td>${r.hub==='dtc'?'DTC hotels / center':'Convention Center / Denver'}</td><td>${r.delegates}</td><td>${r.staffing?staffCell(r):''}${esc(r.reason||r.issues?.join(' ')||'Planned')}${prof?.assumed?(prof.kind==='local'?'<small>Local availability assumed — confirm dates.</small>':'<small>Confirm host dates before counting.</small>'):''}${suggestion?'':'<button type="button" class="text-button" data-action="profile" data-id="'+esc(r.congregationId)+'">Review dates</button>'}</td><td>${p?'<button type="button" class="text-button" data-action="map" data-id="'+esc(p.id)+'">Show on map</button>':''}${suggestion?'':`<button type="button" class="text-button" data-action="edit-slot" data-id="${esc(r.id)}">Edit</button><button type="button" class="text-button" data-action="remove-slot" data-id="${esc(r.id)}">Remove</button>`}</td></tr>`;

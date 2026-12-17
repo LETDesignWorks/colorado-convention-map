@@ -1,5 +1,5 @@
-import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs';
-import {mapPage} from './meeting-map-page.mjs';
+import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=capacity-20261217a';
+import {mapPage} from './meeting-map-page.mjs?v=capacity-20261217a';
 
 export const printStyles=gapStyles+`
 @page{size:letter landscape;margin:.4in}
@@ -12,6 +12,8 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 .atlas-sheet{break-inside:avoid}.atlas-sheet h1{margin-top:3pt;font-size:16pt;overflow-wrap:anywhere}
 .atlas-address{font-size:10pt;color:#415b73;margin-bottom:4pt;overflow-wrap:anywhere}
 .atlas-foot{padding-top:6pt;border-top:1pt solid #b0c5d4;font-size:8.6pt;line-height:1.5;color:#385369}
+.cap-flag{display:block;width:max-content;max-width:100%;margin:2pt 0;padding:1pt 3pt;color:#07543d;background:#dff6e8;border:1pt solid currentColor;border-radius:3pt;font-size:9pt}
+.cap-at{color:#764006;background:#fff3d9}.cap-guide{font-size:9pt;color:#164761}
 .schedule-count{font-size:9pt;font-weight:bold;color:#873b1a}
 @media screen{body{background:#e6edf1;padding:10px}body>section{margin:0 auto 12px;padding:3%;background:white;max-width:10.9in;box-shadow:0 1px 5px #163d5522}section:last-child{margin-bottom:0}}
 `;
@@ -27,7 +29,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  <button type="button" data-close class="btn outline">Close</button></div>
  <div class="mp-controls">
  <label>Print content<select data-mode>
- ${manual?'':'<option value="schedule">Schedule</option><option value="both">Schedule + location maps</option>'}
+ ${manual?'':'<option value="schedule">Schedule</option><option value="both">Schedule + location maps</option><option value="over70">Over 70 delegates only</option><option value="atleast70">70 or more delegates</option>'}
  <option value="maps">Location maps only</option><option value="gaps">Unassigned congregations only</option></select></label>
  <label ${manual?'hidden':''}>Service date<select data-day><option value="">All service dates</option>
  ${(manual?[]:report.days.filter(d=>d.rows.length)).map(d=>option(d.date,label(d.date))).join('')}</select></label>
@@ -58,7 +60,12 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    const note='No assignments match. Choose another location or service date.';
    message.textContent=note;show('<section>'+note+'</section>');return;
   }
-  const schedule=kind==='both'||kind==='schedule'?scheduleHtml(when.value,where.value,gapSummary(summary)):'';
+  const candidates=['over70','atleast70'].includes(kind);
+  const schedule=kind==='both'||kind==='schedule'||candidates?scheduleHtml(when.value,where.value,gapSummary(summary),kind):'';
+  if(candidates&&!schedule){
+   const note='No groups meet this threshold for the selected date and location.';
+   message.textContent=note;show('<section>'+note+'</section>');return;
+  }
   const render=()=>show(schedule+(includeMaps?sheets.map((s,i)=>mapPage(s,atlas,i,sheets.length)).join(''):'')+list);
   render();
   let note='Unassigned names cover the full roster.';

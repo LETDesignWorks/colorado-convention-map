@@ -1,3 +1,4 @@
+import {manualCapacity,capacityBand,capacityCell} from './delegate-capacity.mjs';
 import {publisherMeetings, knownPublishers, roleLabel} from './publisher-planning.mjs?v=backup-20261210';
 import {serviceDaysLabel} from './service-days-model.mjs';
 import {distanceMiles} from './location-model.mjs?v=homes-20261113-1';
@@ -87,10 +88,11 @@ function publisherSheets(report){
     formula('MAX(0,E'+r+'*50-D'+r+')',m.ministryGap),formula('MAX(0,E'+r+'*100-D'+r+')',m.combinedGap),
     m.pending.map(c=>c.name).join('\n'),m.reserve.map(c=>c.name).join('\n'),m.reservePublishers,m.id,styled(m.reservePublishers,4),
     formula('MAX(0,MIN(J'+r+',L'+r+',E'+r+'*50,E'+r+'*100-D'+r+'))',m.backupUsed),
-    formula('MAX(0,F'+r+'-M'+r+')',m.ministryGapWithBackup),formula('MAX(0,G'+r+'-M'+r+')',m.combinedGapWithBackup)];
+    formula('MAX(0,F'+r+'-M'+r+')',m.ministryGapWithBackup),formula('MAX(0,G'+r+'-M'+r+')',m.combinedGapWithBackup),
+    formula('IF(OR(B'+r+'="Day not set",E'+r+'<>1),"Check groups",IF(D'+r+'>=142,"Over 70",IF(D'+r+'>=140,"70 only","")))',m.day==='Day not set'?'Check groups':capacityBand(m.publishers).flag)];
  });
  const reserves=report.records.filter(c=>c.planningRole==='volunteer-only').sort((a,b)=>a.name.localeCompare(b.name));
- return [{name:'Publisher coverage',kind:'publisher-coverage',headers:['Meeting location','Service day','Congregations in primary pool','Known publishers','Delegate groups (edit)','More for ministry (50 per group)','More with hospitality (100 per group)','Awaiting count or role','Volunteer only (on call)','On-call publishers','Meeting location ID','Backup helpers available (edit)','Backup applied to ministry','More for ministry after backup','More with hospitality after backup'],widths:[32,20,45,18,18,24,28,38,40,18,23,22,22,25,27],rows},
+ return [{name:'Publisher coverage',kind:'publisher-coverage',headers:['Meeting location','Service day','Congregations in primary pool','Known publishers','Delegate groups (edit)','More for ministry (50 per group)','More with hospitality (100 per group)','Awaiting count or role','Volunteer only (on call)','On-call publishers','Meeting location ID','Backup helpers available (edit)','Backup applied to ministry','More for ministry after backup','More with hospitality after backup','Potential if one group (2 publishers per delegate)'],widths:[32,20,45,18,18,24,28,38,40,18,23,22,22,25,27,35],rows},
   {name:'Volunteer only',headers:['Congregation','Number','Known publishers','Planning role','Publisher count status','Meeting location','Service days'],rows:reserves.map(c=>[c.name,c.number,...publisherCells(c),c.meetingPointName,serviceDaysLabel(c.days)]),reserveRows:reserves.map((_,i)=>i)}];
 }
 
@@ -115,10 +117,10 @@ function meetingLocationSheet(report,locations,assignmentFor,tripFor){
   for(const record of [...group.records].sort((a,b)=>Number(a.planningRole==='volunteer-only')-Number(b.planningRole==='volunteer-only')||compare(a,b))){
    if(record.planningRole==='volunteer-only')reserveRows.push(rows.length);
    const trip=tripFor(record.id);if(trip.over)grayRows.push(rows.length);
-   rows.push(['','',record.name,record.number,serviceDaysLabel(record.days),'',trip.address,trip.time,trip.miles,trip.note,...publisherCells(record)]);
+   rows.push(['','',record.name,record.number,serviceDaysLabel(record.days),'',trip.address,trip.time,trip.miles,trip.note,...publisherCells(record),capacityCell(manualCapacity(record))]);
   }
  }
- return {name:'By meeting location',kind:'meeting-groups',headers:['Meeting for service location','Location address','Congregation / assigned count','Congregation number','Service participation days','Meeting location ID','Congregation hall address','Estimated drive time','Driving distance (miles)','Travel status',...publisherHeaders],widths:[34,42,38,20,30,24,42,22,24,42,18,22,35],rows,groupRows,grayRows,reserveRows};
+ return {name:'By meeting location',kind:'meeting-groups',headers:['Meeting for service location','Location address','Congregation / assigned count','Congregation number','Service participation days','Meeting location ID','Congregation hall address','Estimated drive time','Driving distance (miles)','Travel status',...publisherHeaders,'Potential alone (2 publishers per delegate)'],widths:[34,42,38,20,30,24,42,22,24,42,18,22,35,32],rows,groupRows,grayRows,reserveRows};
 }
 
 function assignedTrip(home,record,travel){

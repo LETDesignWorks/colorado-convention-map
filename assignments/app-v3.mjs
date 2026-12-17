@@ -5,9 +5,9 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {meetingPanel} from './meeting-days.mjs?v=teams-20261217a';
-import {mountRoster} from './roster-ui.mjs?v=teams-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=teams-20261217a';
+import {meetingPanel} from './meeting-days.mjs?v=capacity-20261217a';
+import {mountRoster} from './roster-ui.mjs?v=capacity-20261217a';
+import {initHostingPlanner} from './hosting-app.mjs?v=capacity-20261217a';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -24,11 +24,11 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=spots-1';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=capacity-20261217a';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs';
-import {printSchedule} from './rail-ui.mjs?v=maps-20261217a';
-import {workbookBytes} from './excel-export.mjs?v=rail-20261216';
+import {openPrintPreview} from './meeting-print.mjs?v=capacity-20261217a';
+import {printSchedule} from './rail-ui.mjs?v=capacity-20261217a';
+import {workbookBytes} from './excel-export.mjs?v=capacity-20261217a';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
 import {createServiceDaysEditor} from './service-days-ui.mjs';
@@ -55,11 +55,11 @@ import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, sugge
 import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=maps-20261217b';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
-import {downloadAssignmentWorkbook} from './excel-export.mjs?v=rail-20261216';
+import {downloadAssignmentWorkbook} from './excel-export.mjs?v=capacity-20261217a';
 import {centerRoutes,withBand} from './center-drives.mjs';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
-import {printAssignmentReport} from './report-pdf.mjs?v=maps-20261217a';
+import {printAssignmentReport} from './report-pdf.mjs?v=capacity-20261217a';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCylmVdVwc6tnvF3Tq9M_GE_V8KKGkABog',
