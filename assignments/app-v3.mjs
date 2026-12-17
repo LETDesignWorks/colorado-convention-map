@@ -369,7 +369,7 @@ function displaySchedule(plan,index,choice){
  viewPlan=active?plan:null;
  els.dailyStops=index;
  const info=document.getElementById('directoryScheduleInfo');
- info.textContent=active?plan.name+' · '+index.size+' scheduled. '+(plan.proposal?'Proposed dates and sites need confirmation. ':'')+'Change groups in Daily hosting.':
+ info.textContent=active?plan.name+' · '+index.size+' scheduled. '+(plan.proposal?'Confirm dates and sites.':''):
   choice==='map'?'Showing only manual map assignments.':
   !canView('assignments')?'Showing manual assignments. Sign in with assignment access to see the shared schedule.':'No groups in this view. Choose a saved schedule or open Daily hosting.';
  for(const id of ['scheduleExcel','schedulePrint','mapReportsNote'])document.getElementById(id).hidden=!active;
@@ -695,6 +695,12 @@ function renderStats() {
   const assigned = CONGREGATIONS.filter(c=>assignmentFor(c.id)||scheduleFor(c.id).length).length;
   const unassigned = total - assigned;
   const percent = total ? Math.round((assigned / total) * 100) : 0;
+  if(!publicReady&&!assigned&&!viewPlan){
+    els.stats.innerHTML='<span class="stat">'+total+' congregations</span><span class="stat">Checking assignments…</span>';
+    els.progressText.textContent='Waiting for assignment data…';
+    els.progressBar.style.width='0%';
+    return;
+  }
 
   els.stats.innerHTML = `
     <span class="stat">${total} congregations</span>
@@ -776,7 +782,7 @@ function renderCongregationList() {
       <div class="assignment-status">
         ${scheduleMarkup(congregation.id)}
         ${assignment ? `<span class="status-chip assigned">${viewPlan?'Manual assignment':'✓ Assigned'}</span><strong>${escapeHtml(assignmentLabel ? `${assignmentLabel} — ${assignmentName}` : assignmentName)}</strong><small>${escapeHtml(assignmentAddress)}</small>${unassignButton(congregation)}` :
-          stops.length?'':`<span class="status-chip unassigned">${viewPlan&&congregation.planningRole==='volunteer-only'?'Backup':viewPlan?'Unscheduled':"Unassigned"}</span><small>${viewPlan?'No group in this schedule':'No manual meeting point'}</small>`}
+          stops.length?'':!publicReady&&!viewPlan?'<small>Checking assignments…</small>':`<span class="status-chip unassigned">${viewPlan&&congregation.planningRole==='volunteer-only'?'Backup':viewPlan?'Unscheduled':"Unassigned"}</span><small>${viewPlan?'No group in this schedule':'No manual meeting point'}</small>`}
       </div>
     </div>`;
   };
