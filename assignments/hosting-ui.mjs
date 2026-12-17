@@ -1,3 +1,4 @@
+import {pasteSchedule} from './roster-paste.mjs';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
 import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs';
 import {withBand} from './center-drives.mjs';
@@ -30,7 +31,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  <details class="hp-details"><summary>Add or change a hosting slot manually</summary><p class="intro-copy">Choose an available host and approved venue. In a proposal, you can also review a tentative station or a visiting host awaiting dates. To move a group, choose Edit in its row.</p><input type="hidden" data-manual="id"><div class="hp-grid"><label>Host congregation<select data-manual="congregationId"></select></label><label>Meeting for service<select data-manual="meetingPointId"></select></label><label>Delegate pickup area<select data-manual="hub"><option value="ccc">Convention Center / other Denver hotels</option><option value="dtc">DTC hotels / center</option></select></label><label>Delegates<input data-manual="delegates" type="number" min="1" max="100000" value="50"></label></div><button type="button" class="btn primary" data-action="manual-save">Add hosting slot</button><button type="button" class="btn outline" data-action="manual-cancel" hidden>Cancel edit</button><p data-hp-manual-note></p></details>
  <details class="hp-details" data-hp-availability><summary>Congregation availability &amp; hosting coverage</summary><p class="intro-copy">Every congregation stays in this directory, including those already assigned on the map. A missing hosting slot does not exclude a congregation from field ministry.</p><div class="hp-grid"><label>Search congregations<input data-hp-search type="search" placeholder="Congregation or home address"></label><label>Show<select data-hp-filter><option value="all">All congregations</option><option value="unplanned">Not yet scheduled</option><option value="available">Available on selected day</option><option value="visiting">Visiting / farther-away congregations</option><option value="unknown">Need address or classification</option></select></label></div><div data-hp-profile></div><div class="hp-table" data-hp-congregations></div></details>
  <details class="hp-details"><summary>Approved meeting locations &amp; daily capacities</summary><p class="intro-copy">Only locations marked Approved / Suitable can receive new assignments. Conditional, unsuitable and unreviewed locations are excluded. Review approval on the map. A shared meeting-point capacity prevents two host congregations or pickup areas from filling the same space twice.</p><div class="hp-table" data-hp-meetings></div></details></fieldset>
- <p class="hp-status" data-hp-status role="status" aria-live="polite"></p><div class="hp-actions"><button type="button" class="btn outline" data-action="save-copy" hidden>Save as new shared plan</button><button type="button" class="btn outline" data-action="save-device">Save device checkpoint</button><button type="button" class="btn outline" data-action="load-device">Load device checkpoint</button><button type="button" class="btn outline" data-action="excel">Export hosting Excel</button><button type="button" class="btn outline" data-action="json">Export backup</button><button type="button" class="btn outline" data-action="import">Import backup</button></div><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
+ <p class="hp-status" data-hp-status role="status" aria-live="polite"></p><div class="hp-actions"><button type="button" class="btn outline" data-action="save-copy" hidden>Save as new shared plan</button><button type="button" class="btn outline" data-action="save-device">Save device checkpoint</button><button type="button" class="btn outline" data-action="load-device">Load device checkpoint</button><button type="button" class="btn outline" data-action="excel">Export hosting Excel</button><button type="button" class="btn outline" data-action="json">Export backup</button><button type="button" class="btn outline" data-action="import">Import backup</button></div><details class="hp-details"><summary>Paste a schedule from Excel</summary>
+ <p>Create a separate proposal from the open plan’s daily totals, in groups of 50. Copy the four import columns without headings. Use days 1–7 in date order, meeting IDs or AH, DCC and R1–R6, then lead ID and optional partner ID. The two large venues allow five groups apiece. Only Wednesday and Thursday allow visiting hosts. Review the draft before saving.</p>
+ <label>Schedule rows<textarea data-plan-rows rows="5" maxlength="160000" style="width:100%" placeholder="Day   Venue   Lead   Partner"></textarea></label>
+ <button type="button" class="btn outline" data-action="paste-schedule">Open as new proposal</button><p data-paste-status role="status"></p></details><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
  const $=s=>root.querySelector(s),say=s=>{$('[data-hp-status]').textContent=s;};
  mountMeetingListToggle($('[data-hp-days-toggle]'),$('#expectedDelegatesDetails'),{storage,key:'denver2027.assignments.expected-delegates',expandedLabel:'Minimize',collapsedLabel:'Expand'});
  const textCount=n=>n===null?'Not entered':n;
@@ -299,6 +303,16 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   if(action==='suggest'){if(!data.ready)throw Error('Wait for current congregation and location data.');preview=suggestHosting(plan,data,selectedDay);renderDay();say('Review the suggested hosts and meeting points. Nothing is added until you accept.');return;}
   if(action==='accept'){if(!data.ready)throw Error('Current location data is required.');if(!preview)return;change(p=>{p.slots.push(...preview.slots.map(s=>({...s,id:uid()})));});return;}
   if(action==='dismiss'){preview=null;renderDay();return;}
+  if(action==='paste-schedule'){
+   const msg=$('[data-paste-status]'),box=$('[data-plan-rows]');
+   if(dirty||writing){msg.textContent='Save your current edits before opening a new proposal.';return;}
+   try{
+     const draft=pasteSchedule(box.value,plan,data);
+     load(draft);box.value='';msg.textContent='New proposal opened. Check the schedule and save it as a shared plan when ready.';
+     $('[data-proposal]').scrollIntoView?.({block:'start'});
+   }catch(error){msg.textContent=error.message;}
+   return;
+  }
   if(action==='rail-overview'){focusRail();return;}
   if(action==='retry-routes'){el.disabled=true;try{await retryRoutes();}finally{el.disabled=false;}return;}
   if(action==='apply-stop'){

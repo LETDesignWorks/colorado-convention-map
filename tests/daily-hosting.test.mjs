@@ -173,3 +173,13 @@ test('five-group daily venue limit is independent of delegate capacity',()=>{
  const check=()=>hostingReport(plan,{}).rows.some(r=>r.issues.some(s=>s.includes('group limit')));
  assert.equal(check(),true);plan.slots.pop();assert.equal(check(),false);
 });
+
+import {pasteSchedule} from '../assignments/roster-paste.mjs';
+test('spreadsheet import validates daily targets, duplicate use and preserves original',()=>{
+ const plan=defaultHostingPlan();plan.days.forEach((d,i)=>d.total=i?0:50);
+ const data={ready:true,locations:[{...point('ah',39.74),name:'Assembly Hall'},{...point('dc',39.8),name:'Douglas County Fairgrounds'}],centers:[center('ccc',39.74)],congregations:[{id:'A',name:'A',planningRole:'invited',publishers:117,home:{point:{lat:39.74,lng:-104.99}}}]};
+ const draft=pasteSchedule('1\tAH\tA',plan,data);
+ assert.equal(draft.slots.length,1);assert.equal(draft.meetingLimits[0].groups,5);assert.equal(plan.slots.length,0);
+ assert.throws(()=>pasteSchedule('1 AH A A',plan,data),/Duplicate/);
+ assert.throws(()=>pasteSchedule('2 AH A',plan,data),/Day 1/);
+});
