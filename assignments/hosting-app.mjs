@@ -2,7 +2,7 @@ import {locationUseSheet} from './location-use.mjs?v=rail-label-1217b';
 import {collection,query,where,onSnapshot,doc,setDoc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import {observeSiteAccess,canView,canEdit,isOwner} from '../assets/site-access.mjs?v=access-20261114-1';
 import {HOSTING_TYPE,hostingPayload,readHostingRecord,hostingRevision,dailyHostingCoverageSheet} from './hosting-model.mjs?v=contacts-1218a';
-import {mountHostingPlanner} from './hosting-ui.mjs?v=contacts-1218a';
+import {mountHostingPlanner} from './hosting-ui.mjs?v=all-official-1218a';
 export function initHostingPlanner({root,auth,db,getData,exportSchedule,onRosterChange,showMeeting,showCongregation,onPicks,focusRail,retryRoutes,prepareRoutes}){
  let generation=0,stop=null,fresh=false,supported=false;const storage=()=>{try{return localStorage;}catch{return null;}};
  const download=(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
@@ -31,5 +31,6 @@ export function initHostingPlanner({root,auth,db,getData,exportSchedule,onRoster
    }).filter(Boolean).sort((a,b)=>a.plan.name.localeCompare(b.plan.name));ui.setShared({items,read:true,write:canEdit('assignments'),enabled:supported,current:fresh});
   },()=>{if(token!==generation)return;fresh=false;ui.setShared({reset:true,read:canView('assignments'),write:canEdit('assignments'),enabled:supported,note:'Shared hosting plans could not load. Your device draft and exports are available; reconnect or refresh to retry.'});});
  });
- return {prepareRoutes,reviewLocation:ui.reviewLocation,getRosterPlans:ui.getRosterPlans,update:()=>ui.setData(getData()),getPlan:()=>ui.getPlan(),getCoverageSheet:()=>dailyHostingCoverageSheet(ui.getReport()),getUseSheet:()=>{const r=ui.getReport();return r?.rows.length?locationUseSheet(r.use):null;},applyScenarioPlan:plan=>ui.applyScenarioPlan(plan)};
+ return {prepareRoutes,reviewLocation:ui.reviewLocation,reviewProposedLocations:ui.reviewProposedLocations,updateLocationReview:ui.updateLocationReview,
+  getRosterPlans:ui.getRosterPlans,update:()=>ui.setData(getData()),getPlan:()=>ui.getPlan(),getCoverageSheet:()=>dailyHostingCoverageSheet(ui.getReport()),getUseSheet:()=>{const r=ui.getReport();return r?.rows.length?locationUseSheet(r.use):null;},applyScenarioPlan:plan=>ui.applyScenarioPlan(plan)};
 }

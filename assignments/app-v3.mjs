@@ -10,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=contacts-1218a';
 import {mountRoster} from './roster-ui.mjs?v=contacts-1218a';
-import {initHostingPlanner} from './hosting-app.mjs?v=contacts-1218a';
+import {initHostingPlanner} from './hosting-app.mjs?v=all-official-1218a';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -386,7 +386,8 @@ function scheduleMarkup(id,at=''){
 }
 function displaySchedule(plan,index,choice){
  const active=Boolean(plan?.slots?.length);
- const key=JSON.stringify([plan,Array.from(index),choice,canView('assignments'),publicReady]);
+  hostingPlanner.updateLocationReview(document.getElementById('directoryLocationReview'),plan);
+  const key=JSON.stringify([plan,Array.from(index),choice,canView('assignments'),isAdmin(),publicReady]);
  if(scheduleKey===key)return;
  scheduleKey=key;
  if(active&&!viewPlan)document.getElementById('showAssignedDirectory').checked=true;
@@ -1212,6 +1213,12 @@ participationUi=mountParticipation(document.getElementById('participationCard'),
 document.getElementById('resetAllAssignments').addEventListener('click',resetAllAssignments);
 document.getElementById('directoryHostingLink').addEventListener('click',event=>{
  event.preventDefault();jumpToAssignmentTool('dailyHosting');
+});
+document.getElementById('makeAllOfficial').addEventListener('click',()=>{
+  try{
+    const message=hostingPlanner.reviewProposedLocations(viewPlan,document.getElementById('directorySchedule').value);
+    if(message)toast(message);
+  }catch(error){toast(error.message,true);}
 });
 document.addEventListener('click',event=>{
  const decision=event.target.closest('[data-decision]');

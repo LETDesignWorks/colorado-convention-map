@@ -23,7 +23,12 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  root.innerHTML=`<div class="hp-heading"><div><span class="eyebrow">MAY 23–27 + MAY 31–JUNE 1, 2027</span><h2>Daily field service hosting</h2><p>Convention: May 28–30. Plan who hosts delegates each day, with separate demand for DTC and the rest of Denver.</p></div><a class="btn outline" href="../travel-routes/">Check travel routes</a></div>
  <div class="hp-note hp-host-guide"><p><strong>Local congregations have a Kingdom Hall within <span data-hp-radius>25</span> straight-line miles of the Colorado Convention Center. The planner assumes they can host on all service dates until you change their availability.</strong></p><p><strong>Visiting congregations have a Kingdom Hall beyond that radius. Enter the dates they will be in Denver so the planner can suggest them as hosts.</strong></p><p>Plan the early service days around nearby congregations. As convention weekend approaches, give traveling congregations priority on the dates they confirm they will be in Denver.</p><p>“First” sets which hosts the planner tries first. “Local only” limits suggestions to local hosts. You can change an individual congregation’s classification under Congregation availability &amp; hosting coverage.</p></div>
  <fieldset data-hp-editor><legend class="sr-only">Daily hosting plan</legend><div class="hp-grid"><label>Plan name<input data-setting="name" maxlength="140"></label><label>Default delegates per host congregation<input data-setting="hostCapacity" type="number" min="0" max="100000"></label><label>Default delegates per meeting point / day<input data-setting="meetingCapacity" type="number" min="0" max="100000"></label><label>Local radius from Convention Center · miles<input data-setting="localMiles" type="number" min="1" max="200" step="any"></label></div>
- <div data-open-proposal></div><div data-proposal></div><div data-hp-site-use></div><div data-rail-moves></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
+ <div data-open-proposal></div>
+ <div class="decision-line" data-hp-location-review hidden>
+   <button type="button" class="btn primary" data-action="make-all-official"></button>
+   <span role="status"></span>
+ </div>
+ <div data-proposal></div><div data-hp-site-use></div><div data-rail-moves></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
  <details id="railSpots" class="hp-details"><summary>★ Selected light rail stations · Meeting spots and parking</summary>
  <p>Open the shared plan to edit it for the team. Use Change station to edit the meeting spot or add a parking address for the PDF. Stars mark stations. Check the walk to each gathering spot, step-free access, parking, group size, reservations and train service before approval. Stagger train departures. Distances from the center are straight-line miles.</p>
  <button class="btn outline" type="button" data-action="rail-overview">Show selected stations only</button>
@@ -51,6 +56,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  const locationOptions=()=>'<option value="">Choose an approved meeting point</option>'+report.approved.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+(plan.proposal?data.locations.filter(p=>railPick(plan,p.id)&&!isApprovedMeeting(p)&&p.busStatus!=='not-suitable').map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · tentative</option>').join(''):'');
  function controls(){
   $('[data-hp-editor]').disabled=busy;
+  updateLocationReview($('[data-hp-location-review]'),plan);
   root.querySelectorAll('[data-action="location-decision"]').forEach(button=>{
     button.hidden=!canWrite;
     button.disabled=busy||!data.ready||(active&&(!fresh||!supported||!editingShared));
@@ -96,11 +102,33 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
      '<button type="button" class="text-button" data-action="location-decision" data-id="'+esc(row.id)+'" '+(!canWrite?'hidden':'')+'>'+
      (row.official?'Return to proposed':'Make official')+'</button></div>';
  }
- function reviewLocation(id,view=plan,choice='current'){
+ // Count dated groups once, even when several congregations share a stop.
+ function proposedLocations(scope){
+   const approved=new Set(data.locations.filter(isApprovedMeeting).map(p=>String(p.id)));
+   const proposed=scope.slots.filter(slot=>assignmentStatus(scope,slot)==='Proposed');
+   const eligible=proposed.filter(slot=>approved.has(slot.meetingPointId));
+   return {eligible,skipped:proposed.length-eligible.length};
+ }
+ function pendingNotice(skipped){
+   return skipped?skipped+(skipped===1?' location still needs':' locations still need')+' approval or a map pin.':'';
+ }
+ function updateLocationReview(container,scope){
+   container.hidden=!canWrite||!scope?.slots?.length||!data.ready;
+   if(container.hidden)return;
+   const {eligible,skipped}=proposedLocations(scope),count=eligible.length;
+   container.hidden=!count&&!skipped;
+   const button=container.querySelector('button');
+   button.hidden=!count;
+   button.disabled=!count||busy||Boolean(active&&(!fresh||!supported||!editingShared));
+   button.textContent=skipped?'Make '+count+' eligible '+(count===1?'location':'locations')+' official':'Make all proposed locations official ('+count+')';
+   container.querySelector('span').textContent=pendingNotice(skipped);
+ }
+ function decisionTarget(view,choice){
    if(!canWrite||busy||!data.ready||active&&(!fresh||!supported||!editingShared))
      throw Error('Open the plan with current Congregation Assignments edit access.');
    if(sharedError)throw Error('Resolve the shared save warning in Daily hosting before confirming a location.');
    const previewError='This is a preview. In Daily hosting, open this shared plan to edit it first.';
+   if(!view)throw Error(previewError);
    const named=!['auto','current','map',''].includes(choice);
    const same=JSON.stringify(view)===JSON.stringify(plan);
    let target=null;
@@ -115,7 +143,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
      try{saved=drafts.read(target.id);}catch{throw Error(previewError);}
      if(saved?.dirty&&JSON.stringify(saved.plan)!==JSON.stringify(target.plan))throw Error(previewError);
    }
-   const scope=target?.plan||plan;
+   return target;
+ }
+ function reviewLocation(id,view=plan,choice='current'){
+   const target=decisionTarget(view,choice),scope=target?.plan||plan;
    const row=(target?hostingReport(scope,data):report).rows.find(r=>r.id===id);
    if(!row)throw Error('Reopen the dated group and try again.');
    const official=!row.official;
@@ -123,16 +154,36 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    setLocationDecision(next,id,official,data.locations);
    const destination=[row.point?.name||row.meetingPointId,railPick(scope,row.meetingPointId)?.place].filter(Boolean).join(' · ');
    const members=slotMembers(row).map(cid=>data.congregations.find(c=>c.id===cid)?.name||cid).join(', ');
-   const prompt=[official?'Make this meeting location official?':'Return this location to Proposed?',
+   return confirmDecisions(target,next,[
+     official?'Make this meeting location official?':'Return this location to Proposed?',
      dateLabel(row.date)+' · '+destination,members,
-     'Plan · '+scope.name,
-     row.issues.length?'Review separately — '+row.issues.join(' '):'',
+     row.issues.length?'Review separately — '+row.issues.join(' '):''],
+     official?'Location marked official.':'Location returned to proposed.');
+ }
+ function reviewProposedLocations(view=plan,choice='current'){
+   const target=decisionTarget(view,choice),scope=target?.plan||plan;
+   const {eligible,skipped}=proposedLocations(scope),count=eligible.length;
+   if(!count)throw Error(pendingNotice(skipped)||'There are no proposed locations in this plan.');
+   const next=structuredClone(scope);
+   for(const slot of eligible)setLocationDecision(next,slot.id,true,data.locations);
+   const rows=(target?hostingReport(scope,data):report).rows;
+   const flagged=rows.filter(r=>assignmentStatus(scope,r)==='Proposed'&&isApprovedMeeting(r.point)&&r.issues.length).length;
+   const noun=count===1?'location':'locations';
+   return confirmDecisions(target,next,[
+     'Make '+count+' proposed '+noun+' official across all service dates?',
+     'This includes groups hidden by filters. Existing official locations will stay official.',
+     skipped?skipped+' will stay proposed pending approval or a map pin.':'',
+     flagged?'Other planning warnings will remain for '+flagged+(flagged===1?' group.':' groups.'):''],
+     count+' '+noun+' marked official.'+(skipped?' '+skipped+' left proposed.':''));
+ }
+ function confirmDecisions(target,next,details,result){
+   const prompt=[...details,'Plan · '+next.name,
      target?'This opens the selected shared schedule in Daily hosting and saves this change.':active?'This change will autosave to the shared schedule.':'This changes the device draft. Save the shared plan for others to see it.'];
    if(!clock.confirm(prompt.filter(Boolean).join('\n\n')))return '';
    if(target)openPlan(next,{id:target.id,revision:target.revision});
    else plan=cleanHostingPlan(next);
    markEdited();render();onRosterChange(true);
-   const message=(official?'Location marked official.':'Location returned to proposed.')+
+   const message=result+
      (active?' Check the shared save status.':' Save the shared plan to share this change.');
    say(message);return message;
  }
@@ -368,6 +419,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  function confirmAction(label,action,id=''){deleteId=id;$('[data-hp-confirm]').innerHTML='<div class="hp-warning hp-confirm"><p>'+esc(label)+'</p><button class="btn primary" type="button" data-action="'+action+'">Confirm</button> <button class="btn outline" type="button" data-action="cancel-confirm">Cancel</button></div>';}
  let pendingLoad=null;
  root.addEventListener('click',async event=>{const el=event.target.closest('button[data-action]');if(!el||el.disabled||busy)return;const action=el.dataset.action;try{
+  if(action==='make-all-official'){reviewProposedLocations();return;}
   if(action==='location-decision'){reviewLocation(el.dataset.id);return;}
   if(action==='day'){selectedDay=el.dataset.date;preview=null;resetManual();renderDays();renderDay();renderAvailability();return;}
   if(action==='move-stations'){
@@ -536,7 +588,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  const flush=()=>{if(timer!==null)void syncShared();};
  clock.addEventListener('pagehide',flush);
  root.ownerDocument.addEventListener('visibilitychange',()=>{if(root.ownerDocument.hidden)flush();});
- return {reviewLocation,getPlan:()=>structuredClone(plan),getReport:()=>report,loadPlan:load,
+ return {reviewLocation,reviewProposedLocations,updateLocationReview,getPlan:()=>structuredClone(plan),getReport:()=>report,loadPlan:load,
   getRosterPlans:()=>canRead&&fresh?records.map(({id,plan,updated})=>({id,updated,plan:structuredClone(plan)})):[],
   applyScenarioPlan(value){if(busy)throw Error('Wait for the current save to finish.');openPlan(value);onRosterChange(true);markEdited();controls();say('Scenario opened as a new device draft.');},
   setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();schedule();if(!data.ready)say(waiting);else if($('[data-hp-status]').textContent===waiting)say('');}},
