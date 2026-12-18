@@ -29,7 +29,7 @@ body:has(.shell>.convention-navigation-header){overflow:auto!important}
 .convention-navigation .sections-toggle::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 2px 0 12px}
 .convention-navigation .sections-toggle[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
 .convention-navigation .sections-panel{
-  flex:1 1 100%;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  flex:1 1 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:12px;padding:16px;background:#fff;border:1px solid #bfd2e2;border-radius:10px;
 }
 .convention-navigation .sections-panel strong{display:block;margin:0 8px 4px;color:#526980;font:700 13px/1.4 system-ui,sans-serif}

@@ -1,0 +1,61 @@
+.travel-area {
+  background: #f3f8fd;
+  gap: 7px 18px;
+}
+.travel-area [role=radiogroup] {
+  display: flex;
+  padding: 3px;
+  border: 1px solid #beccdb;
+  border-radius: 10px;
+  background: white;
+}
+.travel-area label { position: relative; flex: 1 0 auto; cursor: pointer }
+.travel-area input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  margin: 0;
+}
+.travel-area label span {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 6px 15px;
+  font-size: 14px;
+  border-radius: 7px;
+  color: #174d83;
+}
+.travel-area label:hover span { background: #e7f2fd }
+.travel-area input:checked + span { background: #174d83; color: white }
+.travel-area input:focus-visible + span { outline: 3px solid #4294ce; outline-offset: 2px }
+.travel-area .hint { flex-basis: 100%; margin: 0; font-size: 12px; color: #455e77 }
+#areaCount { font-size: 13px; color: #174d83 }
+.location-layer-controls, .travel-map-actions { padding-block: 8px }
+.location-layer-controls label, .travel-map-actions label {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.location-layer-controls input { width: 16px; height: 16px }
+.travel-map-actions label { gap: 8px }
+.travel-map-actions #mapTarget { width: auto; min-width: 0; margin: 0 }
+.travel-map-actions button, .rail-reference button { font-size: 13px; padding: 8px 10px }
+.route-shortcuts { display: grid; gap: 9px; font-size: 13px; margin: 0 0 16px }
+.route-shortcuts summary { color: #174d83; margin: 0 }
+.route-shortcuts details a { display: block; padding: 8px 0; border-bottom: 1px solid #d6e0ea }
+.rail-reference { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 0 16px 12px }
+.rail-reference span { flex: 1 1 270px }
+@media (max-width: 760px) {
+  .travel-area [role=radiogroup] { width: 100% }
+  .travel-area label { flex-shrink: 1 }
+  .travel-area label span { min-height: 42px; font-size: 13px; padding: 6px; text-align: center }
+  .travel-routes .location-layer-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px }
+  .travel-routes .location-layer-controls label { min-height: 36px }
+  .travel-map-actions label { flex-basis: 100% }
+  .travel-map-actions #mapTarget { flex: 1 }
+  .travel-map-actions button { flex: auto; min-height: 40px }
+}
+@media print { .rail-reference button { display: none } }

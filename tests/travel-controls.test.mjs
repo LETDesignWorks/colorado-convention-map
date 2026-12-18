@@ -1,3 +1,4 @@
+import {areaView,closerCenter} from '../travel-routes/areas.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {durationMinutes,durationDisplay,clearStopPin,validatePlan,serializePlan,legacyPlan,filterLocations} from '../travel-routes/model.mjs';
@@ -43,4 +44,23 @@ test('blocked browser storage returns a truthful failure without losing page usa
 });
 test('draft exports never contain routing credentials or browser preference flags',()=>{
  const p=plan();p.tomtomKey='do-not-export';p.rememberKey=true;p.stops[0].tomtomKey='do-not-export';const json=JSON.stringify(serializePlan(p));assert(!json.includes('do-not-export'));assert(!json.includes('rememberKey'));
+});
+
+test('area views partition mapped places without dropping unpinned locations from All areas',()=>{
+ const list=catalog([{id:'custom-south',customLocation:true,lat:39.55,lng:-104.91},
+   {id:'no-pin',customLocation:true,lat:null,lng:null}]);
+ const before=JSON.stringify(list);
+ const all=areaView(list,'all'),north=areaView(list,'ccc'),south=areaView(list,'dtc');
+ const has=(view,id)=>view.choices.some(p=>p.id===id);
+ assert.deepEqual(all.choices,list);
+ assert(has(north,'H1') && !has(south,'H1'));
+ for(const id of ['H17','H18','H19','custom-south'])assert(has(south,id)&&!has(north,id));
+ assert.equal(closerCenter({lat:'',lng:-104.91}),null);
+ assert(!has(north,'no-pin') && !has(south,'no-pin'));
+ for(const p of list){
+   if(p.id==='no-pin')continue;
+   if(['Hotels','Field service / meeting places'].includes(p.group))assert.notEqual(has(north,p.id),has(south,p.id));
+   else assert(has(north,p.id)&&has(south,p.id));
+ }
+ assert.equal(JSON.stringify(list),before);
 });

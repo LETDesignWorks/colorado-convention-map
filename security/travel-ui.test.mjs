@@ -1,3 +1,4 @@
+import {areaView} from '../travel-routes/areas.mjs';
 import {mountMeetingRanking} from '../travel-routes/meeting-ranking-ui.mjs';
 import {tagMeetingIcon} from '../assets/meeting-suitability-model.mjs';
 import {railMeetingPoints,isMeetingLocation} from '../assets/rail-meeting-points.mjs';
@@ -24,12 +25,12 @@ function setup({deviceKey='',search=''}={}){
  w.HTMLElement.prototype.scrollIntoView=function(){};
  const group=(initial=[])=>({items:Array.isArray(initial)?[...initial]:[],events:{},options:{},on(name,cb){this.events[name]=cb;return this;},bindTooltip(){return this;},addTo(target){target.addLayer?.(this);return this;},addLayer(layer){this.items.push(layer);return this;},clearLayers(){this.items=[];},getLayers(){return this.items;},getBounds(){return {isValid:()=>true};},bindPopup(){return this;},eachLayer(cb){this.items.forEach(cb);}});
  const map={layers:new Set(),hasLayer(l){return this.layers.has(l);},closePopup(){},invalidateSize(){},addLayer(l){this.layers.add(l);},removeLayer(l){this.layers.delete(l);},on(){},setView(){},fitBounds(){}};
- const catalog=()=>[{id:'hall-1',number:1,name:'Test Kingdom Hall',address:'100 Hall St',lat:39.8,lng:-104.8,group:'Field service / meeting places'},{id:'meeting-area',markerLabel:'M1',name:'Saved meeting area',address:'200 Meeting St',lat:39.9,lng:-104.7,group:'Field service / meeting places'},{id:'H1',name:'Hotel',address:'One Hotel St',lat:39.7,lng:-105,group:'Hotels'},{id:'ccc',name:'Colorado Convention Center',address:'700 14th St',lat:39.74,lng:-105,group:'Centers'},{id:'encouraging-gathering',name:'Encouraging Gathering',address:'',lat:null,lng:null,group:'Activities',customAddress:true}];
- Object.assign(w,{registerScenarioContext:(name,context)=>{state.scenario=context;},mountMeetingRanking,road:async()=>({minutes:25,miles:12,label:'Test drive'}),tagMeetingIcon,railMeetingPoints,isMeetingLocation,CONGREGATIONS,HOME_POINTS,homeFor,groupHomes,travelEntries,filterTravelEntries,locationKey,structuredClone:globalThis.structuredClone,AbortController:globalThis.AbortController,AbortSignal:globalThis.AbortSignal,MODES,legacyPlan,serializePlan,validatePlan,durationMinutes,durationDisplay,clearStopPin,LOCATION_GROUPS,filterLocations,locationGroupLabel,createRoutingKeyStore,denverInput,formatDenver,catalog,esc:x=>String(x??'').replaceAll('<','&lt;'),icon:()=>({}),landmarkIcon:(point,options)=>landmarkIcon(point,{...options,leaflet:w.L}),addLandmarkReferences:(map,options)=>addLandmarkReferences(map,{...options,leaflet:w.L}),mapBase:()=>map,railLayers:()=>({stations:group(),lines:group()}),loadRail:async()=>({stations:[{id:'station',name:'Station',lines:['E'],lat:39.7,lng:-105}],patterns:[],shapes:{},routes:[],coverage:{start:'20260927',end:'20270102'},generatedAt:'2026-11-14'}),findAddress:async()=>[],validPoint,nearestStation:()=>null,
+ const catalog=()=>[{id:'H17',name:'South hotel',lat:39.63,lng:-104.9,group:'Hotels'},{id:'south',name:'South meeting',lat:39.61,lng:-104.9,group:'Field service / meeting places'},{id:'hall-1',number:1,name:'Test Kingdom Hall',address:'100 Hall St',lat:39.8,lng:-104.8,group:'Field service / meeting places'},{id:'meeting-area',markerLabel:'M1',name:'Saved meeting area',address:'200 Meeting St',lat:39.9,lng:-104.7,group:'Field service / meeting places'},{id:'H1',name:'Hotel',address:'One Hotel St',lat:39.7,lng:-105,group:'Hotels'},{id:'ccc',name:'Colorado Convention Center',address:'700 14th St',lat:39.74,lng:-105,group:'Centers'},{id:'encouraging-gathering',name:'Encouraging Gathering',address:'',lat:null,lng:null,group:'Activities',customAddress:true}];
+ Object.assign(w,{areaView,registerScenarioContext:(name,context)=>{state.scenario=context;},mountMeetingRanking,road:async()=>({minutes:25,miles:12,label:'Test drive'}),tagMeetingIcon,railMeetingPoints,isMeetingLocation,CONGREGATIONS,HOME_POINTS,homeFor,groupHomes,travelEntries,filterTravelEntries,locationKey,structuredClone:globalThis.structuredClone,AbortController:globalThis.AbortController,AbortSignal:globalThis.AbortSignal,MODES,legacyPlan,serializePlan,validatePlan,durationMinutes,durationDisplay,clearStopPin,LOCATION_GROUPS,filterLocations,locationGroupLabel,createRoutingKeyStore,denverInput,formatDenver,catalog,esc:x=>String(x??'').replaceAll('<','&lt;'),icon:()=>({}),landmarkIcon:(point,options)=>landmarkIcon(point,{...options,leaflet:w.L}),addLandmarkReferences:(map,options)=>addLandmarkReferences(map,{...options,leaflet:w.L}),mapBase:()=>map,railLayers:()=>({stations:group(),lines:group()}),loadRail:async()=>({stations:[{id:'station',name:'Station',lines:['E'],lat:39.7,lng:-105}],patterns:[],shapes:{},routes:[],coverage:{start:'20260927',end:'20270102'},generatedAt:'2026-11-14'}),findAddress:async()=>[],validPoint,nearestStation:()=>null,
  calculateSchedule:async(...args)=>state.pending?state.pending:calculateSchedule(...args),
  createRouter:()=>async(a,b,t,reverse)=>({mode:a.mode,depart:reverse?t-30*60000:t,arrive:reverse?t:t+30*60000,minutes:30,segments:[{mode:a.mode,points:[[a.lat,a.lng],[b.lat,b.lng]],minutes:30,label:'Test route',instructions:[]}],label:'Test route',allowanceMinutes:0}),
  auth:{},canEdit:()=>state.edit,canView:()=>state.view,observeSiteAccess:(_auth,cb)=>{state.access=cb;cb();},watchHalls:cb=>{cb([]);return()=>{};},watchRecords:(type,cb)=>{state.records[type]=cb;cb([]);return()=>{};},saveRoute:async(payload,id)=>{state.saves.push(payload);state.saveIds.push(id);return id||'new-trip';},removeRoute:async()=>{},
- L:{divIcon:options=>({options}),featureGroup:group,layerGroup:group,marker:(coords,options)=>Object.assign(group(),{coords,options}),polyline:group}});
+ L:{latLngBounds:points=>points,divIcon:options=>({options}),featureGroup:group,layerGroup:group,marker:(coords,options)=>Object.assign(group(),{coords,options,getLatLng:()=>coords}),polyline:group}});
  const context=dom.getInternalVMContext();
  for(const [path,exports]of [['assets/travel-register-ui.mjs',['createTravelRegister']],['travel-routes/visual-map.mjs',['createVisualTravelMap']]]){
    const code=read(path).replace(/^import .*;\r?\n/gm,'').replace(/^export \{.*?\};?\r?\n/gm,'').replace(/export function /g,'function ').replaceAll('import.meta.url',JSON.stringify('https://letdesignworks.github.io/colorado-convention-map/'+path));
@@ -159,5 +160,41 @@ test('scenario handoff opens a new editable draft without saving or changing the
  app.state.scenario.usePlan(plan,null);
  assert.equal(app.$('name').value,'Scenario draft');assert.equal(app.run('activeId'),null);assert.equal(app.state.saves.length,0);
  assert.equal(app.state.scenario.getKey(),'remembered-key');assert(app.state.scenario.getLocations().some(p=>p.id==='ccc'));
+ app.dom.window.close();
+});
+
+test('area changes filter pins and choices while keeping the current route, roster and results',async()=>{
+ const app=setup();await settle();const {w,$,state,run,map}=app;
+ const choose=area=>w.document.querySelector('#areaFilter input[value="'+area+'"]').click();
+ const pins=()=>[...map.layers].flatMap(l=>l.items||[]).map(m=>m.options?.title);
+ const start=$('stops').querySelector('select[data-action="location"]');
+ const end=$('stops').querySelector('[data-stop="1"] select[data-action="location"]');
+ $('routeHotels').value='H1';$('routeHotels').dispatchEvent(new w.Event('change'));
+ $('planner').dispatchEvent(new w.Event('submit',{cancelable:true}));await settle();
+ const plan=run('JSON.stringify(readPlan())');
+ choose('dtc');
+ assert(pins().includes('South hotel') && pins().includes('South meeting'));
+ assert(!pins().includes('Hotel') && !pins().includes('Test Kingdom Hall'));
+ assert.equal(start.value,'H1');assert.equal(start.selectedOptions[0].parentElement.label,'Current selection');
+ assert(!end.querySelector('[value="H1"]'));assert(end.querySelector('[value="H17"]'));
+ assert.equal($('routeHotels').selectedOptions[0].value,'H1');
+ assert.equal($('results').hidden,false);assert.equal($('save').disabled,false);
+ assert.equal(run('JSON.stringify(readPlan())'),plan);assert.equal(state.saves.length,0);
+ choose('ccc');assert(!pins().includes('South meeting'));assert(pins().includes('Hotel'));
+ choose('all');assert(pins().includes('South hotel'));assert(pins().includes('Hotel'));
+ assert.equal(run('JSON.stringify(readPlan())'),plan);
+ app.dom.window.close();
+});
+
+test('DTC ranking uses DTC as origin, clears stale results and opens the matching trip',async()=>{
+ const app=setup();await settle();const {w,$,run}=app,root=$('meetingRanking');
+ const rank=async()=>{root.querySelector('[data-rank-form]').dispatchEvent(new w.Event('submit',{cancelable:true}));await settle();};
+ await rank();assert(root.querySelector('table'));
+ w.document.querySelector('#areaFilter input[value="dtc"]').click();
+ assert(!root.querySelector('table'));
+ await rank();assert.equal(root.querySelectorAll('tbody tr').length,1);
+ assert.match(root.querySelector('tbody').textContent,/South meeting/);
+ root.querySelector('[data-rank-use]').click();
+ assert.equal(run('stops[0].id'),'dtc');assert.equal(run('stops[1].id'),'south');
  app.dom.window.close();
 });
