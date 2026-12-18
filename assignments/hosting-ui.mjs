@@ -2,16 +2,16 @@ import {serviceDay} from './schedule-labels.mjs';
 import {railMoves,moveMeetings} from './meeting-spots.mjs';
 import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
-import {pasteSchedule} from './roster-paste.mjs?v=rail-20261216c';
-import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=days-1217d';
+import {pasteSchedule} from './roster-paste.mjs?v=rail-parking-1217a';
+import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs?v=rail-parking-1217a';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=rail-parking-1217a';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
-import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=use-20261217a';
+import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=rail-parking-1217a';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-20261216';
+import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-parking-1217a';
 const uid=()=>crypto.randomUUID();
 export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=650,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{},onPicks=()=>{},onRosterChange=()=>{},focusRail=()=>{},retryRoutes=()=>{}}={}){
  let plan=defaultHostingPlan(),data={congregations:[],locations:[],centers:[],assignments:[],ready:false},selectedDay=SERVICE_DATES[0],profileId='',preview=null,report=null,active=null,records=[],canRead=false,canWrite=false,fresh=false,supported=false,busy=false,generation=0,deleteId='',dirty=false;
@@ -23,9 +23,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  <div class="hp-note hp-host-guide"><p><strong>Local congregations have a Kingdom Hall within <span data-hp-radius>25</span> straight-line miles of the Colorado Convention Center. The planner assumes they can host on all service dates until you change their availability.</strong></p><p><strong>Visiting congregations have a Kingdom Hall beyond that radius. Enter the dates they will be in Denver so the planner can suggest them as hosts.</strong></p><p>Plan the early service days around nearby congregations. As convention weekend approaches, give traveling congregations priority on the dates they confirm they will be in Denver.</p><p>“First” sets which hosts the planner tries first. “Local only” limits suggestions to local hosts. You can change an individual congregation’s classification under Congregation availability &amp; hosting coverage.</p></div>
  <fieldset data-hp-editor><legend class="sr-only">Daily hosting plan</legend><div class="hp-grid"><label>Plan name<input data-setting="name" maxlength="140"></label><label>Default delegates per host congregation<input data-setting="hostCapacity" type="number" min="0" max="100000"></label><label>Default delegates per meeting point / day<input data-setting="meetingCapacity" type="number" min="0" max="100000"></label><label>Local radius from Convention Center · miles<input data-setting="localMiles" type="number" min="1" max="200" step="any"></label></div>
  <div data-open-proposal></div><div data-proposal></div><div data-hp-site-use></div><div data-rail-moves></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
- <details id="railSpots" class="hp-details"><summary>★ Selected light rail stations · Change stations or meeting spots</summary>
- <p>Open the shared plan to edit it for the team. Choose Change station below, select a different station and enter its gathering spot. Stars mark stations. Check the walk to each gathering spot, step-free access, parking, group size, reservations and train service before approval. Stagger train departures. Distances from the center are straight-line miles.</p>
+ <details id="railSpots" class="hp-details"><summary>★ Selected light rail stations · Meeting spots and parking</summary>
+ <p>Open the shared plan to edit it for the team. Use Change station to edit the meeting spot or add a parking address for the PDF. Stars mark stations. Check the walk to each gathering spot, step-free access, parking, group size, reservations and train service before approval. Stagger train departures. Distances from the center are straight-line miles.</p>
  <button class="btn outline" type="button" data-action="rail-overview">Show selected stations only</button>
+ <button class="btn outline" type="button" data-action="print-rail">Selected rail stations / PDF</button>
  <a href="https://app.rtd-denver.com/en-US/facilities" target="_blank" rel="noopener">RTD stations</a> · <a href="https://denvergov.org/files/assets/public/v/1/parks-and-recreation/documents/rentals-amp-permits/2027_parkclosures.pdf" target="_blank" rel="noopener">Denver park closures</a>
  <div class="rail-cards" data-picks></div></details>
  <p class="intro-copy">The 75-minute label estimates the drive from the Colorado Convention Center (CCC) to the home hall without live traffic. Exactly 75 minutes is in the shorter band. <span data-route-stats></span> <button type="button" class="text-button" data-action="retry-routes">Retry missing routes</button></p>
@@ -35,7 +36,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  <details class="hp-details"><summary>Add or change a hosting slot manually</summary><p class="intro-copy">Choose an available host and approved venue. In a proposal, you can also review a tentative station or a visiting host awaiting dates. To move a group, choose Edit in its row.</p><input type="hidden" data-manual="id"><div class="hp-grid"><label>Host congregation<select data-manual="congregationId"></select></label><label>Meeting for service<select data-manual="meetingPointId"></select></label><label>Delegate pickup area<select data-manual="hub"><option value="ccc">Convention Center / other Denver hotels</option><option value="dtc">DTC hotels / center</option></select></label><label>Delegates<input data-manual="delegates" type="number" min="1" max="100000" value="50"></label></div><button type="button" class="btn primary" data-action="manual-save">Add hosting slot</button><button type="button" class="btn outline" data-action="manual-cancel" hidden>Cancel edit</button><p data-hp-manual-note></p></details>
  <details class="hp-details" data-hp-availability><summary>Congregation availability &amp; hosting coverage</summary><p class="intro-copy">Every congregation stays in this directory, including those already assigned on the map. A missing hosting slot does not exclude a congregation from field ministry.</p><div class="hp-grid"><label>Search congregations<input data-hp-search type="search" placeholder="Congregation or home address"></label><label>Show<select data-hp-filter><option value="all">All congregations</option><option value="unplanned">Not yet scheduled</option><option value="available">Available on selected day</option><option value="visiting">Visiting / farther-away congregations</option><option value="unknown">Need address or classification</option></select></label></div><div data-hp-profile></div><div class="hp-table" data-hp-congregations></div></details>
  <details class="hp-details"><summary>Approved meeting locations &amp; daily capacities</summary><p class="intro-copy">Only locations marked Approved / Suitable can receive new assignments. Conditional, unsuitable and unreviewed locations are excluded. Review approval on the map. A shared meeting-point capacity prevents two host congregations or pickup areas from filling the same space twice.</p><div class="hp-table" data-hp-meetings></div></details></fieldset>
- <p class="hp-status" data-hp-status role="status" aria-live="polite"></p><div class="hp-actions"><button type="button" class="btn outline" data-action="save-copy" hidden>Save as new shared plan</button><button type="button" class="btn outline" data-action="save-device">Save device checkpoint</button><button type="button" class="btn outline" data-action="load-device">Load device checkpoint</button><button type="button" class="btn outline" data-action="excel">Export hosting Excel</button><button type="button" class="btn outline" data-action="json">Export backup</button><button type="button" class="btn outline" data-action="import">Import backup</button></div><details class="hp-details"><summary>Paste a schedule from Excel</summary>
+ <p class="hp-status" data-hp-status role="status" aria-live="polite"></p><div class="hp-actions"><button type="button" class="btn outline" data-action="save-copy" hidden>Save as new shared plan</button><button type="button" class="btn outline" data-action="save-device">Save device checkpoint</button><button type="button" class="btn outline" data-action="load-device">Load device checkpoint</button><button type="button" class="btn outline" data-action="excel">Full planning workbook</button><button type="button" class="btn outline" data-action="json">Export backup</button><button type="button" class="btn outline" data-action="import">Import backup</button></div><details class="hp-details"><summary>Paste a schedule from Excel</summary>
  <p>Create a separate proposal from the open plan’s daily totals, in groups of 50. Copy the four import columns without headings. Use days 1–7 in date order, meeting IDs or AH, DCC and R1–R6, then lead ID and optional partner ID. The two large venues allow five groups apiece. Only Wednesday and Thursday allow visiting hosts. Review the draft before saving.</p>
  <label>Schedule rows<textarea data-plan-rows rows="5" maxlength="160000" style="width:100%" placeholder="Day   Venue   Lead   Partner"></textarea></label>
  <button type="button" class="btn outline" data-action="paste-schedule">Open as new proposal</button><p data-paste-status role="status"></p></details><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
@@ -387,6 +388,11 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    return;
   }
   if(action==='rail-overview'){focusRail();return;}
+  if(action==='print-rail'){
+   if(!data.ready)throw Error(waiting);
+   if(!picks(plan).length)throw Error('Select a station before printing.');
+   printSchedule(root.ownerDocument,report,dateLabel,data,{railOnly:true});return;
+  }
   if(action==='retry-routes'){el.disabled=true;try{await retryRoutes();}finally{el.disabled=false;}return;}
   if(action==='apply-stop'){
    const form=el.closest('[data-stop]'),index=Number(form.dataset.stop);
@@ -430,7 +436,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   if(action==='cancel-confirm'){pendingLoad=null;deleteId='';$('[data-hp-confirm]').replaceChildren();return;}
   if(action==='save-device'){drafts.checkpoint(plan);if(!active)dirty=false;remember();controls();say('Device checkpoint saved.');return;}
   if(action==='json'){await exportJson(cleanHostingPlan(plan));return;}
-  if(action==='excel'||action==='schedule-xlsx'){if(!data.ready)throw Error('Wait for current location data.');await exportExcel(plan,data);return;}
+  if(['excel','schedule-xlsx','full-xlsx'].includes(action)){if(!data.ready)throw Error('Wait for current location data.');await exportExcel(plan,action!=='schedule-xlsx',el);return;}
   if(action==='load-device'||action==='load-shared'||action==='import'){
    let next;if(action==='load-device'){const saved=drafts.readCheckpoint();if(!saved)throw Error('No manual checkpoint has been saved on this device.');next={plan:saved,ref:null};}
    if(action==='load-shared'){const saved=records.find(r=>r.id===el.dataset.id);if(!saved||!canRead)return;next={plan:saved.plan,ref:{id:saved.id,revision:saved.revision}};}

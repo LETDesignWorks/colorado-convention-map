@@ -1,5 +1,6 @@
+import {simpleScheduleSheet} from './simple-schedule.mjs';
 import {suggestions,backupMarkup} from './meeting-spots.mjs';
-import {locationUse,useTag,renderUse} from './location-use.mjs';
+import {locationUse,useTag,renderUse} from './location-use.mjs?v=rail-parking-1217a';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
 import {publisherLabel,roleLabel} from './publisher-planning.mjs';
 import {mountTravelAreas} from './travel-areas-ui.mjs?v=replan-20261130-1';
@@ -9,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=days-1217d';
+import {initHostingPlanner} from './hosting-app.mjs?v=rail-parking-1217a';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -35,11 +36,11 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=use-20261217a';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=rail-parking-1217a';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=days-1217d';
-import {printSchedule} from './rail-ui.mjs?v=days-1217d';
-import {workbookBytes} from './excel-export.mjs?v=use-20261217a';
+import {openPrintPreview} from './meeting-print.mjs?v=rail-parking-1217a';
+import {printSchedule} from './rail-ui.mjs?v=rail-parking-1217a';
+import {workbookBytes} from './excel-export.mjs?v=rail-parking-1217a';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
 import {createServiceDaysEditor} from './service-days-ui.mjs';
@@ -66,7 +67,7 @@ import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, sugge
 import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=spots-1217b';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
-import {downloadAssignmentWorkbook} from './excel-export.mjs?v=use-20261217a';
+import {downloadAssignmentWorkbook} from './excel-export.mjs?v=rail-parking-1217a';
 import {centerRoutes,withBand} from './center-drives.mjs';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
@@ -1282,7 +1283,7 @@ useRoot.addEventListener('click',event=>{
  }else if(btn.hasAttribute('data-use-print')){
   const data=hostingData();
   printSchedule(document,hostingReport(viewPlan,data),dateLabel,data,{useOnly:true});
- }else if(btn.hasAttribute('data-use-excel'))document.getElementById('scheduleExcel').click();
+ }else if(btn.hasAttribute('data-use-excel'))exportSchedule(viewPlan,true,btn);
 });
 document.getElementById('schedulePrint').addEventListener('click',()=>{
  if(!publicReady)return toast('Wait for meeting points and hall pins to load.',true);
@@ -1297,13 +1298,30 @@ document.getElementById('locationMaps').addEventListener('click',()=>{
   else openPrintPreview(document,currentAssignmentReport(),data,dateLabel,null,options);
  }catch(error){toast(error.message,true);}
 });
-document.getElementById('scheduleExcel').addEventListener('click',()=>{
- if(!viewPlan)return;
- const bytes=workbookBytes(hostingSheets(viewPlan,hostingData()));
- const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
- a.download='Denver_2027_Meeting_Schedule.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-});
+async function exportSchedule(plan,full,button){
+ if(!plan)return;
+ if(!publicReady)return toast('Wait for meeting points and hall pins to load.',true);
+ const title=button.textContent;
+ button.disabled=true;button.textContent='Preparing Excel…';
+ try{
+  const snapshot=structuredClone(plan);
+  const data=hostingData();
+  if(!full){
+   // Join the existing route queue before exporting, even immediately after sign-in.
+   await cccRoutes.ensure(data.congregations.map(c=>c.home));
+   if(!publicReady||!canView('assignments'))throw Error('Reload the schedule and try again.');
+   for(const c of data.congregations)c.centerDrive=cccRoutes.label(c.home);
+  }
+  const sheets=full?hostingSheets(snapshot,data):[simpleScheduleSheet(hostingReport(snapshot,data))];
+  const bytes=workbookBytes(sheets),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download=full?'Denver-2027-Daily-Field-Service-Hosting.xlsx':'Denver_2027_Meeting_Schedule.xlsx';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  if(!full)toast('Schedule ready. Each group counts once. The 70-delegate estimate uses 140 eligible publishers. Confirm turnout and location limits.');
+ }catch(error){toast('Excel export failed. '+error.message,true);}
+ finally{button.textContent=title;button.disabled=false;}
+}
+document.getElementById('scheduleExcel').addEventListener('click',event=>exportSchedule(viewPlan,false,event.currentTarget));
 parkingUi=mountNearbyParking({root:document.getElementById('nearbyParking'),map,toggle:document.getElementById('showNearbyParking')});
 const pairPanel=document.getElementById('pairSpotlight');
 pairPanel.addEventListener('click',e=>{if(e.target.closest('[data-end-pair]'))exitSelection();});
@@ -1330,7 +1348,7 @@ try {
   auth = getAuth(app);
   db = getFirestore(app);
   await setPersistence(auth, browserLocalPersistence);
-  hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,onRosterChange:follow=>rosterUi?.refresh(follow),onPicks:updateRailPicks,focusRail,retryRoutes:()=>refreshRoutes(true),prepareRoutes:async()=>{await refreshRoutes();return c=>({...c,name:withBand(withDrive(c))});},showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
+  hostingPlanner=initHostingPlanner({root:document.getElementById('dailyHosting'),auth,db,getData:hostingData,exportSchedule,onRosterChange:follow=>rosterUi?.refresh(follow),onPicks:updateRailPicks,focusRail,retryRoutes:()=>refreshRoutes(true),prepareRoutes:async()=>{await refreshRoutes();return c=>({...c,name:withBand(withDrive(c))});},showMeeting:id=>{selectMeetingPoint(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});},showCongregation:id=>{locationUi?.select(id,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
   // This record type has no delegated access section in Firestore. The public
   // halls feed, local drafts and hosting reports never receive private fields.
   const privateRef=doc(db,'reviews','private-congregation-directory-v1');

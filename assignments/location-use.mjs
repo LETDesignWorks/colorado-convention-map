@@ -116,7 +116,7 @@ export function renderUse(root,use){
   const date=root.querySelector('[data-use-date]')?.value||'';
   root.innerHTML='<header><div><span class="eyebrow">DAILY HOSTING · '+esc(use.name)+'</span>'+
    '<h2>Meeting location use</h2></div><div class="use-actions"><button type="button" class="btn outline" data-use-print>Print location use / PDF</button>'+
-   '<button type="button" class="btn outline" data-use-excel>Schedule Excel</button></div></header>'+
+   '<button type="button" class="btn outline" data-use-excel>Full planning workbook</button></div></header>'+
    '<div class="use-summary"><strong class="use-tag use-unused">'+use.unused+' unused</strong><strong class="use-tag use-partial">'+
    use.partial+' used some days</strong><strong class="use-tag use-full">'+use.full+' used all '+use.dates.length+' days</strong></div>'+
    '<p>'+guide+' Select a location to see its groups on the map.</p>'+

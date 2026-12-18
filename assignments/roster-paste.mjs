@@ -1,6 +1,6 @@
 import {picks} from './rail-picks.mjs';
 import {knownPublishers} from './publisher-planning.mjs';
-import {cleanHostingPlan,hostingReport,isApprovedMeeting} from './hosting-model.mjs?v=rail-20261216c';
+import {cleanHostingPlan,hostingReport,isApprovedMeeting} from './hosting-model.mjs?v=rail-parking-1217a';
 
 // Prepare an independent proposal from four spreadsheet columns. Never write to
 // the source plan or infer visitor availability or meeting-site approval.

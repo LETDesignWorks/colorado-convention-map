@@ -1,3 +1,4 @@
+import {mapSearch} from './rail-parking.mjs';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
 import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs?v=use-20261217a';
 
@@ -146,18 +147,40 @@ export function mapPage(sheet,atlas,index,total,street=''){
  <strong>${gapSummary(atlas.summary)} · Full roster</strong></div></section>`;
 }
 
+// Keep station numbers consistent across pages. Very long custom addresses
+// get additional room, and every page carries the full selected-station map.
+function railGroups(items){
+ const pages=[];
+ let weight=0;
+ for(const [index,item] of items.entries()){
+  const {spot,parking,days,name}=item;
+  const lines=Math.ceil((name.length+days.length)/48)+Math.ceil((spot.place.length+spot.address.length)/68)+Math.ceil(parking.label.length/70);
+  const cost=1+Math.max(0,lines-3)*0.4;
+  if(!pages.length||weight+cost>6.01){pages.push([]);weight=0;}
+  pages.at(-1).push({item,index});weight+=cost;
+ }
+ return pages;
+}
+function railRow({item,index}){
+ const {spot,parking,days,name}=item;
+ const link=(url,label)=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a>';
+ const lot=parking.search?esc(parking.label)+' · '+link(parking.url,'Find nearby parking'):link(parking.url,parking.label);
+ return `<article class="rail-entry">
+ <h2><span class="rail-num">${index+1}</span><span>${esc(name)}</span><span class="rail-dates">${esc(days)}</span></h2>
+ <div class="rail-line"><b>Meet</b><span><strong>${esc(spot.place)}</strong> · ${link(mapSearch(spot.address),spot.address)}</span></div>
+ <div class="rail-line rail-lot"><b>Parking</b><span>${lot}${parking.warning?'<strong class="rail-caution">'+esc(parking.warning)+'</strong>':''}</span></div>
+ </article>`;
+}
 export function railPage(sheet,atlas,street=''){
- const items=sheet.items;
- const rows=items.map((x,i)=>{
-  const top=i*Math.min(80,500/items.length);
-  return numberPin(15,top+16,i+1,'#1657ab')+
-    text(38,top+18,x.name,15,ink,'font-weight="bold"')+
-    text(38,top+36,x.spot.place+' · '+x.days,13,'#124b70')+
-    text(38,top+52,x.spot.address,12,'#405f72')+
-    line(0,top+61,475,top+61,'#d5e2e7');
- }).join('');
- return '<section class="atlas-sheet"><div class="map-kicker">Denver 2027 · Field service</div><h1>Selected rail stations</h1>'+
- '<p>Numbers mark station pins. Check access and the walk to each gathering spot.</p>'+
- '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 995 518" style="width:100%;display:block;font-family:Arial,sans-serif" role="img" aria-label="Rail stations and proposed gathering places">'+
- geography(sheet,atlas.references,street)+'<g transform="translate(520 0)">'+rows+'</g></svg></section>';
+ const pages=railGroups(sheet.items);
+ const map=geography(sheet,atlas.references,street);
+ return pages.map((page,i)=>`<section class="atlas-sheet rail-sheet">
+ <div class="map-kicker">Denver 2027 · Field service${pages.length>1?' · '+(i+1)+' / '+pages.length:''}</div>
+ <h1>Selected rail stations</h1>
+ <p>Numbers mark stations. Select a meeting address or parking location to open Google Maps.</p>
+ <div class="rail-layout">
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 502" style="width:100%;display:block;font-family:Arial,sans-serif" role="img" aria-label="Numbered rail stations">${map}</svg>
+ <div class="rail-key">${page.map(railRow).join('')}</div></div>
+ <div class="atlas-foot"><strong>Suggested locations only.</strong> Confirm the walking route, group permission, parking rules, fees and time limits before service. No spaces are reserved.</div>
+ </section>`).join('');
 }

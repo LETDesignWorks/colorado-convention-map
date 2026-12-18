@@ -48,7 +48,8 @@ export function cleanPicks(list) {
     const place = String(item.place ?? '').trim().slice(0,100);
     const address = String(item.address ?? '').trim().slice(0,150);
     if (!place || !address) throw Error('Enter a meeting spot and its address or cross streets.');
-    return {id,place,address,note:String(item.note ?? '').trim().slice(0,180)};
+    const parking = String(item.parking ?? '').trim().slice(0,150);
+    return {id,place,address,note:String(item.note ?? '').trim().slice(0,180),...(parking?{parking}:{})};
   });
 }
 export const picks = plan => plan.railStops ?? railDefaults;

@@ -1,7 +1,7 @@
 import {locationUse,locationUseSheet} from './location-use.mjs';
 import {capacityIndex,capacityCell,capacitySheets,capacityGuide} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {withBand} from './center-drives.mjs';
-import {cleanPicks,groupLimit,railSheet,railPick} from './rail-picks.mjs';
+import {cleanPicks,groupLimit,railSheet,railPick} from './rail-picks.mjs?v=rail-parking-1217a';
 import {groupStaffing, slotMembers} from './hosting-staff.mjs';
 import {distanceMiles,validPoint} from './location-model.mjs';
 export const HOSTING_TYPE='congregation-hosting-plan';

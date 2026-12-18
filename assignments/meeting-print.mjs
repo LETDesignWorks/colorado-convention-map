@@ -1,6 +1,9 @@
+import {railParking} from './rail-parking.mjs';
+import {validParkingPoint} from './parking-model.mjs';
+import {serviceDay} from './schedule-labels.mjs';
 import {usagePages,usePrintStyles} from './location-use.mjs';
 import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=use-20261217a';
-import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=days-1217d';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=rail-parking-1217a';
 import {picks} from './rail-picks.mjs';
 
 // Request a map extent only. No names, addresses, group data or dates are sent.
@@ -30,9 +33,9 @@ export function railOverview(stops,locations,atlas,day=''){
  const items=stops.map(spot=>{
   const station=locations.find(p=>String(p.id)===spot.id),site=atlas.sites.find(s=>s.id===spot.id);
   const dates=[...new Set((site?.entries||[]).map(e=>e.date).filter(d=>d&&(!day||day===d)))];
-  const days=dates.length?dates.map(d=>Number(d.slice(5,7))+'/'+Number(d.slice(8))).join(', '):'No meeting';
-  const from=station&&Number.isFinite(+station.lat)&&Number.isFinite(+station.lng)?{lat:+station.lat,lng:+station.lng}:null;
-  return {spot,days,name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};
+  const days=dates.length?dates.sort().map(d=>{const {weekday,monthDay}=serviceDay(d);return weekday.slice(0,3)+' '+monthDay;}).join(', '):'No meeting';
+  const from=validParkingPoint(station)?{lat:+station.lat,lng:+station.lng}:null;
+  return {spot,days,parking:railParking(spot,station),name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};
  });
  return {rail:true,site:{pin:null},items};
 }
@@ -50,6 +53,17 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 .atlas-foot{padding-top:6pt;border-top:1pt solid #b0c5d4;font-size:8.6pt;line-height:1.5;color:#385369}
 .cap-flag{display:block;width:max-content;max-width:100%;margin:2pt 0;padding:1pt 3pt;color:#07543d;background:#dff6e8;border:1pt solid currentColor;border-radius:3pt;font-size:9pt}
 .cap-at{color:#764006;background:#fff3d9}.cap-guide{font-size:9pt;color:#164761}
+.rail-layout{display:grid;grid-template-columns:43% minmax(0,1fr);gap:14pt;align-items:start;margin:5pt 0 8pt}
+.rail-sheet .map-kicker{color:#245784;font-weight:bold;font-size:9pt}
+.rail-sheet p{font-size:9.5pt;color:#375770}
+.rail-entry{padding:5pt 0 6pt;border-top:1px solid #b7cddc;break-inside:avoid;overflow-wrap:anywhere;line-height:1.24;font-size:9.6pt}
+.rail-entry h2{margin:0 0 3pt;font-size:11pt;display:flex;align-items:center;gap:6pt}
+.rail-num{display:inline-grid;place-items:center;flex:none;width:17pt;height:17pt;border-radius:50%;color:white;background:#1657ab;font-size:10pt}
+.rail-dates{font-size:9pt;margin-left:auto;text-align:right;color:#194f80;max-width:55%}
+.rail-line{display:grid;grid-template-columns:42pt minmax(0,1fr);align-items:baseline}
+.rail-line b{font-size:9pt;color:#09634f}.rail-line a{color:#133e67;text-underline-offset:1.5pt;text-decoration-color:#8ba6bc}
+.rail-lot{margin-top:2pt}.rail-lot b{color:#295584}.rail-caution{display:block;color:#8a410f;font-size:9pt}
+@media screen and (max-width:820px){.rail-layout{grid-template-columns:1fr}.rail-layout>svg{max-width:440px;margin:auto}}
 .service-schedule thead{display:table-header-group}
 .service-schedule th{background:#dbeaf1;color:#173c56;vertical-align:middle}
 .service-schedule th:nth-child(4),.assigned-delegates{text-align:center}
@@ -145,7 +159,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    retry.hidden=!missing.some(e=>e.key);
    render();
    note=sheets.length+' map '+(sheets.length===1?'sheet':'sheets')+' · '+(missing.length?missing.length+' drives need a route or pin check.':'Drives are from home halls to meeting pins.');
-   if(rail)note=stops.length+' selected stations · Check gathering spots before service.';
+   if(rail)note=stops.length+' selected stations · Suggested meeting spots and parking.';
    const fallback=roads?sheets.filter(s=>!backgrounds.has(streetUrl(s))).length:0;
    if(fallback)note+=' Road background unavailable on '+fallback+' sheet(s). Showing simple pins.';
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
