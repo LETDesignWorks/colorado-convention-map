@@ -1,17 +1,18 @@
+import {placeRailPins} from './rail-pin-picker.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 import {railMoves,moveMeetings} from './meeting-spots.mjs';
 import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
-import {pasteSchedule} from './roster-paste.mjs?v=rail-parking-1217a';
-import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs?v=rail-parking-1217a';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=rail-label-1217b';
+import {pasteSchedule} from './roster-paste.mjs?v=field-service-1217c';
+import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs?v=field-service-1217c';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=field-service-1217c';
 import {withBand} from './center-drives.mjs';
-import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
-import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
-import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=rail-label-1217b';
+import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs?v=field-service-1217c';
+import {slotMembers, supportRestriction, otherGroupUses, canPairPending, pairPending} from './hosting-staff.mjs?v=field-service-1217c';
+import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=field-service-1217c';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import {hostingDraftStore} from './hosting-drafts.mjs?v=rail-parking-1217a';
+import {hostingDraftStore} from './hosting-drafts.mjs?v=field-service-1217c';
 const uid=()=>crypto.randomUUID();
 export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=650,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{},onPicks=()=>{},onRosterChange=()=>{},focusRail=()=>{},retryRoutes=()=>{}}={}){
  let plan=defaultHostingPlan(),data={congregations:[],locations:[],centers:[],assignments:[],ready:false},selectedDay=SERVICE_DATES[0],profileId='',preview=null,report=null,active=null,records=[],canRead=false,canWrite=false,fresh=false,supported=false,busy=false,generation=0,deleteId='',dirty=false;
@@ -207,11 +208,20 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   const confirmDate=$('[data-support-date]'),needsDate=c && !report.profiles.get(c.id).available.includes(selectedDay);
   confirmDate.closest('label').hidden=!needsDate;
   const count=$('[data-support-count]').valueAsNumber;
+  const pending=canPairPending(report,report.rows.find(r=>r.id===staffingId),c)&&!$('[data-support-count]').value;
+  $('[data-action="pending-support"]').hidden=!pending;
   $('[data-action="add-support"]').disabled=!data.ready || !c || !Number.isInteger(count) || count<1 || count>100000 || (needsDate && !confirmDate.checked);
-  $('[data-support-note]').textContent=c?.planningRole==='volunteer-only'?'These volunteers count toward the field ministry target only.':'';
+  $('[data-support-note]').textContent=c?.planningRole==='volunteer-only'?'These volunteers count toward the field ministry target only.':pending?'Pair now without confirming the date or adding to the publisher count.':'';
  }
  root.addEventListener('input',event=>{
   const el=event.target;
+  if(el.matches('[data-pick="place"],[data-pick="address"],[data-pick="parking"]')){
+   const form=el.closest('[data-stop]');
+   if(el.dataset.pick!=='parking')form.querySelector('[data-pick="meetingPin"]').value='';
+   form.querySelector('[data-pick="parkingPin"]').value='';
+   form.querySelector('[role="status"]').textContent='Use Place map pins to locate custom spots for the PDF.';
+   return;
+  }
   if(el.matches('[data-support-count]')){supportSelection();return;}
   if(busy||!el.matches('[data-lead-count],[data-staff-count]'))return;
   const isLead=el.hasAttribute('data-lead-count');
@@ -221,7 +231,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   const updated=structuredClone(plan),slot=updated.slots.find(s=>s.id===staffingId);
   if(!slot)return;
   if(isLead)slot.leadPublishers=el.value===''?null:el.valueAsNumber;
-  else slot.support.find(h=>h.id===el.dataset.staffCount).publishers=el.valueAsNumber;
+  else {const helper=slot.support.find(h=>h.id===el.dataset.staffCount);helper.publishers=el.valueAsNumber;delete helper.pending;}
   plan=cleanHostingPlan(updated);markEdited();report=hostingReport(plan,data);renderDay(false);
   $('[data-staff-summary]').textContent=staffingSummary(report.rows.find(r=>r.id===staffingId).staffing);controls();
  });
@@ -355,6 +365,12 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   if(action==='remove-support'){
    change(p=>{const s=p.slots.find(s=>s.id===staffingId);s.support=s.support.filter(h=>h.id!==el.dataset.id);});return;
   }
+  if(action==='pending-support'){
+   if(!data.ready)throw Error(waiting);
+   const id=$('[data-support-choice]').value,c=data.congregations.find(c=>c.id===id);
+   change(next=>pairPending(next,report,staffingId,c));
+   $('[data-support-note]').textContent=c.name+' paired. Confirm availability and turnout before counting publishers.';return;
+  }
   if(action==='add-support'){
    if(!data.ready)throw Error('Wait for current congregation data.');
    const row=report.rows.find(r=>r.id===staffingId),id=$('[data-support-choice]').value,c=data.congregations.find(c=>c.id===id),profile=report.profiles.get(id);
@@ -394,6 +410,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    printSchedule(root.ownerDocument,report,dateLabel,data,{railOnly:true});return;
   }
   if(action==='retry-routes'){el.disabled=true;try{await retryRoutes();}finally{el.disabled=false;}return;}
+  if(action==='rail-pins'){placeRailPins(el.closest('[data-stop]'),data.locations);return;}
   if(action==='apply-stop'){
    const form=el.closest('[data-stop]'),index=Number(form.dataset.stop);
    const item=Object.fromEntries([...form.querySelectorAll('[data-pick]')].map(input=>[input.dataset.pick,input.value]));

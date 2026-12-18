@@ -1,9 +1,10 @@
+import {jointTravel,trip} from './group-travel.mjs';
 import {railPrintLabel} from './location-use.mjs?v=rail-label-1217b';
 import {isRailStation} from './parking-model.mjs';
-import {railParking} from './rail-parking.mjs';
+import {railParking} from './rail-parking.mjs?v=field-service-1217c';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-label-1217b';
-import {picks,railPick,proposedPool,routeLink} from './rail-picks.mjs?v=rail-parking-1217a';
+import {openPrintPreview} from './meeting-print.mjs?v=field-service-1217c';
+import {picks,railPick,proposedPool,routeLink} from './rail-picks.mjs?v=field-service-1217c';
 import {distanceMiles} from './location-model.mjs';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,7 +43,7 @@ export function railCards(plan,data){
    const parking=lot.search?esc(lot.label)+' · <a href="'+esc(lot.url)+'" target="_blank" rel="noopener noreferrer">Find parking</a>':
      '<a href="'+esc(lot.url)+'" target="_blank" rel="noopener noreferrer">'+esc(lot.label)+'</a>';
    return `<article><h4>★ ${i+1} · ${esc(p.name)}</h4><span>${center?distanceMiles(center,p).toFixed(1)+' mi from convention center · ':''}${count} group${count===1?'':'s'} · ${p.busStatus==='approved'?'Station approved':'Review station'}</span>
-   <p><b>Meet at ${esc(x.place)}</b><br>${esc(x.address)}</p>
+   <p><b>Suggested field service meeting location</b><br>${esc(x.place)} · ${esc(x.address)}</p>
    <p><b>Suggested parking</b><br>${parking}${lot.warning?'<br><strong>'+esc(lot.warning)+'</strong>':''}</p><p>${esc(x.note)}</p>
    <button type="button" class="text-button" data-action="map" data-id="${esc(x.id)}">Show station</button> · <a href="${esc(routeLink(p,x))}" target="_blank" rel="noopener">Walking directions</a>
    <details data-stop="${i}"><summary>Change station, meeting spot or parking</summary>
@@ -52,6 +53,8 @@ export function railCards(plan,data){
    <label>Meeting spot<input data-pick="place" maxlength="100" value="${esc(x.place)}"></label>
    <label>Address or cross streets<input data-pick="address" maxlength="150" value="${esc(x.address)}"></label>
    <label>Parking lot and address (optional)<input data-pick="parking" maxlength="150" placeholder="Leave blank for automatic suggestions" value="${esc(x.parking)}"></label>
+   <input type="hidden" data-pick="meetingPin" value="${esc(x.meetingPin)}"><input type="hidden" data-pick="parkingPin" value="${esc(x.parkingPin)}">
+   <button type="button" data-action="rail-pins" class="btn outline">Place map pins</button>
    <label>Site check<input data-pick="note" maxlength="180" value="${esc(x.note)}"></label>
    <button type="button" data-action="apply-stop" class="btn primary">Update spot${count?' for '+count+(count===1?' group':' groups'):''}</button>
    <p role="status"></p></details></article>`;
@@ -63,7 +66,8 @@ export function printSchedule(doc,report,label,data,options){
 
 function printMember(person,fallback,weekday,support=false){
  const name=esc(person?.name||fallback);
- const drive=person?.centerDrive?'<small>'+esc(person.centerDrive)+' from CCC</small>':'';
+ const travel=trip(person);
+ const drive='<small>'+esc(travel.label+(travel.minutes?' · '+travel.minutes:'')+' from CCC')+(person?.pending?' · <strong>Turnout pending</strong>':'')+'</small>';
  return '<div class="schedule-member">'+(support?'+ '+name:'<strong>'+name+'</strong>')+
    (person?.reserve?' (backup)':'')+' <span class="service-weekday">'+weekday+'</span>'+drive+'</div>';
 }
@@ -81,7 +85,9 @@ export function schedulePages(report,label,day,site,summary,mode='schedule'){
    if(!match(r))return "";
    const x=railPick(report.plan,r.meetingPointId),usage=report.use?.byId.get(r.meetingPointId);
    const rail=x||isRailStation(r.point);
+   const team=jointTravel(r);
+   const together=team.title?'<div class="joint-travel"><strong>'+esc(team.title)+'</strong><span>'+esc(team.summary)+'</span></div>':'';
    const {weekday}=serviceDay(d.date);
-   return `<tr><td>${i+1}</td><td>${esc(r.point?.name||r.meetingPointId)}${rail?railPrintLabel:''}${x?' · '+esc(x.place):''}<small>${esc(x?.address||r.point?.address)}</small>${usage?.missing.length?'<small class="use-flag">Location used '+usage.used+' of '+report.use.dates.length+' days</small>':''}</td><td>${printMember(r.congregation,r.congregationId,weekday)}${r.staffing.helpers.map(h=>printMember(h,h.id,weekday,true)).join('')}</td><td class="assigned-delegates">${r.delegates}</td><td>${r.capacity?.publishers??proposedPool(r)}${printCapacity(r.capacity)}</td></tr>`;
+   return `<tr><td>${i+1}</td><td>${esc(r.point?.name||r.meetingPointId)}${rail?railPrintLabel:''}${x?' · '+esc(x.place):''}<small>${esc(x?.address||r.point?.address)}</small>${usage?.missing.length?'<small class="use-flag">Location used '+usage.used+' of '+report.use.dates.length+' days</small>':''}</td><td>${together}${printMember(r.congregation,r.congregationId,weekday)}${r.staffing.helpers.map(h=>printMember(h,h.id,weekday,true)).join('')}</td><td class="assigned-delegates">${r.delegates}</td><td>${r.capacity?.publishers??proposedPool(r)}${printCapacity(r.capacity)}</td></tr>`;
  }).join('')}</tbody></table><p>CCC drive bands use estimated road time from the Colorado Convention Center. Publisher counts include only the lead congregation and invited support for each group. Confirm permission and walking access at rail stations.</p></section>`).join('');
 }

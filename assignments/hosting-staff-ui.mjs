@@ -1,5 +1,5 @@
 import {knownPublishers} from './publisher-planning.mjs';
-import {slotMembers, supportRestriction} from './hosting-staff.mjs';
+import {slotMembers, supportRestriction} from './hosting-staff.mjs?v=field-service-1217c';
 
 export function staffingSummary(staff) {
   const ministry = staff.ministryGap ? staff.ministryGap + ' more needed for ministry' : 'Ministry target met';
@@ -21,7 +21,7 @@ export function staffingPanel(row, plan, data, profiles, esc) {
   const reserve = options['volunteer-only'];
   const helper = h => '<li class="' + (h.reserve ? 'hp-reserve' : '') + '"><div><strong>' + esc(h.name) + '</strong>' +
     (h.reserve ? ' · Volunteer-only ministry backup' : ' · Supporting congregation') + (h.issue ? '<p>' + esc(h.issue) + ' Its publishers are excluded from coverage.</p>' : '') +
-    '</div><label>Expected publishers<input type="number" min="0" max="100000" step="1" data-staff-count="' + esc(h.id) + '" aria-label="Expected publishers from ' + esc(h.name) + '" value="' + h.publishers + '"></label>' +
+    '</div><label>Expected publishers<input type="number" min="0" max="100000" step="1" data-staff-count="' + esc(h.id) + '" aria-label="Expected publishers from ' + esc(h.name) + '" value="' + (h.pending?'':h.publishers) + '" placeholder="Pending"></label>' +
     '<button type="button" class="text-button" data-action="remove-support" data-id="' + esc(h.id) + '">Remove</button></li>';
   const lead = row.congregation, estimate = lead && lead.planningRole !== 'unlisted' && knownPublishers(lead) ? lead.publishers : null;
   return '<div class="hp-staff-editor"><div class="hp-staff-heading"><h4 tabindex="-1">Publishers for ' + esc(lead?.name || row.congregationId) + '</h4><button type="button" class="text-button" data-action="close-staff">Close</button></div>' +
@@ -35,5 +35,6 @@ export function staffingPanel(row, plan, data, profiles, esc) {
     '<optgroup label="Invited congregations">' + options.invited.join('') + '</optgroup><optgroup label="Volunteer-only ministry backup">' + reserve.join('') + '</optgroup></select></label>' +
     '<label>Publishers coming to help<input type="number" min="1" max="100000" step="1" data-support-count></label></div>' +
     '<label class="hp-support-date" hidden><input type="checkbox" data-support-date> I confirmed this congregation is available in Denver on this service date.</label>' +
-    '<button type="button" class="btn primary" data-action="add-support" disabled>Add to this group</button><p data-support-note role="status"></p></div>';
+    '<button type="button" class="btn primary" data-action="add-support" disabled>Add to this group</button>' +
+    '<button type="button" class="btn outline" data-action="pending-support" hidden>Pair with turnout pending</button><p data-support-note role="status"></p></div>';
 }

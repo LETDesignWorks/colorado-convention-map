@@ -1,4 +1,4 @@
-import {simpleScheduleSheet} from './simple-schedule.mjs';
+import {simpleScheduleSheet} from './simple-schedule.mjs?v=field-service-1217c';
 import {suggestions,backupMarkup} from './meeting-spots.mjs';
 import {locationUse,useTag,renderUse} from './location-use.mjs?v=rail-label-1217b';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
@@ -10,8 +10,8 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=rail-label-1217b';
-import {railDefaults} from './rail-picks.mjs';
+import {initHostingPlanner} from './hosting-app.mjs?v=field-service-1217c';
+import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
   if(JSON.stringify(next)===JSON.stringify(railPicks))return;
@@ -36,11 +36,11 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=rail-label-1217b';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=field-service-1217c';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-label-1217b';
-import {printSchedule} from './rail-ui.mjs?v=rail-label-1217b';
-import {workbookBytes} from './excel-export.mjs?v=rail-parking-1217a';
+import {openPrintPreview} from './meeting-print.mjs?v=field-service-1217c';
+import {printSchedule} from './rail-ui.mjs?v=field-service-1217c';
+import {workbookBytes} from './excel-export.mjs?v=field-service-1217c';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
 import {createServiceDaysEditor} from './service-days-ui.mjs';
@@ -67,7 +67,7 @@ import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, sugge
 import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=spots-1217b';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
-import {downloadAssignmentWorkbook} from './excel-export.mjs?v=rail-parking-1217a';
+import {downloadAssignmentWorkbook} from './excel-export.mjs?v=field-service-1217c';
 import {centerRoutes,withBand} from './center-drives.mjs';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';

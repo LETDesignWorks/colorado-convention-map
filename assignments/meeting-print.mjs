@@ -1,28 +1,31 @@
-import {railParking} from './rail-parking.mjs';
+import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs';
+import {railParking,railPoints} from './rail-parking.mjs?v=field-service-1217c';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 import {usagePages,usePrintStyles} from './location-use.mjs?v=rail-label-1217b';
 import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=use-20261217a';
-import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=rail-parking-1217a';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=field-service-1217c';
 import {picks} from './rail-picks.mjs';
 
 // Request a map extent only. No names, addresses, group data or dates are sent.
 async function streetBackgrounds(sheets,signal){
- const ready=new Map(),queue=[...new Set(sheets.map(streetUrl).filter(Boolean))];
+ const ready=new Map(),queue=[...new Set(sheets.map(s=>streetUrl(s)).filter(Boolean))];
+ const roads=new Map(sheets.filter(s=>s.detail).map(s=>[streetUrl(s),streetUrl(s,true)]));
  const limit=Date.now()+15000;
  async function load(){
   while(queue.length&&!signal.aborted&&Date.now()<limit){
    const url=queue.shift(),img=new Image();
    img.referrerPolicy='no-referrer';
-   const loaded=await new Promise(resolve=>{
+   const request=src=>new Promise(resolve=>{
     const end=ok=>{clearTimeout(timer);signal.removeEventListener('abort',cancel);img.onload=img.onerror=null;resolve(ok);};
     const cancel=()=>{img.removeAttribute('src');end(false);};
     const timer=setTimeout(cancel,Math.min(7000,limit-Date.now()));
     signal.addEventListener('abort',cancel,{once:true});
     img.onload=()=>end(img.naturalWidth===750&&img.naturalHeight===693);
-    img.onerror=()=>end(false);img.src=url;
+    img.onerror=()=>end(false);img.src=src;
    });
-   if(loaded)ready.set(url,img);
+   const loaded=await request(url);
+   if(loaded||(!signal.aborted&&Date.now()<limit&&roads.has(url)&&await request(roads.get(url))))ready.set(url,img);
   }
  }
  await Promise.all(Array.from({length:5},load));
@@ -35,12 +38,12 @@ export function railOverview(stops,locations,atlas,day=''){
   const dates=[...new Set((site?.entries||[]).map(e=>e.date).filter(d=>d&&(!day||day===d)))];
   const days=dates.length?dates.sort().map(d=>{const {weekday,monthDay}=serviceDay(d);return weekday.slice(0,3)+' '+monthDay;}).join(', '):'No meeting';
   const from=validParkingPoint(station)?{lat:+station.lat,lng:+station.lng}:null;
-  return {spot,days,parking:railParking(spot,station),name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};
+  return {spot,days,stationAddress:station?.address||'',points:railPoints(spot,station),parking:railParking(spot,station),name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};
  });
  return {rail:true,site:{pin:null},items};
 }
 
-export const printStyles=gapStyles+usePrintStyles+`
+export const printStyles=gapStyles+usePrintStyles+closeStyles+`
 @page{size:letter landscape;margin:.4in}
 *{box-sizing:border-box}
 body{font:10pt/1.3 Arial,sans-serif;color:#153652;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -70,6 +73,7 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 .assigned-delegates{font-size:11pt;font-weight:bold;font-variant-numeric:tabular-nums}
 .service-schedule .capacity-key{background:#f0f7f5;color:#234953;font-size:8.8pt;line-height:1.32}
 .capacity-key strong,.atlas-foot .capacity-key strong{color:#07543d}
+.joint-travel{display:flex;flex-wrap:wrap;gap:1pt 6pt;padding:3pt 4pt;margin:0 0 3pt;border-left:2pt solid #126157;background:#eef7f5;color:#134f4b;font-size:8.6pt}
 .schedule-member{font-size:9.5pt;line-height:1.24}
 .schedule-member+.schedule-member{margin-top:3pt}
 .schedule-member small{font-size:8.5pt}
@@ -96,6 +100,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  ${(manual?[]:report.days.filter(d=>d.rows.length)).map(d=>option(d.date,label(d.date))).join('')}</select></label>
  <label>Meeting location<select data-site><option value="">All meeting locations</option>${sites.map(s=>option(s.id,s.name)).join('')}</select></label>
  <label data-style-label>Map style<select data-style><option value="street">Roads &amp; places</option><option value="simple">Simple pins</option></select></label>
+ <label data-details-label hidden><input type="checkbox" data-closeups checked> Include station close-ups</label>
  <button type="button" data-print class="btn primary">Print / Save PDF</button></div>
  <div class="mp-info"><strong>${gapSummary(summary)}</strong><span data-message role="status"></span>
  <button type="button" data-retry class="text-button" hidden>Retry drive times</button></div>
@@ -120,6 +125,8 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
   get('[data-style-label]').hidden=!includeMaps;
   where.disabled=when.disabled=onlyGaps||kind==='use';retry.hidden=true;print.disabled=true;
   if(rail)where.disabled=true;
+  get('[data-details-label]').hidden=!rail;
+  get('[data-style] option[value="street"]').textContent=rail&&get('[data-closeups]').checked?'Roads & aerial close-ups':'Roads & places';
   if(kind==='use'){
    const html=usagePages(report.use);
    show(html||'<section>No locations to review.</section>');
@@ -127,6 +134,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    print.disabled=!html;return;
   }
   const sheets=rail?[railOverview(stops,data.locations,atlas,when.value)]:mapSheets(atlas,where.value,when.value);
+  if(rail&&get('[data-closeups]').checked)sheets.push(...railDetails(sheets[0]));
   const list=!rail&&(summary.count||onlyGaps)?gapPages(summary,manual):'';
   if(!onlyGaps&&!sheets.length){
    const note='No assignments match. Choose another location or service date.';
@@ -142,6 +150,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
   let backgrounds=new Map();
   const render=()=>show(schedule+(includeMaps?sheets.map((s,i)=>{
    const street=backgrounds.get(streetUrl(s))?.src||'';
+   if(s.detail)return closeupPage(s,street);
    return rail?railPage(s,atlas,street):mapPage(s,atlas,i,sheets.length,street);
   }).join(''):'')+review+list);
   render();
@@ -159,16 +168,16 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    retry.hidden=!missing.some(e=>e.key);
    render();
    note=sheets.length+' map '+(sheets.length===1?'sheet':'sheets')+' · '+(missing.length?missing.length+' drives need a route or pin check.':'Drives are from home halls to meeting pins.');
-   if(rail)note=stops.length+' selected stations · Suggested meeting spots and parking.';
+   if(rail)note=stops.length+' selected stations · '+(sheets.length>1?(sheets.length-1)+' close-ups · Approximate pins.':'Overview only.');
    const fallback=roads?sheets.filter(s=>!backgrounds.has(streetUrl(s))).length:0;
-   if(fallback)note+=' Road background unavailable on '+fallback+' sheet(s). Showing simple pins.';
+   if(fallback)note+=' Background unavailable on '+fallback+' sheet(s). Showing simple pins.';
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   }
   if(signal.aborted)return;
   message.textContent=note;print.disabled=false;
  }
  function refresh(){update().catch(()=>{message.textContent='Could not prepare this preview. Close and try again.';print.disabled=true;});}
- for(const field of [mode,where,when,get('[data-style]')])field.addEventListener('change',refresh);
+ for(const field of [mode,where,when,get('[data-style]'),get('[data-closeups]')])field.addEventListener('change',refresh);
  retry.addEventListener('click',refresh);
  print.addEventListener('click',()=>{frame.contentWindow.focus();frame.contentWindow.print();});
  get('[data-close]').addEventListener('click',()=>dialog.close());

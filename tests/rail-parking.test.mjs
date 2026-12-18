@@ -18,7 +18,7 @@ test('Rail PDF lists both addresses, parking restrictions and selected service d
  const page=railPage(sheet,atlas);
  assert.equal((page.match(/<section/g)||[]).length,1);
  assert.equal((page.match(/<b>Parking<\/b>/g)||[]).length,6);
- assert.equal((page.match(/<b>Meet<\/b>/g)||[]).length,6);
+ assert.equal((page.match(/<b>Suggested field service meeting location<\/b>/g)||[]).length,6);
  assert.equal((page.match(/www.google.com\/maps\/search/g)||[]).length,12);
  for(const stop of railDefaults){
   assert.ok(page.includes(stop.place));

@@ -22,11 +22,12 @@ test('one row per group in date order with matching home drive bands, addresses 
  const {sheet,plan}=fixture(),before=structuredClone(plan);
  const s=sheet();
  assert.equal(s.headers.length,7);
+ assert.equal(s.headers[3],'Congregation’s distance from the Convention Center');
  assert.deepEqual(s.rows.map(r=>r[1]),['Tuesday','Wednesday','Wednesday','Tuesday']);
  assert.equal(s.rows.length,plan.slots.length);
  assert.equal(s.rows.reduce((n,r)=>n+r[5],0),185);
  assert.equal(new Date((s.rows[0][0]-25569)*86400000).toISOString().slice(0,10),'2027-05-25');
- assert.deepEqual(s.rows[1].slice(2),['1. First\n2. Partner\n3. Reserve (backup)','1. Within 75 min\n2. Over 75 min\n3. Within 75 min','East Hall\n1 Main St, Denver, CO',50,'Yes']);
+ assert.deepEqual(s.rows[1].slice(2),['Meeting together · 3 congregations\n1. First\n2. Partner\n3. Reserve (backup)','2 within 75 min · 1 over 75 min\n1. Within 75 min\n2. Over 75 min\n3. Within 75 min','East Hall\n1 Main St, Denver, CO',50,'Yes']);
  assert.deepEqual(s.rows.map(r=>r[6]),['Yes','Yes','No','Check roster']);
  assert.equal(s.rows[3][3],'Check route');
  assert.ok(s.heights[1]>=54);

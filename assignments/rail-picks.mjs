@@ -38,6 +38,12 @@ export const railDefaults = [
     "note": "Check the step-free route near the station stairs and amphitheater availability."
   }
 ];
+// Persist user-chosen close-up pins as simple coordinate pairs in the plan.
+export function readRailPin(value){
+ const m=String(value??'').match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+ if(!m||+m[1]<38||+m[1]>41||+m[2]<-107||+m[2]>-103)return null;
+ return {lat:+m[1],lng:+m[2]};
+}
 export function cleanPicks(list) {
   if (!Array.isArray(list) || list.length > 10) throw Error('Choose up to ten rail stations.');
   const used = new Set();
@@ -49,7 +55,14 @@ export function cleanPicks(list) {
     const address = String(item.address ?? '').trim().slice(0,150);
     if (!place || !address) throw Error('Enter a meeting spot and its address or cross streets.');
     const parking = String(item.parking ?? '').trim().slice(0,150);
-    return {id,place,address,note:String(item.note ?? '').trim().slice(0,180),...(parking?{parking}:{})};
+    const pins={};
+    for(const k of ['meetingPin','parkingPin']){
+      if(!String(item[k]??'').trim())continue;
+      const p=readRailPin(item[k]);
+      if(!p)throw Error('Choose a valid map pin near the Denver rail network.');
+      pins[k]=p.lat.toFixed(6)+','+p.lng.toFixed(6);
+    }
+    return {id,place,address,note:String(item.note ?? '').trim().slice(0,180),...(parking?{parking}:{}),...pins};
   });
 }
 export const picks = plan => plan.railStops ?? railDefaults;

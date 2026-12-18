@@ -24,7 +24,7 @@ function badgeColor(entry){
 }
 // Match the street background exactly using Web Mercator. Pins
 // always stay at their true positions. Only the numbered badges move.
-export function chartLayout({site,items},references){
+export function chartLayout({site,items,detail},references){
  const pins=[site.pin,...items.map(e=>e.from)].filter(Boolean);
  if(!pins.length)return null;
  const extents=a=>[Math.min(...a),Math.max(...a)];
@@ -33,7 +33,9 @@ export function chartLayout({site,items},references){
  const unit=6378137*Math.PI/180;
  const northing=v=>6378137*Math.asinh(Math.tan(Math.max(-85,Math.min(85,v))*Math.PI/180));
  const mid=(northing(north)+northing(south))/2;
- const metersPerPixel=Math.max(3*unit/lonMiles/392,(east-west)*unit/392,(northing(north)-northing(south))/368);
+ const metersPerPixel=detail
+  ?Math.max(.14*unit/lonMiles/370,(east-west)*unit/370,(northing(north)-northing(south))/332)
+  :Math.max(3*unit/lonMiles/392,(east-west)*unit/392,(northing(north)-northing(south))/368);
  const scale=unit/lonMiles/metersPerPixel;
  const project=p=>p&&({x:250+(p.lng-lng)*unit/metersPerPixel,y:234+(mid-northing(p.lat))/metersPerPixel});
  const bounds=[lng*unit-250*metersPerPixel,mid-228*metersPerPixel,lng*unit+250*metersPerPixel,mid+234*metersPerPixel];
@@ -67,10 +69,11 @@ export function chartLayout({site,items},references){
  }
  return {scale,center,homes,marks,labels,lat,lng,lonMiles,project,bounds};
 }
-export function streetUrl(sheet){
+export function streetUrl(sheet,roadFallback=false){
  const layout=chartLayout(sheet,[]);
  if(!layout)return '';
  const bbox=layout.bounds.map(n=>n.toFixed(1)).join(',');
+ if(sheet.detail&&!roadFallback)return 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox='+bbox+'&bboxSR=3857&imageSR=3857&size=750,693&format=jpg&interpolation=RSP_BilinearInterpolation&f=image';
  return 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/export?bbox='+bbox+'&bboxSR=3857&imageSR=3857&size=750,693&format=jpg&f=image';
 }
 function geography(sheet,references,street=''){
@@ -167,7 +170,7 @@ function railRow({item,index}){
  const lot=parking.search?esc(parking.label)+' · '+link(parking.url,'Find nearby parking'):link(parking.url,parking.label);
  return `<article class="rail-entry">
  <h2><span class="rail-num">${index+1}</span><span>${esc(name)}</span><span class="rail-dates">${esc(days)}</span></h2>
- <div class="rail-line"><b>Meet</b><span><strong>${esc(spot.place)}</strong> · ${link(mapSearch(spot.address),spot.address)}</span></div>
+ <div class="rail-meeting"><b>Suggested field service meeting location</b> · <strong>${esc(spot.place)}</strong><br>${link(mapSearch(spot.address),spot.address)}</div>
  <div class="rail-line rail-lot"><b>Parking</b><span>${lot}${parking.warning?'<strong class="rail-caution">'+esc(parking.warning)+'</strong>':''}</span></div>
  </article>`;
 }

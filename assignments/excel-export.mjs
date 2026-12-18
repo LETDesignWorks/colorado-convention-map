@@ -134,11 +134,12 @@ function assignedTrip(home,record,travel){
 
 function scheduleRowXml(row,r,sheet){
  const alt=r%2===0;
- const height=r===0?38:sheet.heights[r-1];
+ const height=r===0?46:sheet.heights[r-1];
  const style=(value,c)=>{
   if(!r)return 1;
   if(c===0)return alt?12:11; // Real dates, sortable and filterable.
   if(c===6&&value==='Yes')return 16;
+  if(c===2&&String(value).startsWith('Meeting together · '))return 8;
   if((c===6||c===3)&&String(value).includes('Check '))return 9;
   if(c===5||c===6)return alt?15:14;
   return alt?13:17;

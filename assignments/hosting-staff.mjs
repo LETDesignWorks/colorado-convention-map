@@ -16,6 +16,22 @@ export function supportRestriction(plan, slot, congregation, profile) {
   return '';
 }
 
+// Proposed partners can be listed before turnout is known. They contribute
+// no publishers and this never confirms or edits their availability.
+export function canPairPending(report,row,c){
+  const profile=report.profiles.get(c?.id);
+  return Boolean(report.plan.proposal && row && profile && c.planningRole==='invited' &&
+    !report.listedDates.has(c.id) && (profile.assumed||profile.available.includes(row.date)) &&
+    !supportRestriction(report.plan,row,c,profile));
+}
+
+export function pairPending(plan,report,slotId,c){
+  const row=report.rows.find(r=>r.id===slotId),slot=plan.slots.find(s=>s.id===slotId);
+  if(!slot||!canPairPending(report,row,c)||slot.date!==row.date||slot.meetingPointId!==row.meetingPointId||
+     plan.slots.some(s=>slotMembers(s).includes(c.id)))throw Error('Check that the invited congregation is still unassigned and eligible for this date.');
+  (slot.support??=[]).push({id:c.id,publishers:0,pending:true});
+}
+
 export function groupStaffing(plan, slot, byId, profiles) {
   const lead = byId.get(slot.congregationId);
   const estimate = lead && lead.planningRole !== 'unlisted' && knownPublishers(lead) ? lead.publishers : null;
