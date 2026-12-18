@@ -205,3 +205,72 @@ test('confirmation can open the exact shared schedule behind a directory preview
  assert.throws(()=>b.ui.reviewLocation('group',plan,'shared'),/preview/);
  assert.equal(b.ui.getPlan().slots.length,0);b.dom.window.close();
 });
+
+const group=(id,opts={})=>({id,date:SERVICE_DATES[0],hub:'ccc',congregationId:'central',delegates:50,meetingPointId:'Central-hall',...opts});
+const bulk='[data-action="make-all-official"]';
+test('confirming 158 proposed groups from the directory prompts once and saves the selected plan once',async()=>{
+ const writes=[],a=setup({autosaveDelay:0,saveShared:async(plan,ref)=>{writes.push({plan,ref});return {...ref,revision:2};}});
+ const plan={...defaultHostingPlan(),proposal:true,slots:Array.from({length:158},(_,i)=>
+   group('g'+i,{date:SERVICE_DATES[i%7],support:[{id:'south',publishers:10}]}))};
+ a.ui.setShared(access(plan));
+ const view=a.ui.getRosterPlans()[0].plan;
+ const panel=a.$('[data-hp-location-review]');
+ a.ui.updateLocationReview(panel,view);
+ assert.match(a.$(bulk).textContent,/158/);
+ a.dom.window.confirm=()=>false;
+ assert.equal(a.ui.reviewProposedLocations(view,'auto'),'');
+ assert.equal(a.ui.getPlan().slots.length,0);
+ let confirmations=0;
+ a.dom.window.confirm=message=>{confirmations++;assert.match(message,/158 proposed locations official across all service dates/);assert.ok(message.includes(plan.name));return true;};
+ a.ui.reviewProposedLocations(view,'shared');
+ await settle();await settle();
+ assert.equal(confirmations,1);assert.equal(writes.length,1);
+ assert.deepEqual(writes[0].ref,{id:'shared',revision:1});
+ assert.deepEqual(writes[0].plan,{...plan,slots:plan.slots.map(s=>({...s,official:true}))});
+ assert.equal(view.slots[0].official,undefined);
+ assert.equal(panel.hidden,true);
+ assert.throws(()=>a.ui.reviewProposedLocations(),/no proposed/i);
+ assert.throws(()=>a.ui.reviewProposedLocations(view,'shared'),/preview/);
+ a.dom.window.close();
+});
+test('Daily hosting only confirms proposals at approved pinned locations and leaves the other statuses intact',async()=>{
+ const a=setup();
+ a.source.locations.push({...p('No-pin',39.74),lng:null});
+ a.ui.setData(a.source);
+ const plan={...defaultHostingPlan(),slots:[
+   group('scheduled'),group('official',{official:true}),group('ready',{official:false,date:SERVICE_DATES[6]}),
+   ...['Conditional-hall','No-pin','unknown'].map(id=>group(id,{official:false,meetingPointId:id}))
+ ]};
+ a.ui.setShared(access(plan));a.click('[data-action="load-shared"]');
+ assert.match(a.$(bulk).textContent,/1 eligible location/);
+ let prompt='';
+ a.dom.window.confirm=m=>{prompt=m;return false;};
+ a.click(bulk);assert.match(prompt,/3 will stay proposed/);assert.deepEqual(a.ui.getPlan(),plan);
+ a.dom.window.confirm=()=>true;
+ a.click(bulk);
+ assert.deepEqual(a.ui.getPlan().slots.map(s=>s.official),[undefined,true,true,false,false,false]);
+ assert.equal(a.$(bulk).hidden,true);
+ assert.match(a.$('[data-hp-location-review] span').textContent,/3 locations still need approval or a map pin/);
+ assert.throws(()=>a.ui.reviewProposedLocations(),/approval or a map pin/);
+ a.dom.window.close();
+});
+test('bulk decisions protect view-only, stale, and unsaved plans and keep device-only edits local',async()=>{
+ const plan={...defaultHostingPlan(),proposal:true,slots:[group('first')]};
+ const a=setup({autosaveDelay:0,saveShared:async()=>{throw Error('Unexpected write');}});
+ a.ui.setShared({...access(plan),write:false});
+ a.ui.loadPlan(plan);
+ assert.ok(a.$('[data-hp-location-review]').hidden);
+ assert.throws(()=>a.ui.reviewProposedLocations(),/edit access/);
+ a.ui.setShared(access(plan));
+ a.ui.setData({...a.source,ready:false});
+ assert.throws(()=>a.ui.reviewProposedLocations(),/edit access/);
+ a.ui.setData(a.source);
+ a.demand();
+ assert.throws(()=>a.ui.reviewProposedLocations(plan,'shared'),/preview/);
+ a.dom.window.confirm=()=>true;
+ a.click(bulk);await settle();
+ assert.equal(a.ui.getPlan().slots[0].official,true);
+ assert.match(a.$('[data-hp-status]').textContent,/Save the shared plan/);
+ assert.equal(a.ui.getRosterPlans()[0].plan.slots[0].official,undefined);
+ a.dom.window.close();
+});
