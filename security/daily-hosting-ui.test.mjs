@@ -208,6 +208,14 @@ test('confirmation can open the exact shared schedule behind a directory preview
 
 const group=(id,opts={})=>({id,date:SERVICE_DATES[0],hub:'ccc',congregationId:'central',delegates:50,meetingPointId:'Central-hall',...opts});
 const bulk='[data-action="make-all-official"]';
+function reviewDialog(a){
+ const dialog=a.$('.location-review-dialog');
+ // jsdom does not implement native modal opening and closing.
+ dialog.showModal=()=>dialog.setAttribute('open','');
+ dialog.close=()=>{dialog.removeAttribute('open');dialog.dispatchEvent(new a.dom.window.Event('close'));};
+ a.dom.window.confirm=()=>{throw Error('Bulk decisions require the in-page review.');};
+ return dialog;
+}
 test('confirming 158 proposed groups from the directory prompts once and saves the selected plan once',async()=>{
  const writes=[],a=setup({autosaveDelay:0,saveShared:async(plan,ref)=>{writes.push({plan,ref});return {...ref,revision:2};}});
  const plan={...defaultHostingPlan(),proposal:true,slots:Array.from({length:158},(_,i)=>
@@ -217,20 +225,30 @@ test('confirming 158 proposed groups from the directory prompts once and saves t
  const panel=a.$('[data-hp-location-review]');
  a.ui.updateLocationReview(panel,view);
  assert.match(a.$(bulk).textContent,/158/);
- a.dom.window.confirm=()=>false;
- assert.equal(a.ui.reviewProposedLocations(view,'auto'),'');
+ const dialog=reviewDialog(a);
+ a.ui.reviewProposedLocations(view,'auto');
+ assert.ok(dialog.open);assert.match(dialog.textContent,/158 proposed locations official/);
+ assert.match(dialog.textContent,/all service dates/);assert.ok(dialog.textContent.includes(plan.name));
+ a.click('[data-review-cancel]');
+ assert.ok(!dialog.open);
  assert.equal(a.ui.getPlan().slots.length,0);
- let confirmations=0;
- a.dom.window.confirm=message=>{confirmations++;assert.match(message,/158 proposed locations official across all service dates/);assert.ok(message.includes(plan.name));return true;};
  a.ui.reviewProposedLocations(view,'shared');
+ assert.equal(writes.length,0);
+ a.click('[data-review-commit]');
  await settle();await settle();
- assert.equal(confirmations,1);assert.equal(writes.length,1);
+ assert.equal(writes.length,1);
  assert.deepEqual(writes[0].ref,{id:'shared',revision:1});
  assert.deepEqual(writes[0].plan,{...plan,slots:plan.slots.map(s=>({...s,official:true}))});
  assert.equal(view.slots[0].official,undefined);
- assert.equal(panel.hidden,true);
+ assert.equal(a.$(bulk).hidden,true);
  assert.throws(()=>a.ui.reviewProposedLocations(),/no proposed/i);
  assert.throws(()=>a.ui.reviewProposedLocations(view,'shared'),/preview/);
+ a.click('[data-return-all]');
+ assert.match(dialog.textContent,/Return 158 official locations/);
+ assert.equal(writes.length,1);
+ a.click('[data-review-commit]');await settle();await settle();
+ assert.equal(writes.length,2);assert.equal(writes[1].ref.revision,2);
+ assert.ok(writes[1].plan.slots.every(s=>s.official===false));
  a.dom.window.close();
 });
 test('Daily hosting only confirms proposals at approved pinned locations and leaves the other statuses intact',async()=>{
@@ -243,11 +261,9 @@ test('Daily hosting only confirms proposals at approved pinned locations and lea
  ]};
  a.ui.setShared(access(plan));a.click('[data-action="load-shared"]');
  assert.match(a.$(bulk).textContent,/1 eligible location/);
- let prompt='';
- a.dom.window.confirm=m=>{prompt=m;return false;};
- a.click(bulk);assert.match(prompt,/3 will stay proposed/);assert.deepEqual(a.ui.getPlan(),plan);
- a.dom.window.confirm=()=>true;
- a.click(bulk);
+ const dialog=reviewDialog(a);
+ a.click(bulk);assert.match(dialog.textContent,/3 will stay proposed/);assert.deepEqual(a.ui.getPlan(),plan);
+ a.click('[data-review-commit]');
  assert.deepEqual(a.ui.getPlan().slots.map(s=>s.official),[undefined,true,true,false,false,false]);
  assert.equal(a.$(bulk).hidden,true);
  assert.match(a.$('[data-hp-location-review] span').textContent,/3 locations still need approval or a map pin/);
@@ -267,10 +283,20 @@ test('bulk decisions protect view-only, stale, and unsaved plans and keep device
  a.ui.setData(a.source);
  a.demand();
  assert.throws(()=>a.ui.reviewProposedLocations(plan,'shared'),/preview/);
- a.dom.window.confirm=()=>true;
- a.click(bulk);await settle();
+ reviewDialog(a);
+ a.click(bulk);a.click('[data-review-commit]');await settle();
  assert.equal(a.ui.getPlan().slots[0].official,true);
  assert.match(a.$('[data-hp-status]').textContent,/Save the shared plan/);
  assert.equal(a.ui.getRosterPlans()[0].plan.slots[0].official,undefined);
+ a.dom.window.close();
+});
+test('a change in approval during the review prevents a stale confirmation',()=>{
+ const a=setup(),plan={...defaultHostingPlan(),proposal:true,slots:[group('only')]};
+ a.ui.setShared(access(plan));a.click('[data-action="load-shared"]');
+ reviewDialog(a);a.click(bulk);
+ a.source.locations[0].busStatus='conditional';a.ui.setData(a.source);
+ a.click('[data-review-commit]');
+ assert.deepEqual(a.ui.getPlan(),plan);
+ assert.match(a.$('[data-hp-status]').textContent,/approvals changed/);
  a.dom.window.close();
 });

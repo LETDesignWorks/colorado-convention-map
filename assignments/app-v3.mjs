@@ -10,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=contacts-1218a';
 import {mountRoster} from './roster-ui.mjs?v=contacts-1218a';
-import {initHostingPlanner} from './hosting-app.mjs?v=all-official-1218a';
+import {initHostingPlanner} from './hosting-app.mjs?v=all-official-1218b';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -987,7 +987,7 @@ function exitSelection(){
 
 function handleSelectionEscape(event){
   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.repeat)return;
-  if (document.querySelector?.('dialog.meeting-print[open]')||event.target?.closest?.('.convention-navigation, #roster dialog')) return;
+  if (document.querySelector?.('dialog.meeting-print[open]')||event.target?.closest?.('.convention-navigation, #roster dialog, .location-review-dialog')) return;
   if(els.loginModal.classList.contains('open')){
     event.preventDefault();closeLogin();els.loginButton.focus();return;
   }
@@ -1214,10 +1214,11 @@ document.getElementById('resetAllAssignments').addEventListener('click',resetAll
 document.getElementById('directoryHostingLink').addEventListener('click',event=>{
  event.preventDefault();jumpToAssignmentTool('dailyHosting');
 });
-document.getElementById('makeAllOfficial').addEventListener('click',()=>{
+document.getElementById('directoryLocationReview').addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
   try{
-    const message=hostingPlanner.reviewProposedLocations(viewPlan,document.getElementById('directorySchedule').value);
-    if(message)toast(message);
+    hostingPlanner.reviewProposedLocations(viewPlan,document.getElementById('directorySchedule').value,button.hasAttribute('data-return-all'),toast);
   }catch(error){toast(error.message,true);}
 });
 document.addEventListener('click',event=>{
