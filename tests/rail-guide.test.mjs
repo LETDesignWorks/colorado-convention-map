@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import lib from '../load-tests/vendor/pdf-lib.min.js';
-import {assignmentsAt,guideMatches,fillGuide} from '../assignments/rail-guide.mjs';
+import {assignmentsAt,guideMatches,fillGuide,prepareGuide} from '../assignments/rail-guide.mjs';
 import {railDefaults} from '../assignments/rail-picks.mjs';
 import {comparisonRows} from '../assignments/rail-overview.mjs';
 
@@ -10,6 +10,39 @@ const read=file=>readFileSync(new URL('../'+file,import.meta.url));
 const locations=JSON.parse(read('data/rtd-rail.json')).stations;
 const groups=comparisonRows({stops:railDefaults,locations});
 const station=railDefaults[0].id;
+test('Potential PDF opens every individual guide from the overview and retains the two-page option',async t=>{
+ const opts={kind:'rail-alternatives',groups,stops:railDefaults,signal:new AbortController().signal};
+ const request=t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(url)));
+ const detailed=await prepareGuide(opts);
+ assert.equal(detailed.name,'Denver_2027_Potential_Station_Guide.pdf');
+ assert.ok(read('rail-maps/index.html').toString().includes('href="'+detailed.name+'" download'));
+ const pdf=await lib.PDFDocument.load(detailed.content);
+ assert.equal(pdf.getPageCount(),14);
+ const get=(object,key)=>object?.lookup(lib.PDFName.of(key));
+ const links=i=>pdf.getPage(i).node.Annots().asArray().map(ref=>pdf.context.lookup(ref));
+ const targets=i=>links(i).flatMap(link=>{
+  const dest=get(link,'Dest');
+  return dest?[pdf.getPages().findIndex(p=>p.ref===dest.get(0))]:[];
+ });
+ const cover=targets(0);
+ assert.ok(cover.includes(1));
+ for(let i=2;i<14;i++){
+  assert.equal(cover.filter(x=>x===i).length,2,'the label and list row should both open page '+(i+1));
+  assert.deepEqual(targets(i).sort(),[0,1]);
+  const urls=links(i).map(l=>get(get(l,'A'),'URI')?.decodeText()||'');
+  assert.ok(urls.some(url=>url.includes('/maps/dir/')));
+  assert.ok(new Set(urls.filter(url=>url.includes('/maps/search/'))).size>=3);
+ }
+ const short=await prepareGuide({...opts,closeups:false});
+ assert.equal(short.name,'Denver_2027_Potential_Stations.pdf');
+ assert.equal((await lib.PDFDocument.load(short.content)).getPageCount(),2);
+ const updated=structuredClone(groups);
+ updated.alternatives[0].pin.lat+=.01;
+ assert.equal(await prepareGuide({...opts,groups:updated}),null);
+ const swapped=comparisonRows({stops:railDefaults.slice(1),locations});
+ assert.equal(await prepareGuide({...opts,groups:swapped}),null);
+ assert.equal(request.mock.callCount(),2);
+});
 const report={plan:{},days:[
  {date:'2027-05-26',rows:[{meetingPointId:station,congregation:{name:'South'},staffing:{helpers:[]},delegates:24}]},
  {date:'2027-05-24',rows:[{meetingPointId:station,congregation:{name:'West'},delegates:50,

@@ -38,7 +38,7 @@ export function closeupLayout(sheet){
  return {boxes,scale:layout.scale};
 }
 
-function areaMap(sheet,background){
+export function areaMap(sheet,background){
  const layout=closeupLayout(sheet);
  if(!layout)return '<p>Map pins pending. Use the addresses to review these sites.</p>';
  const {boxes,scale}=layout;

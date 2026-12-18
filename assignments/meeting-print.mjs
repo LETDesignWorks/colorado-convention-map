@@ -1,5 +1,5 @@
-import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=rail-1218e';
-import {assignmentsAt,prepareGuide} from './rail-guide.mjs?v=rail-1218e';
+import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=rail-1218f';
+import {assignmentsAt,prepareGuide} from './rail-guide.mjs?v=rail-1218f';
 import {railParking,railPoints} from './rail-parking.mjs?v=field-service-1217c';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
@@ -195,8 +195,9 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
   get('.mp-info strong').hidden=fullMap||rail;
   where.disabled=when.disabled=onlyGaps||kind==='use';retry.hidden=true;print.disabled=true;
   if(rail)where.disabled=true;
-  get('[data-details-label]').hidden=!rail;
-  get('[data-style] option[value="street"]').textContent=rail&&get('[data-closeups]').checked?'Detailed station guide':'Roads & places';
+  const potential=kind==='rail-alternatives',closeups=get('[data-closeups]').checked;
+  get('[data-details-label]').hidden=!rail&&!potential;
+  get('[data-style] option[value="street"]').textContent=rail&&closeups?'Detailed station guide':'Roads & places';
   style.textContent=printStyles;
   let networkPage='',guideNote='';
   const networkNote='RTD network · 77 stations';
@@ -211,16 +212,16 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
     // All three packets share the same current selection and station codes.
     const options={stops,locations:data.locations,atlas};
     const groups=comparisonRows(options);
-    const detailed=rail&&get('[data-closeups]').checked&&get('[data-style]').value==='street';
+    const detailed=rail&&closeups&&get('[data-style]').value==='street';
     if((fullMap||detailed)&&doc.defaultView?.URL?.createObjectURL){
      try{
-      const guide=await prepareGuide({kind,stops,groups,report,atlas,day:when.value,signal});
+      const guide=await prepareGuide({kind,stops,groups,report,atlas,day:when.value,signal,closeups});
       if(signal.aborted)return;
       if(guide){
        const note=rail?'6 selected stations · Page 2 · '+networkNote+' · 6 close-ups'+
          (!guide.hasMeetings?' · No assignments in this view.':manual?' · Manual assignments only.':''):
          networkOnly?networkNote:(kind==='rail-all'?'6 selected · ':'')+'12 potential stations · Page 2 · '+networkNote;
-       showGuide(guide,note);
+       showGuide(guide,note+(potential&&closeups?' · Pages 3–14 · Station maps, parking and suggested meeting places':''));
        return;
       }
       guideNote=' Using the current station list and map pins.';
@@ -235,12 +236,21 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
      style.textContent=printStyles+'\n'+comparisonStyles+largeRailStyles;
      const {html,note}=networkOnly
       ?{html:'',note:groups.selected.length+' selected · '+groups.alternatives.length+' potential stations'}
-      :railComparison({...options,alternativesOnly:kind==='rail-alternatives'});
-     show(html+networkPage);
+      :railComparison({...options,alternativesOnly:potential});
+     let details=[];
+     if(potential&&closeups&&groups.alternatives.length){
+      const {potentialDetails,potentialStyles}=await import('./rail-potential.mjs?v=rail-1218f');
+      if(signal.aborted)return;
+      details=potentialDetails(groups);
+      style.textContent+='\n'+potentialStyles;
+     }
+     show(html+networkPage+details.join(''));
      const bases=[...out.querySelectorAll('img.rail-base')];
      await Promise.all(bases.map(img=>img.decode().catch(()=>{})));
      if(signal.aborted)return;
-     message.textContent=note+(networkOnly?' · ':' · Page 2 · ')+networkNote+(bases.some(img=>!img.naturalWidth)?' Street map unavailable. Check the station pins.':'')+guideNote;
+     message.textContent=note+(networkOnly?' · ':' · Page 2 · ')+networkNote+
+      (details.length?' · '+details.length+' close-ups with parking and meeting places':'')+
+      (bases.some(img=>!img.naturalWidth)?' Street map unavailable. Check the station pins.':'')+guideNote;
      print.disabled=false;
      return;
     }

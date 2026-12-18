@@ -108,12 +108,38 @@ test('Combined and alternatives print the same full-size network as the second p
  assert.match(all.note,/Page 2 · RTD network/);
  p.mode.change('rail-alternatives');
  const other=await p.ready();
- assert.equal(other.sections.length,2);
+ assert.equal(other.sections.length,14);
  assert.doesNotMatch(other.sections[0],/Paco Sánchez Park/);
  assert.match(other.sections[0],/Wynkoop Plaza/);
  assert.equal(other.sections[1],all.sections[1]);
  assert.equal(p.field('[data-day]').parentElement.hidden,true);
+ assert.equal(p.field('[data-details-label]').hidden,false);
+ for(const [i,page] of other.sections.slice(2).entries()){
+  assert.equal((page.match(/data-rail-pin=/g)||[]).length,3);
+  assert.match(page,/Suggested meeting location/);
+  assert.match(page,/Suggested parking/);
+  assert.ok(page.includes('Potential_Station_Guide.pdf#page='+(3+i)+'"'));
+ }
+ const closeups=p.field('[data-closeups]');
+ closeups.checked=false;
+ closeups.listeners.change();
+ const short=await p.ready();
+ assert.deepEqual(short.sections,other.sections.slice(0,2));
  p.print();
+});
+
+test('Potential close-ups follow changed picks and only link to the matching reference sheets',async()=>{
+ const stops=structuredClone(railDefaults);
+ stops[1]={id:'rtd-89',place:'Private meeting',address:'Test address'};
+ const report={records:[]};
+ const p=preview('rail-alternatives',{report,stops});
+ const {sections}=await p.ready();
+ assert.equal(sections.length,14);
+ assert.match(sections[2],/Sculpture Park/);
+ assert.match(sections[2],/Potential_Station_Guide\.pdf#page=4"/);
+ assert.match(sections.at(-1),/Knox/);
+ assert.match(sections.at(-1),/Selected_Rail_Stations\.pdf#page=4"/);
+ assert.doesNotMatch(sections.slice(2).join(''),/Wynkoop Plaza|Private meeting|Test address|undefined|NaN/);
 });
 
 test('Selected packet keeps page two before the six close-ups, including when switching print options',async()=>{

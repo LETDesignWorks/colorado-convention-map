@@ -7,6 +7,23 @@ import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 const stationNames=['Decatur–Federal','Knox','Perry','Sheridan','Louisiana / Pearl','Englewood'];
 const stationPins=[[39.73733,-105.02407],[39.73568,-105.03281],[39.73483,-105.03990],
  [39.73515,-105.05292],[39.69284,-104.97822],[39.65545,-105.00001]];
+// A1-A12 are printed on the overview, network and individual site maps.
+const potentialPins=[
+ [89,39.75491,-105.00348],[67,39.74388,-104.99648],[69,39.74497,-104.99233],
+ [70,39.74606,-104.99291],[71,39.74660,-104.99029],[72,39.74794,-104.99050],
+ [73,39.74806,-104.98674],[130,39.64312,-104.87768],[125,39.62769,-104.90457],
+ [124,39.61338,-104.89608],[2,39.60031,-104.88857],[119,39.56182,-104.87229]
+];
+function potentialMatches(groups){
+ // Edits to a selected stop's meeting notes do not change an unused station.
+ return groups.selected.length===railDefaults.length &&
+  groups.selected.every((s,i)=>s.id===railDefaults[i].id) &&
+  groups.alternatives.length===potentialPins.length &&
+  groups.alternatives.every(({id,pin},i)=>{
+   const [number,lat,lng]=potentialPins[i];
+   return id==='rtd-'+number && pin && Math.abs(pin.lat-lat)<.0002 && Math.abs(pin.lng-lng)<.0002;
+  });
+}
 const key=s=>String(s??'').normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
 export function guideMatches(stops,groups){
  return stops.length===6 && groups.selected.length===6 && groups.alternatives.length===12 &&
@@ -114,11 +131,12 @@ export async function fillGuide(lib,bytes,rows,{kind='rail',day='',proposal=fals
  return pdf.save({useObjectStreams:false});
 }
 
-export async function prepareGuide({kind,stops,groups,report,atlas,day,signal}){
- if(!guideMatches(stops,groups))return null;
- const name=filenames[kind];
+export async function prepareGuide({kind,stops,groups,report,atlas,day,signal,closeups=true}){
+ const potential=kind==='rail-alternatives';
+ if(!(potential?potentialMatches(groups):guideMatches(stops,groups)))return null;
+ const name=potential&&closeups?'Denver_2027_Potential_Station_Guide.pdf':filenames[kind];
  if(!name)return null;
- const rows=stops.map(s=>assignmentsAt(report,atlas,s.id,kind==='rail'?day:''));
+ const rows=potential?[]:stops.map(s=>assignmentsAt(report,atlas,s.id,kind==='rail'?day:''));
  const fill=kind==='rail'||(kind==='rail-all'&&rows.some(r=>r.length));
  const file=kind==='rail'?'selected-template.pdf':name;
  const src=new URL('../rail-maps/'+file,import.meta.url);
