@@ -1,7 +1,7 @@
 import {mapSearch} from './rail-parking.mjs';
 import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
-import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs?v=use-20261217a';
+import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs?v=contacts-1218a';
 
 const ink='#143a5c',blue='#1158aa';
 const num=n=>Math.round(n*10)/10;
@@ -123,12 +123,12 @@ function keyRow(entry,i,spacing){
  const day=entry.date?serviceDay(entry.date):null;
  const name=day?day.weekday+' · '+entry.name:entry.name;
  const top=i*spacing,lines=splitWords(name,34),small=lines.length>1;
- const status=[day?.monthDay||entry.when,entry.team,entry.role,entry.status?'Pending':''].filter(Boolean).join(' · ');
+ const status=[day?.monthDay||entry.when,entry.team,entry.role,entry.assignment,entry.status?'Pending':''].filter(Boolean).join(' · ');
  const title=lines.map((part,k)=>text(38,top+18+k*16,part,small?14:15,ink,'font-weight="bold"')).join('');
  const details=splitWords(status,65);
  const flag=entry.capacity?.flag;
  const badge=flag?text(472,top+(small?52:39),flag+' · '+entry.capacity.max+' max',12.5,entry.capacity.max>70?'#07543d':'#834400','font-weight="bold" text-anchor="end"'):'';
- const note=details.map((part,k)=>text(38,top+(small?52:39)+k*14,part,12.5,entry.role==='Backup'?'#743887':'#405f72')).join('');
+ const note=details.map((part,k)=>text(38,top+(small?52:39)+k*14,part,flag&&part.length>42?11:12.5,entry.role==='Backup'?'#743887':'#405f72')).join('');
  return '<g><title>'+esc(entry.name+' · '+entry.when)+'</title>'+line(0,top+spacing-3,475,top+spacing-3,'#d5e2e7')+numberPin(15,top+16,i+1,color)+title+note+badge+
  text(472,top+18,entry.reason||(entry.sameSite?'Same site · ≤75 min':drive.text),12.8,color,'font-weight="bold" text-anchor="end"')+'</g>';
 }
@@ -138,7 +138,7 @@ export function mapPage(sheet,atlas,index,total,street=''){
  const caption=site.gathering?'Gather at '+site.gathering.address+' · Drive measured to the station pin':site.address||'Address pending';
  const rows=items.map((e,i)=>keyRow(e,i,Math.min(80,500/items.length))).join('');
  const h=items.some(e=>!e.from)||!site.pin?'Pins needing review are listed only. ':'';
- return `<section class="atlas-sheet"><div class="map-kicker">Denver 2027 · ${atlas.manual?'Manual map · Weekdays only':atlas.proposal?'Field service · Proposed assignments':'Field service · Meeting locations'} · Map ${index+1} / ${total}</div>
+ return `<section class="atlas-sheet"><div class="map-kicker">Denver 2027 · ${atlas.manual?'Manual map · Weekdays only':'Field service · Meeting locations'} · Map ${index+1} / ${total}</div>
  <h1>${esc(title)}</h1><p class="atlas-address">${esc(caption)}${site.use?.missing.length?' · <strong class="use-flag">'+esc(site.use.label)+' days · No meeting '+site.use.missing.map(d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10))).join(', ')+'</strong>':''}</p>
  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 995 546" role="img" aria-label="${esc('Hall locations and meeting assignments for '+title)}" style="width:100%;display:block;font-family:Arial,sans-serif">
  ${text(0,19,'M   Meeting point     /     Numbered congregation halls',14,blue,'font-weight="bold"')}

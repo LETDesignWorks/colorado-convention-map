@@ -191,3 +191,25 @@ test('attendance editors validate dated counts and revisions and viewers cannot 
  await assertSucceeds(setDoc(doc(db,path),payload));await assertFails(updateDoc(doc(db,path),{count:40}));await assertSucceeds(updateDoc(doc(db,path),{count:40,revision:2}));
  await seed('reviews/site-access-helper@example.com',grant({assignments:'view'}));await assertFails(deleteDoc(doc(db,path)));
 });
+
+test('captains, checklist progress and the common checklist are private to the main account',async()=>{
+ const kind='private-fs-contacts', ownerDb=owner();
+ await seed('reviews/site-access-helper@example.com',grant({assignments:'edit',territories:'edit',busAccess:'edit',routes:'edit',activityPlanning:'edit'}));
+ for(const key of ['all','C014']){
+   const path='reviews/fs-contacts-v1-'+key;
+   const payload={recordType:kind,revision:1,schemaVersion:1,key};
+   for(const db of [user(),env.unauthenticatedContext().firestore()]){
+     await assertFails(setDoc(doc(db,path),payload));
+   }
+   await assertSucceeds(setDoc(doc(ownerDb,path),payload));
+   await assertSucceeds(getDoc(doc(ownerDb,path)));
+   await assertSucceeds(updateDoc(doc(ownerDb,path),{revision:2}));
+   for(const db of [user(),env.unauthenticatedContext().firestore()]){
+     await assertFails(getDoc(doc(db,path)));
+     await assertFails(getDocs(query(collection(db,'reviews'),where('recordType','==',kind))));
+     await assertFails(updateDoc(doc(db,path),{revision:3}));
+     await assertFails(deleteDoc(doc(db,path)));
+   }
+ }
+ await assertSucceeds(getDocs(query(collection(ownerDb,'reviews'),where('recordType','==',kind))));
+});

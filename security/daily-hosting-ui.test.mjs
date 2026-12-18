@@ -163,3 +163,45 @@ test('manage publishers combines invited helpers and visiting volunteers, saves 
  a.click('[data-action="staff"]');a.click('[data-action="remove-support"][data-id="visiting"]');
  assert.equal(a.ui.getPlan().slots[0].support.length,1);assert.match(a.$('[data-staff-summary]').textContent,/25 more needed/);
 });
+
+test('a location decision requires the open plan, edit rights and explicit confirmation',async()=>{
+ const writes=[],a=setup({autosaveDelay:0,saveShared:async(plan,ref)=>{writes.push(plan);return {...ref,revision:2};}});
+ const plan=defaultHostingPlan();plan.proposal=true;
+ plan.slots=[{id:'group',date:SERVICE_DATES[0],hub:'ccc',congregationId:'central',delegates:50,meetingPointId:'Central-hall'}];
+ const button='[data-action="location-decision"]';
+ a.ui.setShared(access(plan));
+ assert.throws(()=>a.ui.reviewLocation('group',{...plan,name:'Outdated'},'shared'),/preview/);
+ a.click('[data-action="load-shared"]');
+ assert.match(a.$(button).textContent,/Make official/i);
+ let prompt='';a.dom.window.confirm=msg=>{prompt=msg;return false;};
+ a.click(button);assert.match(prompt,/Central Congregation/);assert.match(prompt,/Central-hall/);
+ assert.equal(writes.length,0);assert.ok(!a.ui.getPlan().slots[0].official);
+ a.dom.window.confirm=()=>true;a.click(button);await settle();await settle();
+ assert.equal(writes.length,1);assert.equal(writes[0].slots[0].official,true);
+ assert.match(a.$(button).textContent,/proposed/i);
+ a.click(button);await settle();await settle();
+ assert.equal(a.ui.getPlan().slots[0].official,false);
+ a.ui.setShared({...access(plan,2),write:false});
+ assert.throws(()=>a.ui.reviewLocation('group'),/edit access/);
+ a.dom.window.close();
+});
+
+test('confirmation can open the exact shared schedule behind a directory preview and protects other drafts',async()=>{
+ const writes=[],a=setup({autosaveDelay:0,saveShared:async(plan,ref)=>{writes.push({plan,ref});return {...ref,revision:2};}});
+ const plan=defaultHostingPlan();plan.proposal=true;
+ plan.slots=[{id:'group',date:SERVICE_DATES[0],hub:'ccc',congregationId:'central',delegates:50,meetingPointId:'Central-hall'}];
+ a.ui.setShared(access(plan));
+ const preview=a.ui.getRosterPlans()[0].plan;
+ a.dom.window.confirm=()=>false;
+ assert.equal(a.ui.reviewLocation('group',preview,'auto'),'');
+ assert.equal(a.ui.getPlan().slots.length,0);
+ a.dom.window.confirm=msg=>msg.includes('shared schedule');
+ assert.match(a.ui.reviewLocation('group',preview,'auto'),/official/);
+ await settle();await settle();assert.equal(writes.length,1);
+ assert.deepEqual(writes[0].ref,{id:'shared',revision:1});assert.equal(writes[0].plan.slots[0].official,true);
+ assert.equal(preview.slots[0].official,undefined);
+ a.dom.window.close();
+ const b=setup();b.ui.setShared(access(plan));b.demand();
+ assert.throws(()=>b.ui.reviewLocation('group',plan,'shared'),/preview/);
+ assert.equal(b.ui.getPlan().slots.length,0);b.dom.window.close();
+});

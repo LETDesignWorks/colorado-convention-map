@@ -27,7 +27,7 @@ test('one row per group in date order with matching home drive bands, addresses 
  assert.equal(s.rows.length,plan.slots.length);
  assert.equal(s.rows.reduce((n,r)=>n+r[5],0),185);
  assert.equal(new Date((s.rows[0][0]-25569)*86400000).toISOString().slice(0,10),'2027-05-25');
- assert.deepEqual(s.rows[1].slice(2),['Meeting together · 3 congregations\n1. First\n2. Partner\n3. Reserve (backup)','2 within 75 min · 1 over 75 min\n1. Within 75 min\n2. Over 75 min\n3. Within 75 min','East Hall\n1 Main St, Denver, CO',50,'Yes']);
+ assert.deepEqual(s.rows[1].slice(2),['Meeting together · 3 congregations\n1. First\n2. Partner\n3. Reserve (backup)','2 within 75 min · 1 over 75 min\n1. Within 75 min\n2. Over 75 min\n3. Within 75 min','East Hall\n1 Main St, Denver, CO\nProposed',50,'Yes']);
  assert.deepEqual(s.rows.map(r=>r[6]),['Yes','Yes','No','Check roster']);
  assert.equal(s.rows[3][3],'Check route');
  assert.ok(s.heights[1]>=54);
@@ -39,7 +39,10 @@ test('uses the selected meeting spot rather than the platform and follows plan e
  const {plan,sheet}=fixture();
  assert.match(sheet().rows[0][4],/Knox Station · Paco Sánchez Park\n1290 Knox Ct/);
  plan.railStops=[{id:'rtd-176',place:'Updated meeting point',address:'10 A & B St'}];
- assert.equal(sheet().rows[0][4],'Knox Station · Updated meeting point\n10 A & B St');
+ assert.equal(sheet().rows[0][4],'Knox Station · Updated meeting point\n10 A & B St\nProposed');
+ plan.slots[2].official=true;
+ assert.equal(sheet().rows[0][4],'Knox Station · Updated meeting point\n10 A & B St\nOfficial');
+ assert.match(sheet().rows[1][4],/Proposed$/);
 });
 test('simple XLSX has one filterable print-ready worksheet, Excel dates, numeric delegates and literal names',()=>{
  const {data,sheet}=fixture();

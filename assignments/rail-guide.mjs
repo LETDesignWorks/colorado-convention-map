@@ -1,3 +1,4 @@
+import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 import {serviceDay} from './schedule-labels.mjs';
 import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
@@ -55,7 +56,7 @@ export function assignmentsAt(report,atlas,id,day=''){
   const host=clean(r.congregation?.name||names.get(r.congregationId)||'Host pending');
   const helpers=(r.staffing?.helpers||[]).map(h=>clean(h.name||names.get(h.id)||'Partner pending')+
    (h.reserve?' (backup)':h.pending?' (pending)':''));
-  return {date:d.date,when:shortDate(d.date),names:[host,...helpers].join('  +  '),
+  return {date:d.date,when:shortDate(d.date),status:assignmentStatus(report.plan,r),names:[host,...helpers].join('  +  '),
    delegates:Number.isFinite(r.delegates)?r.delegates:null};
  })).sort((a,b)=>a.date.localeCompare(b.date));
 }
@@ -101,7 +102,9 @@ export async function fillGuide(lib,bytes,rows,{kind='rail',day='',proposal=fals
   const counts=new Set(entries.map(e=>e.delegates));
   const summary=counts.size===1 && entries[0].delegates!=null ? entries[0].delegates+' delegates per group':'From Union Station';
   const count=entries.length,tag=manual?'MANUAL ASSIGNMENTS':count+' MEETING'+(count===1?'':'S');
-  text(cover,(proposal?'PROPOSAL    /    ':'')+tag+'     /     '+span(day?[day]:dates),766,582,bold,9.6,teal,440,true);
+  const states=new Set(entries.map(e=>e.status).filter(Boolean));
+  const state=states.size>1?'MIXED STATUS':states.size?[...states][0].toUpperCase():proposal?'PROPOSAL':'';
+  text(cover,(state?state+'    /    ':'')+tag+'     /     '+span(day?[day]:dates),766,582,bold,9.6,teal,440,true);
   text(cover,manual?'Service days':'Service dates',469,485,bold,14.8,navy,145);
   text(cover,summary,766,486,plain,9.4,slate,145,true);
   text(cover,manual?'Manual map':'Current assignments',671,17,plain,8.9,slate,152,true);
@@ -121,8 +124,9 @@ export async function fillGuide(lib,bytes,rows,{kind='rail',day='',proposal=fals
     Dest:[page.ref,PDFName.of('Fit')]});
    cover.node.addAnnot(pdf.context.register(link));
    const stamp=list.length===1&&list[0].date?fullDay.format(new Date(list[0].date+'T12:00:00Z')):label;
-   text(page,code+'     /     '+stamp.toUpperCase(),766,582,bold,9.6,teal,455,true);
-   const desc=list.map(e=>(list.length>1?e.when+' · ':'')+e.names+
+   const status=list.length===1?list[0].status:'';
+   text(page,[code,status?.toUpperCase(),stamp.toUpperCase()].filter(Boolean).join('     /     '),766,582,bold,9.6,teal,455,true);
+   const desc=list.map(e=>(list.length>1?[e.when,e.status].filter(Boolean).join(' · ')+' · ':'')+e.names+
      (e.delegates==null?'':'     /     '+e.delegates+' delegate'+(e.delegates===1?'':'s'))).join('     |     ');
    text(page,desc||(day?'No meeting on '+shortDate(day):'No assignment in this view'),26,529,plain,11.2,slate,740);
   });

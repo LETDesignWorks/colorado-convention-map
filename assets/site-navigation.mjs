@@ -4,7 +4,8 @@ import {PDF_BUILDER_URL, openPdfBuilderWindow} from './pdf-tools-link.mjs?v=pack
 
 export const SITE_TABS = [
   ['', 'Full Planning Map'],
-  ['assignments/', 'Congregation Assignments'], ['territories/', 'Territories'],
+  ['assignments/', 'Congregation Assignments'], ['contacts/', 'Congregation Contacts'],
+  ['territories/', 'Territories'],
   ['bus-access/', 'Bus Access Review'],
   ['travel-routes/', 'Travel Routes'],
   ['activity-planning/', 'Activity Planning'], ['smpw/', 'SMPW'],
@@ -118,7 +119,7 @@ export function mountSiteNavigation() {
   }
   organizeSections(nav, links);
   nav.closest('header')?.classList.add('convention-navigation-header');
-  if(typeof mountScenarioPanel==='function')mountScenarioPanel();
+  if(!document.body.classList.contains('contact-page') && typeof mountScenarioPanel==='function')mountScenarioPanel();
 }
 function start() {
   if (!document.querySelector('link[data-planning-navigation]')) {

@@ -1,3 +1,4 @@
+import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
 import {manualCapacity} from './delegate-capacity.mjs';
 import {validPoint,addressKey,distanceMiles} from './location-model.mjs';
 import {railPick} from './rail-picks.mjs';
@@ -38,7 +39,7 @@ export function gapPages(summary,manual=false){
  if(!pages.length)pages.push([]);
  return pages.map((page,i)=>`<section class="gap-sheet"><div class="map-kicker">Denver 2027 · ${label} · ${i+1} / ${pages.length}</div>
  <h1>Unassigned congregations</h1><p class="gap-count">${gapSummary(summary)}</p>
- <p>${manual?'These congregations have no saved manual meeting point. Check the daily schedule for proposed teams.':'This list excludes every congregation with a proposed or scheduled location, including pending dates, helpers and assigned backups.'}</p>
+ <p>${manual?'These congregations have no saved manual meeting point. Check the daily schedule for proposed teams.':'This list excludes every congregation with a proposed, official or scheduled location, including pending dates, helpers and assigned backups.'}</p>
  ${page.map(g=>`<div class="gap-group ${g.role}"><h2>${g.label} · ${g.people.length}${g.offset?' (continued)':''}</h2>${g.role==='volunteer-only'?'<p>Use these congregations for extra help as needed.</p>':''}
  <div class="gap-names">${g.names.map((c,n)=>`<div><span>${n+1+g.offset}</span>${escapeText(c.name)}</div>`).join('')}</div></div>`).join('')}</section>`).join('');
 }
@@ -59,7 +60,7 @@ export const gapStyles=`
 export function atlasFor(report,data,label){
  const manual=!report.plan,byId=new Map(data.congregations.map(c=>[c.id,c]));
  const sites=new Map(),placed=new Set();
- function add(id,siteId,site,date,when,role,status,team,capacity){
+ function add(id,siteId,site,date,when,role,status,team,capacity,assignment=''){
   if(!siteId)return;
   placed.add(id);
   if(!sites.has(siteId))sites.set(siteId,{id:siteId,name:site?.name||siteId,address:site?.address||'',pin:point(site),
@@ -70,7 +71,7 @@ export function atlasFor(report,data,label){
   const address=s=>addressKey(s).replace(/\s+\d{5}(-\d{4})?$/,'');
   const sameSite=!!key&&(coord(from)===coord(to)||(distanceMiles(from,to)<0.12&&
     !!address(home.address)&&address(home.address)===address(site?.address)));
-  sites.get(siteId).entries.push({id,name:c?.name||id,from,to,key,sameSite,date,when,role,status,team,capacity,
+  sites.get(siteId).entries.push({id,name:c?.name||id,from,to,key,sameSite,date,when,role,status,team,capacity,assignment,
    reason:!to?'Site pin needed':home?.status==='review'?'Review address':!from?'Hall pin needed':''});
  }
  if(manual){
@@ -78,7 +79,7 @@ export function atlasFor(report,data,label){
    '',r.days.map(d=>d.slice(0,3)).join(', ')||'Day not set',r.planningRole==='volunteer-only'?'Backup':'Manual',!r.days.length,'',manualCapacity(r));
  }else{
   for(const day of report.days)day.rows.forEach((r,index)=>{
-   const append=(id,role,check)=>add(id,r.meetingPointId,r.point,day.date,label(day.date),role,check,'Group '+(index+1),r.capacity?.members.includes(id)?r.capacity:null);
+   const append=(id,role,check)=>add(id,r.meetingPointId,r.point,day.date,label(day.date),role,check,'Group '+(index+1),r.capacity?.members.includes(id)?r.capacity:null,assignmentStatus(report.plan,r));
    append(r.congregationId,'Lead',!r.valid);
    for(const h of r.staffing.helpers)append(h.id,h.reserve?'Backup':'Support',!r.valid||!!h.issue);
   });

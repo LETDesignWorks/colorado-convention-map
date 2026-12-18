@@ -1,3 +1,4 @@
+import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
 import {panelUse} from './location-use.mjs';
 import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
@@ -37,7 +38,7 @@ export function meetingDays(report, siteId, manual=[]) {
         count:s.leadCount,role:'Lead',estimate:s.estimated,reserve:r.congregation?.planningRole==='volunteer-only'},
         ...s.helpers.map(h=>({id:h.id,name:h.name,count:h.publishers,role:h.reserve?'On call':'Support',reserve:h.reserve,issue:h.issue}))];
       for (const c of people) scheduled.add(c.id);
-      groups.push({number:i+1,delegates:r.delegates,members:people,capacity:r.capacity,review:!r.valid});
+      groups.push({status:assignmentStatus(report.plan,r),number:i+1,delegates:r.delegates,members:people,capacity:r.capacity,review:!r.valid});
     });
     if (groups.length) days.push({...dailyTotals(label(day.date),groups),weekday:serviceDay(day.date).weekday});
   }
@@ -62,7 +63,7 @@ function dayMarkup(day) {
     (day.delegates?'<span>Delegate count · '+fmt(day.delegates)+'</span>':'')+'</div>'+
     (day.missing?'<small>'+day.missing+' count(s) pending</small>':'')+
     (day.duplicates?'<small>Check duplicate assignments. Each congregation counted once.</small>':'')+
-    day.groups.map(g=>'<div class="md-group">'+(g.number?'<div class="md-subhead">Group '+g.number+' · '+g.delegates+' delegates'+(g.review?' · Needs review':'')+'</div>':'')+
+    day.groups.map(g=>'<div class="md-group">'+(g.number?'<div class="md-subhead">Group '+g.number+' · '+g.delegates+' delegates · '+g.status+(g.review?' · Needs review':'')+'</div>':'')+
       (g.capacity?.flag?'<p><strong>'+esc(capacityNote(g.capacity))+'</strong></p>':'')+
       '<ul>'+g.members.map(m=>'<li'+(m.reserve?' class="team-reserve"':'')+'><span>'+esc(m.name)+' · <strong>'+esc(day.weekday||day.title)+'</strong><small>'+m.role+
       (m.estimate && m.count!=null?' · roster estimate':'')+(m.issue?' · '+esc(m.issue):'')+'</small></span><b>'+

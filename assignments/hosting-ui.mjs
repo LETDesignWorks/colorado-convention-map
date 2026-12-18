@@ -5,14 +5,14 @@ import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=group-1217d';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs?v=field-service-1217c';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=rail-1218f';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=contacts-1218a';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs?v=field-service-1217c';
 import {slotMembers, supportRestriction, otherGroupUses, canPairPending, pairPending} from './hosting-staff.mjs?v=field-service-1217c';
-import {SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=group-1217d';
+import {assignmentStatus,keepLocationDecisions,setLocationDecision,SERVICE_DATES,POLICIES,dateLabel,hostingDates,defaultHostingPlan,cleanHostingPlan,hostingReport,suggestHosting,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=contacts-1218a';
 import {mountMeetingListToggle} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import {hostingDraftStore} from './hosting-drafts.mjs?v=group-1217d';
+import {hostingDraftStore} from './hosting-drafts.mjs?v=contacts-1218a';
 const uid=()=>crypto.randomUUID();
 export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=650,saveShared,deleteShared,exportExcel,exportJson,importJson,showMeeting=()=>{},showCongregation=()=>{},onPicks=()=>{},onRosterChange=()=>{},focusRail=()=>{},retryRoutes=()=>{}}={}){
  let plan=defaultHostingPlan(),data={congregations:[],locations:[],centers:[],assignments:[],ready:false},selectedDay=SERVICE_DATES[0],profileId='',preview=null,report=null,active=null,records=[],canRead=false,canWrite=false,fresh=false,supported=false,busy=false,generation=0,deleteId='',dirty=false;
@@ -51,6 +51,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  const locationOptions=()=>'<option value="">Choose an approved meeting point</option>'+report.approved.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+(plan.proposal?data.locations.filter(p=>railPick(plan,p.id)&&!isApprovedMeeting(p)&&p.busStatus!=='not-suitable').map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · tentative</option>').join(''):'');
  function controls(){
   $('[data-hp-editor]').disabled=busy;
+  root.querySelectorAll('[data-action="location-decision"]').forEach(button=>{
+    button.hidden=!canWrite;
+    button.disabled=busy||!data.ready||(active&&(!fresh||!supported||!editingShared));
+  });
   $('[data-action="save-shared"]').disabled=busy||Boolean(writing)||!canWrite||!fresh||!supported||!data.ready;
   $('[data-action="save-copy"]').hidden=!active;$('[data-action="save-copy"]').disabled=$('[data-action="save-shared"]').disabled;
   for(const action of ['save-device','load-device','json','import'])$('[data-action="'+action+'"]').disabled=busy;
@@ -87,8 +91,53 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   const team=s.helpers.map(h=>'<small class="'+(h.reserve?'hp-reserve':'')+'">'+esc(withBand(h))+' · <b>'+serviceDay(row.date).weekday+'</b> · '+h.publishers+(h.reserve?' ministry backup':' supporting publishers')+(h.issue?' · '+esc(h.issue)+' <button class="text-button" type="button" data-action="profile" data-id="'+esc(h.id)+'">Review partner dates</button>':'')+'</small>').join('');
   return '<div class="hp-staff-cell"><strong>'+esc(plan.proposal?proposedPool(row)+' potential publishers · '+Math.max(0,100-proposedPool(row))+' short before backups':staffingSummary(s))+'</strong>'+(row.capacity?.flag?'<small><b>'+esc(capacityNote(row.capacity))+'</b></small>':'')+'<small>'+count+'</small>'+team+'</div>';
  }
+ function decisionMarkup(row){
+   return '<div class="decision-line"><strong class="decision-badge'+(row.official?' official':'')+'">'+assignmentStatus(plan,row)+'</strong> '+
+     '<button type="button" class="text-button" data-action="location-decision" data-id="'+esc(row.id)+'" '+(!canWrite?'hidden':'')+'>'+
+     (row.official?'Return to proposed':'Make official')+'</button></div>';
+ }
+ function reviewLocation(id,view=plan,choice='current'){
+   if(!canWrite||busy||!data.ready||active&&(!fresh||!supported||!editingShared))
+     throw Error('Open the plan with current Congregation Assignments edit access.');
+   if(sharedError)throw Error('Resolve the shared save warning in Daily hosting before confirming a location.');
+   const previewError='This is a preview. In Daily hosting, open this shared plan to edit it first.';
+   const named=!['auto','current','map',''].includes(choice);
+   const same=JSON.stringify(view)===JSON.stringify(plan);
+   let target=null;
+   if(!same||named&&choice!==active?.id){
+     if(!canRead||!fresh||!supported||dirty||writing||pendingLoad||(!named&&!(choice==='auto'&&!plan.slots.length)))
+       throw Error(previewError);
+     const matches=records.filter(r=>(named?r.id===choice:r.plan.proposal)&&JSON.stringify(view)===JSON.stringify(r.plan));
+     if(matches.length!==1||matches[0].id===active?.id)throw Error(previewError);
+     target=matches[0];
+     // Never overwrite an unsynced edit saved on this device for the target.
+     let saved;
+     try{saved=drafts.read(target.id);}catch{throw Error(previewError);}
+     if(saved?.dirty&&JSON.stringify(saved.plan)!==JSON.stringify(target.plan))throw Error(previewError);
+   }
+   const scope=target?.plan||plan;
+   const row=(target?hostingReport(scope,data):report).rows.find(r=>r.id===id);
+   if(!row)throw Error('Reopen the dated group and try again.');
+   const official=!row.official;
+   const next=structuredClone(scope);
+   setLocationDecision(next,id,official,data.locations);
+   const destination=[row.point?.name||row.meetingPointId,railPick(scope,row.meetingPointId)?.place].filter(Boolean).join(' · ');
+   const members=slotMembers(row).map(cid=>data.congregations.find(c=>c.id===cid)?.name||cid).join(', ');
+   const prompt=[official?'Make this meeting location official?':'Return this location to Proposed?',
+     dateLabel(row.date)+' · '+destination,members,
+     'Plan · '+scope.name,
+     row.issues.length?'Review separately — '+row.issues.join(' '):'',
+     target?'This opens the selected shared schedule in Daily hosting and saves this change.':active?'This change will autosave to the shared schedule.':'This changes the device draft. Save the shared plan for others to see it.'];
+   if(!clock.confirm(prompt.filter(Boolean).join('\n\n')))return '';
+   if(target)openPlan(next,{id:target.id,revision:target.revision});
+   else plan=cleanHostingPlan(next);
+   markEdited();render();onRosterChange(true);
+   const message=(official?'Location marked official.':'Location returned to proposed.')+
+     (active?' Check the shared save status.':' Save the shared plan to share this change.');
+   say(message);return message;
+ }
  function slotTable(rows,suggestion=false){return '<div class="hp-table"><table><thead><tr><th>Congregation</th><th>Meeting for service</th><th>Pickup area</th><th>Delegate count</th><th>Notes</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>{
-  const c=data.congregations.find(c=>c.id===r.congregationId),p=data.locations.find(p=>String(p.id)===r.meetingPointId),spot=railPick(plan,r.meetingPointId),prof=report.profiles.get(r.congregationId);return `<tr class="${r.issues?.length?'hp-warning':''}"><th>${esc(withBand(c)||r.congregationId)} · ${serviceDay(r.date||selectedDay).weekday}${suggestion?'':'<small><button type="button" class="text-button" data-action="staff" data-id="'+esc(r.id)+'">Add congregation or backup</button></small>'}</th><td>${esc(p?.name||r.meetingPointId)}<small>${spot?esc(spot.place)+' · ':''}${esc(spot?.address||p?.address||'Location missing')}</small></td><td>${r.hub==='dtc'?'DTC hotels / center':'Convention Center / Denver'}</td><td>${r.delegates}</td><td>${r.staffing?staffCell(r):''}${esc(r.reason||r.issues?.join(' ')||'Planned')}${prof?.assumed?(prof.kind==='local'?'<small>Local availability assumed — confirm dates.</small>':'<small>Confirm host dates before counting.</small>'):''}${suggestion?'':'<button type="button" class="text-button" data-action="profile" data-id="'+esc(r.congregationId)+'">Review dates</button>'}</td><td>${p?'<button type="button" class="text-button" data-action="map" data-id="'+esc(p.id)+'">Show on map</button>':''}${suggestion?'':`<button type="button" class="text-button" data-action="edit-slot" data-id="${esc(r.id)}">Edit</button><button type="button" class="text-button" data-action="remove-slot" data-id="${esc(r.id)}">Remove</button>`}</td></tr>`;
+  const c=data.congregations.find(c=>c.id===r.congregationId),p=data.locations.find(p=>String(p.id)===r.meetingPointId),spot=railPick(plan,r.meetingPointId),prof=report.profiles.get(r.congregationId);return `<tr class="${r.issues?.length?'hp-warning':''}"><th>${esc(withBand(c)||r.congregationId)} · ${serviceDay(r.date||selectedDay).weekday}${suggestion?'':'<small><button type="button" class="text-button" data-action="staff" data-id="'+esc(r.id)+'">Add congregation or backup</button></small>'}</th><td>${esc(p?.name||r.meetingPointId)}<small>${spot?esc(spot.place)+' · ':''}${esc(spot?.address||p?.address||'Location missing')}</small>${suggestion?'':decisionMarkup(r)}</td><td>${r.hub==='dtc'?'DTC hotels / center':'Convention Center / Denver'}</td><td>${r.delegates}</td><td>${r.staffing?staffCell(r):''}${esc(r.reason||r.issues?.join(' ')||'Planned')}${prof?.assumed?(prof.kind==='local'?'<small>Local availability assumed — confirm dates.</small>':'<small>Confirm host dates before counting.</small>'):''}${suggestion?'':'<button type="button" class="text-button" data-action="profile" data-id="'+esc(r.congregationId)+'">Review dates</button>'}</td><td>${p?'<button type="button" class="text-button" data-action="map" data-id="'+esc(p.id)+'">Show on map</button>':''}${suggestion?'':`<button type="button" class="text-button" data-action="edit-slot" data-id="${esc(r.id)}">Edit</button><button type="button" class="text-button" data-action="remove-slot" data-id="${esc(r.id)}">Remove</button>`}</td></tr>`;
  }).join('')+'</tbody></table></div>';}
  let cardsMarkup='',movesMarkup='',teamMarkup='', reserveMarkup='', includeReserves=false;
  function renderDay(redrawStaff=true){
@@ -183,7 +232,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  }
  function markEdited(){editedHere=true;resumeId='';dirty=true;preview=null;remember();schedule(true);}
  function change(editPlan,keepFields=false){
-  const next=structuredClone(plan);editPlan(next);plan=cleanHostingPlan(next);markEdited();
+  const next=structuredClone(plan);editPlan(next);plan=keepLocationDecisions(plan,cleanHostingPlan(next));markEdited();
   if(keepFields)refreshNumbers();else render();
  }
  function editProfile(next){let p=next.profiles.find(p=>p.id===profileId);if(!p){p={id:profileId,kind:'auto',dates:null,capacity:null,notes:''};next.profiles.push(p);}return p;}
@@ -319,6 +368,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  function confirmAction(label,action,id=''){deleteId=id;$('[data-hp-confirm]').innerHTML='<div class="hp-warning hp-confirm"><p>'+esc(label)+'</p><button class="btn primary" type="button" data-action="'+action+'">Confirm</button> <button class="btn outline" type="button" data-action="cancel-confirm">Cancel</button></div>';}
  let pendingLoad=null;
  root.addEventListener('click',async event=>{const el=event.target.closest('button[data-action]');if(!el||el.disabled||busy)return;const action=el.dataset.action;try{
+  if(action==='location-decision'){reviewLocation(el.dataset.id);return;}
   if(action==='day'){selectedDay=el.dataset.date;preview=null;resetManual();renderDays();renderDay();renderAvailability();return;}
   if(action==='move-stations'){
    const items=[...root.querySelectorAll('[data-rail-move]')].filter(s=>s.value).map(s=>({id:s.dataset.railMove,from:s.dataset.from,to:s.value}));
@@ -394,7 +444,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    $('[data-support-note]').textContent=c.name+' added to this group.';return;
   }
   if(action==='suggest'){if(!data.ready)throw Error('Wait for current congregation and location data.');preview=suggestHosting(plan,data,selectedDay);renderDay();say('Review the suggested hosts and meeting points. Nothing is added until you accept.');return;}
-  if(action==='accept'){if(!data.ready)throw Error('Current location data is required.');if(!preview)return;change(p=>{p.slots.push(...preview.slots.map(s=>({...s,id:uid()})));});return;}
+  if(action==='accept'){if(!data.ready)throw Error('Current location data is required.');if(!preview)return;change(p=>{p.slots.push(...preview.slots.map(s=>({...s,id:uid(),official:false})));});return;}
   if(action==='dismiss'){preview=null;renderDay();return;}
   if(action==='paste-schedule'){
    const msg=$('[data-paste-status]'),box=$('[data-plan-rows]');
@@ -447,12 +497,13 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    if(!data.ready)throw Error('Wait for current location data.');const slot={id:$('[data-manual="id"]').value||uid(),date:selectedDay};for(const field of ['congregationId','meetingPointId','hub','delegates'])slot[field]=$('[data-manual="'+field+'"]').value;
    const original=plan.slots.find(s=>s.id===slot.id);
    if(original?.support?.some(h=>h.id===slot.congregationId)||otherGroupUses(plan,slot,slot.congregationId))throw Error('This congregation is already assigned to a group on this date.');
+   if(!original)slot.official=false;
    if(original?.support)slot.support=original.support;
    if(original && original.congregationId===slot.congregationId)slot.leadPublishers=original.leadPublishers;
    const candidate=cleanHostingPlan({...plan,slots:original?plan.slots.map(s=>s.id===slot.id?slot:s):[...plan.slots,slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);const tentative=plan.proposal && row.congregation?.planningRole==='invited' && row.issues.every(issue=>
      (issue.startsWith('Meeting point is not')&&row.point&&railPick(plan,row.meetingPointId)&&row.point.busStatus!=='not-suitable')||
      (issue.startsWith('Confirm the visiting')&&row.profile?.assumed&&row.profile.kind==='visiting'&&['2027-05-26','2027-05-27'].includes(row.date)));
-   if(!row.valid&&!tentative)throw Error(row.issues.join(' '));plan=candidate;markEdited();resetManual();render();say('Hosting slot updated.');return;
+   if(!row.valid&&!tentative)throw Error(row.issues.join(' '));plan=keepLocationDecisions(plan,candidate);markEdited();resetManual();render();say('Hosting slot updated.');return;
   }
   if(action==='remove-slot'){change(p=>{p.slots=p.slots.filter(s=>s.id!==el.dataset.id);});return;}
   if(action==='clear-day'){confirmAction('Remove all hosting slots for '+dateLabel(selectedDay)+' from this draft?','confirm-clear-day',selectedDay);return;}
@@ -485,7 +536,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  const flush=()=>{if(timer!==null)void syncShared();};
  clock.addEventListener('pagehide',flush);
  root.ownerDocument.addEventListener('visibilitychange',()=>{if(root.ownerDocument.hidden)flush();});
- return {getPlan:()=>structuredClone(plan),getReport:()=>report,loadPlan:load,
+ return {reviewLocation,getPlan:()=>structuredClone(plan),getReport:()=>report,loadPlan:load,
   getRosterPlans:()=>canRead&&fresh?records.map(({id,plan,updated})=>({id,updated,plan:structuredClone(plan)})):[],
   applyScenarioPlan(value){if(busy)throw Error('Wait for the current save to finish.');openPlan(value);onRosterChange(true);markEdited();controls();say('Scenario opened as a new device draft.');},
   setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();schedule();if(!data.ready)say(waiting);else if($('[data-hp-status]').textContent===waiting)say('');}},
