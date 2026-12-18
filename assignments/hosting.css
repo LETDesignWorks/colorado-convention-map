@@ -44,3 +44,7 @@
 .decision-line .decision-badge.official{background:#d8f5e9;color:#075a45}
 .decision-line .text-button{min-height:32px;text-decoration:underline;text-underline-offset:2px}
 @media print{.decision-line button{display:none!important}}
+.location-review-dialog{width:min(460px,92vw);max-height:88vh;overflow:auto;border:0;border-radius:16px;padding:24px;color:#17354e;box-shadow:0 18px 65px #10294544}
+.location-review-dialog::backdrop{background:#10294599}
+.location-review-dialog h3{margin:0 0 12px}
+.location-review-dialog .hp-actions{justify-content:flex-end;margin-bottom:0}

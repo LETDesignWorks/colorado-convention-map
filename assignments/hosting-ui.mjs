@@ -26,6 +26,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  <div data-open-proposal></div>
  <div class="decision-line" data-hp-location-review hidden>
    <button type="button" class="btn primary" data-action="make-all-official"></button>
+   <button type="button" class="btn outline" data-return-all data-action="return-all-proposed" hidden></button>
    <span role="status"></span>
  </div>
  <div data-proposal></div><div data-hp-site-use></div><div data-rail-moves></div><div data-reserve-summary></div><div data-team-choices></div><p data-team-message role="status"></p>
@@ -49,6 +50,10 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  <p>Create a separate proposal from the open plan’s daily totals, in groups of 50. Copy the four import columns without headings. Use days 1–7 in date order, meeting IDs or AH, DCC and R1–R6, then lead ID and optional partner ID. The two large venues allow five groups apiece. Only Wednesday and Thursday allow visiting hosts. Review the draft before saving.</p>
  <label>Schedule rows<textarea data-plan-rows rows="5" maxlength="160000" style="width:100%" placeholder="Day   Venue   Lead   Partner"></textarea></label>
  <button type="button" class="btn outline" data-action="paste-schedule">Open as new proposal</button><p data-paste-status role="status"></p></details><p data-hp-access class="intro-copy"></p><div data-hp-saved></div><div data-hp-confirm></div>`;
+ root.insertAdjacentHTML('beforeend',`<dialog class="location-review-dialog" aria-labelledby="locationReviewTitle">
+   <h3 id="locationReviewTitle"></h3><div data-review-details></div>
+   <div class="hp-actions"><button type="button" class="btn outline" data-review-cancel autofocus>Cancel</button>
+   <button type="button" class="btn primary" data-review-commit></button></div></dialog>`);
  const waiting='Waiting for current meeting approvals and congregation addresses.';
  const $=s=>root.querySelector(s),say=s=>{$('[data-hp-status]').textContent=s;};
  mountMeetingListToggle($('[data-hp-days-toggle]'),$('#expectedDelegatesDetails'),{storage,key:'denver2027.assignments.expected-delegates',expandedLabel:'Minimize',collapsedLabel:'Expand'});
@@ -116,10 +121,16 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    container.hidden=!canWrite||!scope?.slots?.length||!data.ready;
    if(container.hidden)return;
    const {eligible,skipped}=proposedLocations(scope),count=eligible.length;
-   container.hidden=!count&&!skipped;
+   const official=scope.slots.filter(s=>s.official).length;
+   container.hidden=!count&&!skipped&&!official;
    const button=container.querySelector('button');
    button.hidden=!count;
-   button.disabled=!count||busy||Boolean(active&&(!fresh||!supported||!editingShared));
+   const locked=busy||Boolean(active&&(!fresh||!supported||!editingShared));
+   button.disabled=!count||locked;
+   const undo=container.querySelector('[data-return-all]');
+   undo.hidden=!official;
+   undo.disabled=!official||locked;
+   undo.textContent='Return all official locations to proposed ('+official+')';
    button.textContent=skipped?'Make '+count+' eligible '+(count===1?'location':'locations')+' official':'Make all proposed locations official ('+count+')';
    container.querySelector('span').textContent=pendingNotice(skipped);
  }
@@ -160,26 +171,51 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
      row.issues.length?'Review separately — '+row.issues.join(' '):''],
      official?'Location marked official.':'Location returned to proposed.');
  }
- function reviewProposedLocations(view=plan,choice='current'){
+ function reviewProposedLocations(view=plan,choice='current',revert=false,notify=say){
    const target=decisionTarget(view,choice),scope=target?.plan||plan;
-   const {eligible,skipped}=proposedLocations(scope),count=eligible.length;
+   const {eligible,skipped}=revert?{eligible:scope.slots.filter(s=>s.official),skipped:0}:proposedLocations(scope);
+   const count=eligible.length;
+   if(revert&&!count)throw Error('There are no official locations in this plan.');
    if(!count)throw Error(pendingNotice(skipped)||'There are no proposed locations in this plan.');
-   const next=structuredClone(scope);
-   for(const slot of eligible)setLocationDecision(next,slot.id,true,data.locations);
    const rows=(target?hostingReport(scope,data):report).rows;
-   const flagged=rows.filter(r=>assignmentStatus(scope,r)==='Proposed'&&isApprovedMeeting(r.point)&&r.issues.length).length;
+   const flagged=revert?0:rows.filter(r=>assignmentStatus(scope,r)==='Proposed'&&isApprovedMeeting(r.point)&&r.issues.length).length;
    const noun=count===1?'location':'locations';
-   return confirmDecisions(target,next,[
-     'Make '+count+' proposed '+noun+' official across all service dates?',
-     'This includes groups hidden by filters. Existing official locations will stay official.',
+   const dialog=$('.location-review-dialog'),commit=$('[data-review-commit]');
+   const before=JSON.stringify(view),ref=JSON.stringify(active),token=generation;
+   $('#locationReviewTitle').textContent=revert?'Return '+count+' official '+noun+' to proposed?':'Make '+count+' proposed '+noun+' official?';
+   $('[data-review-details]').innerHTML=[scope.name,
+     'This applies to all service dates, including groups hidden by filters. Dates, teams and meeting points will stay the same.',
      skipped?skipped+' will stay proposed pending approval or a map pin.':'',
-     flagged?'Other planning warnings will remain for '+flagged+(flagged===1?' group.':' groups.'):''],
-     count+' '+noun+' marked official.'+(skipped?' '+skipped+' left proposed.':''));
+     flagged?'Other planning warnings will remain for '+flagged+(flagged===1?' group.':' groups.'):'',
+     saveDestination(target)].filter(Boolean).map(s=>'<p>'+esc(s)+'</p>').join('');
+   commit.textContent=revert?'Return '+count+' to proposed':'Make '+count+' official';
+   $('[data-review-cancel]').onclick=()=>dialog.close();
+   dialog.onclose=()=>{if(!dialog.open)commit.onclick=null;};
+   commit.onclick=()=>{
+     if(!dialog.open)return;
+     dialog.close();
+     try{
+       const current=decisionTarget(view,choice);
+       if(token!==generation||ref!==JSON.stringify(active)||current?.id!==target?.id||current?.revision!==target?.revision||
+          before!==JSON.stringify(current?.plan||plan)||(!revert&&proposedLocations(scope).eligible.length!==count))
+         throw Error('The plan or approvals changed. Review the locations again.');
+       const next=structuredClone(scope);
+       for(const slot of eligible)setLocationDecision(next,slot.id,!revert,data.locations);
+       const result=count+' '+noun+(revert?' returned to proposed.':' marked official.')+(skipped?' '+skipped+' left proposed.':'');
+       notify(applyDecisions(current,next,result));
+     }catch(error){notify(error.message,true);}
+   };
+   dialog.showModal();
+ }
+ function saveDestination(target){
+   return target?'This opens the selected shared schedule in Daily hosting and saves this change.':active?'This change will autosave to the shared schedule.':'This changes the device draft. Save the shared plan for others to see it.';
  }
  function confirmDecisions(target,next,details,result){
-   const prompt=[...details,'Plan · '+next.name,
-     target?'This opens the selected shared schedule in Daily hosting and saves this change.':active?'This change will autosave to the shared schedule.':'This changes the device draft. Save the shared plan for others to see it.'];
+   const prompt=[...details,'Plan · '+next.name,saveDestination(target)];
    if(!clock.confirm(prompt.filter(Boolean).join('\n\n')))return '';
+   return applyDecisions(target,next,result);
+ }
+ function applyDecisions(target,next,result){
    if(target)openPlan(next,{id:target.id,revision:target.revision});
    else plan=cleanHostingPlan(next);
    markEdited();render();onRosterChange(true);
@@ -420,6 +456,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  let pendingLoad=null;
  root.addEventListener('click',async event=>{const el=event.target.closest('button[data-action]');if(!el||el.disabled||busy)return;const action=el.dataset.action;try{
   if(action==='make-all-official'){reviewProposedLocations();return;}
+  if(action==='return-all-proposed'){reviewProposedLocations(plan,'current',true);return;}
   if(action==='location-decision'){reviewLocation(el.dataset.id);return;}
   if(action==='day'){selectedDay=el.dataset.date;preview=null;resetManual();renderDays();renderDay();renderAvailability();return;}
   if(action==='move-stations'){
@@ -594,6 +631,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
   setData(next){const changed=JSON.stringify(next)!==JSON.stringify(data);data=structuredClone(next);if(changed){preview=null;render();schedule();if(!data.ready)say(waiting);else if($('[data-hp-status]').textContent===waiting)say('');}},
   setShared({items=[],read=false,write=false,current=false,enabled=false,reset=false,note='',accountId=owner}={}){
    if(reset||accountId!==owner||(!read&&canRead)){
+    if($('.location-review-dialog').open)$('.location-review-dialog').close();
     generation++;busy=false;stopSync();pendingLoad=null;$('[data-hp-confirm]').replaceChildren();
     if(accountId!==owner){
      const guestEdit=!owner && editedHere && !active ? plan : null;
