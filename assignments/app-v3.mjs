@@ -10,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=rail-1218b';
+import {initHostingPlanner} from './hosting-app.mjs?v=rail-1218c';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -38,8 +38,8 @@ function focusRail(){
 }
 import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=group-1217d';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-1218b';
-import {printSchedule} from './rail-ui.mjs?v=rail-1218b';
+import {openPrintPreview} from './meeting-print.mjs?v=rail-1218c';
+import {printSchedule} from './rail-ui.mjs?v=rail-1218c';
 import {workbookBytes} from './excel-export.mjs?v=field-service-1217c';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';

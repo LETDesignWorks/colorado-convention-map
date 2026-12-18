@@ -1,9 +1,10 @@
+import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 import {jointTravel,trip} from './group-travel.mjs?v=group-1217d';
 import {railPrintLabel} from './location-use.mjs?v=rail-label-1217b';
 import {isRailStation} from './parking-model.mjs';
 import {railParking} from './rail-parking.mjs?v=field-service-1217c';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-1218b';
+import {openPrintPreview} from './meeting-print.mjs?v=rail-1218c';
 import {picks,railPick,proposedPool,routeLink} from './rail-picks.mjs?v=field-service-1217c';
 import {distanceMiles} from './location-model.mjs';
 
@@ -39,10 +40,12 @@ export function railCards(plan,data){
    const p=data.locations.find(v=>v.id===x.id);
    if(!p)return '<article>Waiting for rail station '+esc(x.id)+'</article>';
    const count=plan.slots.filter(s=>s.meetingPointId===x.id).length;
+   const fromUnion=unionTrip(p.id);
    const lot=railParking(x,p);
    const parking=lot.search?esc(lot.label)+' · <a href="'+esc(lot.url)+'" target="_blank" rel="noopener noreferrer">Find parking</a>':
      '<a href="'+esc(lot.url)+'" target="_blank" rel="noopener noreferrer">'+esc(lot.label)+'</a>';
    return `<article><h4>★ ${i+1} · ${esc(p.name)}</h4><span>${center?distanceMiles(center,p).toFixed(1)+' mi from convention center · ':''}${count} group${count===1?'':'s'} · ${p.busStatus==='approved'?'Station approved':'Review station'}</span>
+   ${fromUnion?'<p><b>From Union Station · weekday AM estimate</b><br>'+esc(fromUnion.detail)+' <a href="https://app.rtd-denver.com/" target="_blank" rel="noopener noreferrer">Check May service</a></p>':''}
    <p><b>Suggested field service meeting location</b><br>${esc(x.place)} · ${esc(x.address)}</p>
    <p><b>Suggested parking</b><br>${parking}${lot.warning?'<br><strong>'+esc(lot.warning)+'</strong>':''}</p><p>${esc(x.note)}</p>
    <button type="button" class="text-button" data-action="map" data-id="${esc(x.id)}">Show station</button> · <a href="${esc(routeLink(p,x))}" target="_blank" rel="noopener">Walking directions</a>

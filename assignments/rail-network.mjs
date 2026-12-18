@@ -1,3 +1,4 @@
+import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 // Schematic derived from RTD's rail map and approved January 3, 2027
 // changes. The T ends January 3. D/H/L are context, not operating trains.
 // Station codes are supplied by the same lists as the geographic overview.
@@ -187,51 +188,64 @@ export function railNetworkSvg({selected=[],alternatives=[]}={}){
   text(349,541,'SOUTHWEST',10,true,muted);
   text(782,541,'SOUTHEAST',10,true,muted);
   text(315,307,'DOWNTOWN',10,true,muted);
+  text(423,659,'DIRECT FROM UNION',9.9,true,muted);
+  train(431,676,'W',9);text(446,680,'Jeffco Government Center–Golden',10.8);
+  train(431,697,'E',9);text(446,701,'RidgeGate Parkway',10.8);
+  train(431,718,'C',9);text(446,722,'Littleton–Mineral',10.8);
   text(44,724,'Schematic · not to scale',9.8,false,muted);
-  box(493,561,133,98,'#eaf2f5',7);
-  text(505,581,'AT BELLEVIEW',10,true);
-  text(505,600,'For Dayton, change',10.8);
-  text(505,615,'from E to R toward',10.8);
-  text(505,630,'Peoria. Dayton is',10.8);
-  text(505,645,'the next stop.',10.8);
-  // This key stays valid if the user changes which stations are selected.
+  box(493,549,133,91,'#eaf2f5',7);
+  text(505,569,'DAYTON',10,true);
+  text(505,587,'E to Belleview, 36 min',10.8);
+  text(505,602,'Transfer, 16 min',10.8);
+  text(505,617,'R toward Peoria,',10.8);
+  text(505,632,'4 min to Dayton',10.8);
+  // Keep the line legend available when the sidebar shows journey times.
+  text(557,108,'COMMUTER RAIL',9.7,true,muted);
+  for(const [i,s,place] of [[0,'A','Denver Airport'],[1,'B','Westminster'],[2,'G','Wheat Ridge / Ward Road'],[3,'N','Eastlake / 124th']]){
+    train(565,126+i*21,s,9);text(580,130+i*21,place,10.8);
+  }
   const x=896;
   box(x,84,302,650,white,10,pale);
-  box(x,84,302,66,navy,10);box(x,135,302,15,navy);
-  text(x+16,111,'From Union Station',19,true,white);
-  text(x+16,133,'January 3, 2027 service plan',12,false,'#e4eff5');
-  function row(y,s,heading,l1,l2){
-    train(x+27,y+1,s,13);
-    text(x+50,y+3,heading,13.25,true);
-    text(x+50,y+21,l1,11.7,false,muted);
-    if(l2)text(x+50,y+37,l2,11.7,false,muted);
+  box(x,84,302,56,navy,10);box(x,124,302,16,navy);
+  text(x+15,109,'From Union Station',18.5,true,white);
+  text(x+15,129,'Weekday mornings   /   Approximate time',11.5,false,'#e4eff5');
+  // Match the live S/A keys by station ID even after picks change. Keep
+  // unreviewed stations on the diagram without guessing a trip for them.
+  function tripRow(id,y,short,ix){
+    const trip=unionTrip('rtd-'+id),mark=codes.get('rtd-'+id);
+    if(ix%2===0)box(903,y-14.5,288,21,'#f0f5f7');
+    if(mark)tag(909,y,mark.code,mark.tone);
+    text(942,y,short,11.5,true,navy);
+    if(trip.change==='Direct')train(1108,y-4,trip.line,9.3);
+    if(trip.mode==='bus')text(1107,y,trip.street,10.3,false,muted,'end');
+    if(trip.mode==='origin')text(1107,y,'Start here',10.3,false,muted,'end');
+    if(trip.line==='E to R')text(1118,y,'E to R',11,true,navy,'end');
+    text(1183,y,trip.minutes,11.6,true,navy,'end');
   }
-  row(173,'W','Jeffco Government Center–Golden','Decatur–Federal, Knox, Perry','and Sheridan');
-  row(231,'E','RidgeGate Parkway','Louisiana / Pearl, Belleview, Orchard,','Arapahoe and County Line');
-  row(289,'C','Littleton–Mineral','Englewood during construction');
-  line('912,326 1181,326',pale,1);
-  text(912,348,'Transfers to the R Line',13.6,true);
-  row(371,'R','RidgeGate Parkway to Peoria','Dayton, Belleview, Orchard, Arapahoe','at Village Center and County Line');
-  line('912,424 1181,424',pale,1);
-  text(912,447,'Commuter trains from Union',13.6,true);
-  for(const [i,s,place] of [[0,'A','Denver Airport via Peoria'],[1,'B','Westminster'],[2,'G','Wheat Ridge / Ward Road'],[3,'N','Eastlake / 124th']]){
-    train(922,468+i*23,s,9.8);text(944,472+i*23,place,11.8);
-  }
-  box(906,557,282,166,'#fff3e2',7);
-  text(919,579,'Check service before May',14,true,potentialColor);
-  text(919,598,'D, H and L are suspended in the January plan.',11.1);
-  text(919,614,'If downtown service returns, check these lines.',11.1);
-  text(919,635,'D',11.7,true,potentialColor);text(942,635,'Englewood and the downtown loop',11.25);
-  text(919,652,'H',11.7,true,potentialColor);text(942,652,'Louisiana / Pearl, Dayton and the loop',11.25);
-  text(919,669,'L',11.7,true,potentialColor);text(942,669,'Welton, Stout and California stops',11.25);
-  text(919,691,'Recheck the C train to Englewood. The',11.1,true);
-  text(919,707,'temporary T ends January 3, 2027.',11.1,true);
+  text(910,158,'Direct trains   /   No changes',12.2,true,selectedColor);
+  [[175,'Decatur–Federal'],[176,'Knox'],[177,'Perry'],[178,'Sheridan'],[128,'Louisiana / Pearl'],[60,'Englewood'],[125,'Belleview'],[124,'Orchard'],[2,'Arapahoe / Village Center'],[119,'County Line']]
+    .forEach(([id,name],i)=>tripRow(id,179+21*i,name,i));
+  text(910,392,'One train change at Belleview',12.2,true,selectedColor);
+  tripRow(130,413,'Dayton',0);
+  text(911,435,'Allow 16 min to connect. Ride R for one stop.',11,false,muted);
+  text(910,459,'FreeRide bus + walk   /   No train',12.2,true,potentialColor);
+  text(910,476,'Toward Civic Center',10.6,false,muted);
+  text(1107,476,'Get off at',10.6,true,muted,'end');
+  text(1183,476,'Total',10.6,true,muted,'end');
+  [[67,'Theatre District / CCC'],[69,'16th / California'],[70,'16th / Stout'],[71,'18th / California'],[72,'18th / Stout'],[73,'20th / Welton']]
+    .forEach(([id,name],i)=>tripRow(id,496+i*21,name,i));
+  tripRow(89,624,'Union Station',0);
+  box(905,642,284,82,'#fff3e2',7);
+  text(916,660,'January 3, 2027 service plan',11.8,true,potentialColor);
+  text(916,678,'D, H and L are suspended. The temporary T ends',10.6);
+  text(916,692,'January 3. Check C or D for Englewood and H for',10.6);
+  text(916,706,'Louisiana / Pearl and Dayton before May travel.',10.6);
   line('26,747 1198,747',pale,1);
   text(26,766,'RTD sources',10.8,true,navy);
-  for(const [x0,label,url] of [[111,'Rail map',rtd+'/system-map'],[190,'January changes',rtd+'/service-changes/final-january-27-service-changes'],[317,'Downtown project',rtd+'/railproject'],[445,'Next Ride',nextRide]]){
+  for(const [x0,label,url] of [[111,'Rail map',rtd+'/system-map'],[190,'January changes',rtd+'/service-changes/final-january-27-service-changes'],[317,'Downtown project',rtd+'/railproject'],[445,'Next Ride',nextRide],[523,'FreeRide',rtd+'/routes-services/other-services/16th-street-freeride']]){
     link(url,()=>text(x0,766,label,10.8,true,'#12609a'));
   }
-  text(1198,766,'Line letters link to RTD schedules or project updates. Confirm May service before travel.',10.8,false,muted,'end');
+  text(1198,766,'Estimates start at departure. Add the first wait and the trip from the station to the meeting.',10.8,false,muted,'end');
   put('</svg>');
   return parts.join('');
 }

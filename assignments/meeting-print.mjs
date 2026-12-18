@@ -1,10 +1,10 @@
-import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs';
+import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=rail-1218c';
 import {railParking,railPoints} from './rail-parking.mjs?v=field-service-1217c';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 import {usagePages,usePrintStyles} from './location-use.mjs?v=rail-label-1217b';
 import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=use-20261217a';
-import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=field-service-1217c';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=rail-1218c';
 import {picks} from './rail-picks.mjs';
 
 // Request a map extent only. No names, addresses, group data or dates are sent.
@@ -57,6 +57,21 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 .cap-flag{display:block;width:max-content;max-width:100%;margin:2pt 0;padding:1pt 3pt;color:#07543d;background:#dff6e8;border:1pt solid currentColor;border-radius:3pt;font-size:9pt}
 .cap-at{color:#764006;background:#fff3d9}.cap-guide{font-size:9pt;color:#164761}
 .rail-layout{display:grid;grid-template-columns:43% minmax(0,1fr);gap:14pt;align-items:start;margin:5pt 0 8pt}
+.union-times{margin-top:6pt;font-size:9.2pt;line-height:1.14;font-variant-numeric:tabular-nums}
+.union-times caption{text-align:left;padding:3pt 5pt;color:white;background:#154465;font-weight:bold}
+.union-times td,.union-times th{padding:2pt 4pt;border:0;background:none;vertical-align:middle}
+.union-times th{width:48%;color:#154465}
+.union-times tr:nth-child(odd){background:#eff5f6}
+.union-times b{display:inline-block;min-width:14pt;color:#1657ab}
+.union-note{font-size:8.4pt;line-height:1.16;margin-top:4pt;color:#385369}
+@media print{
+ .rail-layout{grid-template-columns:40% minmax(0,1fr);gap:11pt}
+ .rail-layout .rail-entry{padding:4pt 0;line-height:1.16;font-size:9.25pt}
+ .rail-layout .rail-entry h2{font-size:10.5pt;margin-bottom:2pt}
+ .rail-sheet .atlas-foot{font-size:8.4pt;line-height:1.26;padding-top:4pt}
+ .rail-closeup .close-layout{grid-template-columns:55% minmax(0,1fr)}
+ .rail-closeup .stop-detail{padding:7pt 0}
+}
 .rail-sheet .map-kicker{color:#245784;font-weight:bold;font-size:9pt}
 .rail-sheet p{font-size:9.5pt;color:#375770}
 .rail-network{break-inside:avoid}
@@ -68,7 +83,7 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 .rail-line{display:grid;grid-template-columns:42pt minmax(0,1fr);align-items:baseline}
 .rail-line b{font-size:9pt;color:#09634f}.rail-line a{color:#133e67;text-underline-offset:1.5pt;text-decoration-color:#8ba6bc}
 .rail-lot{margin-top:2pt}.rail-lot b{color:#295584}.rail-caution{display:block;color:#8a410f;font-size:9pt}
-@media screen and (max-width:820px){.rail-layout{grid-template-columns:1fr}.rail-layout>svg{max-width:440px;margin:auto}}
+@media screen and (max-width:820px){.rail-layout{grid-template-columns:1fr}.rail-layout svg{max-width:440px;margin:auto}}
 .service-schedule thead{display:table-header-group}
 .service-schedule th{background:#dbeaf1;color:#173c56;vertical-align:middle}
 .service-schedule th:nth-child(4),.assigned-delegates{text-align:center}
@@ -92,8 +107,9 @@ const largeRailStyles=`
  .rail-network>svg{max-width:15.65in}
  .rail-comparison .rc-kicker,.rc-foot{font-size:11pt}
  .rail-comparison h1{font-size:22pt}
- .rail-comparison p,.rc-list{font-size:12pt}
- .rc-row,.rc-group{padding:5pt}
+ .rail-comparison p{font-size:12pt}
+ .rc-list{font-size:11.4pt}
+ .rc-row,.rc-group{padding:4.2pt}
  .rc-row b{min-width:22pt}
  .rc-dense .rc-row{font-size:10pt;padding-block:3pt}
 }`;
@@ -161,7 +177,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    show('');
    try{
     const [{railComparison,comparisonRows,comparisonStyles},{railNetworkSvg}]=await Promise.all([
-     import('./rail-overview.mjs?v=rail-1218b'),import('./rail-network.mjs?v=rail-1218b')
+     import('./rail-overview.mjs?v=rail-1218c'),import('./rail-network.mjs?v=rail-1218c')
     ]);
     if(signal.aborted)return;
     // All three packets share the same current selection and station codes.

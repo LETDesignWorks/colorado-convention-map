@@ -1,4 +1,5 @@
 import {railDefaults} from './rail-picks.mjs';
+import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 import {escapeText as esc} from './meeting-atlas.mjs?v=use-20261217a';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
@@ -144,9 +145,10 @@ function key(rows,used){
   if(!rows.length)return '';
   const title=used?'Selected stations':'Potential stations';
   return `<div class="rc-list ${used?'rc-sel':'rc-alt'}">
-    <div class="rc-group"><b>${title} · ${rows.length}</b><span>Meeting place</span>${used?'<span>Service date</span>':''}</div>
+    <div class="rc-group"><b>${title} · ${rows.length}</b><span>From Union Station</span><span>Meeting place</span>${used?'<span>Date</span>':''}</div>
     ${rows.map(r=>`<div class="rc-row">
       <span><b>${r.code}</b> ${link(r.stationUrl,r.name)}${!r.pin?' (pin needed)':''}</span>
+      <span class="rc-trip">${esc(unionTrip(r.id)?.compact||'Check RTD')}</span>
       <span>${link(r.meetingUrl,r.place)}</span>
       ${used?`<span>${esc(r.dates||'No date')}</span>`:''}
     </div>`).join('')}
@@ -162,11 +164,14 @@ export function railComparison(options){
   const html=`<section class="rail-comparison${rows.length>19?' rc-dense':''}">
     <div class="rc-kicker">Denver 2027 · Field service</div>
     <h1>${only?'Potential rail stations only':'Selected and potential rail stations'}</h1>
-    <p>${only?'These alternatives are outside the current selection.':'Green S labels show selected stations. Orange A labels show alternatives.'} Select a station or meeting place to open its map.</p>
+    <p>Weekday morning estimates start at departure from Union Station. Allow extra time to reach the meeting. Select a station or meeting place to open its map.</p>
     <div class="rc-body"><div class="rc-figure">
       <img class="rail-base" alt="" src="${esc(url)}">${svg}
     </div><div>${key(shown,true)}${key(alternatives,false)}</div></div>
-    <div class="rc-foot">${missing?`<b>${missing} map pins need review.</b> `:''}Confirm group permission, parking and train service before use.
+    <div class="rc-foot">${missing?`<b>${missing} map pins need review.</b> `:''}
+    ${rows.some(r=>r.id==='rtd-130')?'<b>Dayton</b> · Change at Belleview to the R train toward Peoria. The estimate includes the transfer. ':''}
+    ${rows.some(r=>unionTrip(r.id)?.mode==='bus')?'<b>Bus + walk</b> · Use the 16th Street FreeRide while downtown trains are suspended. ':''}
+    Confirm permission, parking and ${link('https://app.rtd-denver.com/','May service')} before use.
     ${link('https://www.openstreetmap.org/copyright','© OpenStreetMap contributors · openstreetmap.org/copyright')} · ${link('https://www.rtd-denver.com/system-map','RTD')}</div>
   </section>`;
   return {html,note};
@@ -183,8 +188,9 @@ export const comparisonStyles=`
 .rail-comparison a{color:inherit;text-underline-offset:1.6pt;text-decoration-color:#91a7ad}
 .rc-list{--tone:#984208;margin-bottom:6pt;font-size:8.6pt;line-height:1.18}
 .rc-sel{--tone:#00685c}
-.rc-row,.rc-group{display:grid;grid-template-columns:48% 52%;align-items:center;padding:3.25pt 4pt;break-inside:avoid}
-.rc-sel .rc-row,.rc-sel .rc-group{grid-template-columns:40% 41% 19%}
+.rc-row,.rc-group{display:grid;grid-template-columns:35% 31% 34%;align-items:center;padding:3pt 4pt;break-inside:avoid}
+.rc-sel .rc-row,.rc-sel .rc-group{grid-template-columns:32% 26% 29% 13%}
+.rc-trip{font-weight:bold;color:#204766;font-variant-numeric:tabular-nums}
 .rc-group{background:var(--tone);color:white;font-weight:bold;padding:4pt}
 .rc-row span{overflow-wrap:anywhere;padding-right:3pt}
 .rc-row b{color:var(--tone);display:inline-block;min-width:16pt}

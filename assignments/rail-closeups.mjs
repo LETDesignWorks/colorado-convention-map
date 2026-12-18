@@ -1,4 +1,5 @@
-import {chartLayout} from './meeting-map-page.mjs?v=field-service-1217c';
+import {chartLayout} from './meeting-map-page.mjs?v=rail-1218c';
+import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 import {escapeText as esc} from './meeting-atlas.mjs?v=use-20261217a';
 import {mapSearch} from './rail-parking.mjs?v=field-service-1217c';
 
@@ -59,6 +60,7 @@ function areaMap(sheet,background){
 
 export function closeupPage(sheet,background=''){
  const {index,entry}=sheet,{spot,from,points,parking,days,name,stationAddress}=entry;
+ const trip=unionTrip(spot.id);
  const destination=points.meeting?coords(points.meeting):spot.address;
  const item=(code,title,main,detail,note,action)=>`<div class="stop-detail" style="--pin:${colors[code]}">
  <h2><span>${code}</span>${title}</h2><strong>${main}</strong>${detail?'<div>'+esc(detail)+'</div>':''}
@@ -67,6 +69,7 @@ export function closeupPage(sheet,background=''){
  return `<section class="atlas-sheet rail-sheet rail-closeup">
  <div class="map-kicker">Denver 2027 · Selected rail stations · Station ${index+1}</div>
  <h1><span class="rail-num">${index+1}</span> ${esc(name)} <span class="stop-day">${esc(days)}</span></h1>
+ <div class="union-trip"><b>From Union Station · weekday AM estimate</b> &nbsp; ${esc(trip?.detail||'Check RTD for this station.')} &nbsp; ${link('https://app.rtd-denver.com/','Check May service')}</div>
  <div class="close-layout"><div>${areaMap(sheet,background)}</div><div>
  ${item('S','Light rail station',from?link(mapSearch(coords(from)),name):esc(name),stationAddress,'',from?link(walk(coords(from),destination),'Walk from station to meeting'):'')}
  ${item('M','Suggested field service meeting location',link(mapSearch(destination),spot.place),spot.address,points.meetingNote||(!points.meeting?'Meeting pin pending.':''),
@@ -78,7 +81,9 @@ export function closeupPage(sheet,background=''){
 
 export const closeStyles=`
 .rail-meeting b{color:#09634f}.rail-meeting a,.stop-detail a{color:#154d7a;text-underline-offset:1.5pt;text-decoration-color:#94acbf}
-.rail-closeup h1{display:flex;align-items:center;gap:7pt;margin-bottom:10pt}
+.rail-closeup h1{display:flex;align-items:center;gap:7pt;margin-bottom:5pt}
+.union-trip{background:#eff5f6;border-left:3pt solid #00685c;padding:4pt 6pt;font-size:9.5pt;line-height:1.25;margin-bottom:7pt}
+.union-trip b{color:#00685c}.union-trip a{color:#164f82;white-space:nowrap}
 .rail-closeup .stop-day{margin-left:auto;font-size:11pt;color:#184e77;text-align:right}
 .close-layout{display:grid;grid-template-columns:57% minmax(0,1fr);gap:16pt;margin-bottom:8pt}
 .close-layout svg{display:block;width:100%;border:1px solid #bbcdd8;border-radius:6pt}

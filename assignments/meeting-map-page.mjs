@@ -1,4 +1,5 @@
 import {mapSearch} from './rail-parking.mjs';
+import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
 import {escapeText as esc,driveLabel,timeFor,gapSummary} from './meeting-atlas.mjs?v=use-20261217a';
 
@@ -174,6 +175,16 @@ function railRow({item,index}){
  <div class="rail-line rail-lot"><b>Parking</b><span>${lot}${parking.warning?'<strong class="rail-caution">'+esc(parking.warning)+'</strong>':''}</span></div>
  </article>`;
 }
+function unionTimes(page){
+ const rows=page.map(({index,item})=>{
+  const name=item.name.replace(/ Station$/,'').replace('Union Station Transit Center','Union Station');
+  const trip=unionTrip(item.spot.id);
+  return `<tr><th scope="row"><b>${index+1}</b>${esc(name)}</th><td>${esc(trip?.compact||'Check RTD')}</td></tr>`;
+ });
+ return `<table class="union-times"><caption>From Union Station · weekday morning estimates</caption>
+ <tbody>${rows.join('')}</tbody></table>
+ <div class="union-note">Times start at departure. ${page.some(({item})=>unionTrip(item.spot.id)?.mode==='bus')?'Bus + walk uses the 16th Street FreeRide. ':''}${page.some(({item})=>item.spot.id==='rtd-130')?'For Dayton, change at Belleview. ':''}Check May service with RTD.</div>`;
+}
 export function railPage(sheet,atlas,street=''){
  const pages=railGroups(sheet.items);
  const map=geography(sheet,atlas.references,street);
@@ -182,7 +193,8 @@ export function railPage(sheet,atlas,street=''){
  <h1>Selected rail stations</h1>
  <p>Numbers mark stations. Select a meeting address or parking location to open Google Maps.</p>
  <div class="rail-layout">
- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 502" style="width:100%;display:block;font-family:Arial,sans-serif" role="img" aria-label="Numbered rail stations">${map}</svg>
+ <div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 502" style="width:100%;display:block;font-family:Arial,sans-serif" role="img" aria-label="Numbered rail stations">${map}</svg>
+ ${unionTimes(page)}</div>
  <div class="rail-key">${page.map(railRow).join('')}</div></div>
  <div class="atlas-foot"><strong>Suggested locations only.</strong> Confirm the walking route, group permission, parking rules, fees and time limits before service. No spaces are reserved.</div>
  </section>`).join('');
