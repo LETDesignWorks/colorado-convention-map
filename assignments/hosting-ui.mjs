@@ -5,7 +5,7 @@ import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=group-1217d';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs?v=field-service-1217c';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=rail-1218a';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=rail-1218b';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs?v=field-service-1217c';
 import {slotMembers, supportRestriction, otherGroupUses, canPairPending, pairPending} from './hosting-staff.mjs?v=field-service-1217c';
@@ -30,6 +30,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  <button class="btn outline" type="button" data-action="print-rail">Selected rail stations / PDF</button>
  <button class="btn outline" type="button" data-action="print-rail-all">Selected + potential stations / PDF</button>
  <button class="btn outline" type="button" data-action="print-rail-alternatives">Potential stations only / PDF</button>
+ <button class="btn outline" type="button" data-action="print-rail-network">RTD rail network / PDF</button>
  <a href="https://app.rtd-denver.com/en-US/facilities" target="_blank" rel="noopener">RTD stations</a> · <a href="https://denvergov.org/files/assets/public/v/1/parks-and-recreation/documents/rentals-amp-permits/2027_parkclosures.pdf" target="_blank" rel="noopener">Denver park closures</a>
  <div class="rail-cards" data-picks></div></details>
  <p class="intro-copy">The 75-minute label estimates the drive from the Colorado Convention Center (CCC) to the home hall without live traffic. Exactly 75 minutes is in the shorter band. <span data-route-stats></span> <button type="button" class="text-button" data-action="retry-routes">Retry missing routes</button></p>
@@ -406,7 +407,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    return;
   }
   if(action==='rail-overview'){focusRail();return;}
-  if(action==='print-rail-all'||action==='print-rail-alternatives'){
+  if(['print-rail-all','print-rail-alternatives','print-rail-network'].includes(action)){
    if(!data.ready)throw Error(waiting);
    printSchedule(root.ownerDocument,report,dateLabel,data,{railMode:action.slice('print-'.length)});return;
   }

@@ -59,6 +59,8 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 .rail-layout{display:grid;grid-template-columns:43% minmax(0,1fr);gap:14pt;align-items:start;margin:5pt 0 8pt}
 .rail-sheet .map-kicker{color:#245784;font-weight:bold;font-size:9pt}
 .rail-sheet p{font-size:9.5pt;color:#375770}
+.rail-network{break-inside:avoid}
+.rail-network>svg{display:block;width:100%;height:auto;margin:auto}
 .rail-entry{padding:5pt 0 6pt;border-top:1px solid #b7cddc;break-inside:avoid;overflow-wrap:anywhere;line-height:1.24;font-size:9.6pt}
 .rail-entry h2{margin:0 0 3pt;font-size:11pt;display:flex;align-items:center;gap:6pt}
 .rail-num{display:inline-grid;place-items:center;flex:none;width:17pt;height:17pt;border-radius:50%;color:white;background:#1657ab;font-size:10pt}
@@ -82,6 +84,20 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 @media screen{body{background:#e6edf1;padding:10px}body>section{margin:0 auto 12px;padding:3%;background:white;max-width:10.9in;box-shadow:0 1px 5px #163d5522}section:last-child{margin-bottom:0}}
 `;
 
+// Keep the selected-station packet on letter paper alongside its close-ups.
+// The overview pairs and the standalone network use a full 11-by-17 sheet.
+const largeRailStyles=`
+@page{size:17in 11in;margin:.4in}
+@media print{
+ .rail-network>svg{max-width:15.65in}
+ .rail-comparison .rc-kicker,.rc-foot{font-size:11pt}
+ .rail-comparison h1{font-size:22pt}
+ .rail-comparison p,.rc-list{font-size:12pt}
+ .rc-row,.rc-group{padding:5pt}
+ .rc-row b{min-width:22pt}
+ .rc-dense .rc-row{font-size:10pt;padding-block:3pt}
+}`;
+
 export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,siteId='',useOnly=false,railOnly=false,selectedStops=null,railMode=''}={}){
  const atlas=atlasFor(report,data,label),{manual,sites,summary}=atlas;
  const stops=selectedStops||picks(report.plan||{});
@@ -97,6 +113,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  ${manual?'':'<option value="schedule">Schedule</option><option value="use">Meeting location use</option><option value="both">Schedule + location maps</option><option value="over70">Over 70 delegates only</option><option value="atleast70">70 or more delegates</option>'}
  <option value="maps">Location maps only</option>${stops.length?'<option value="rail">Selected rail stations only</option>':''}
  <option value="rail-all">Selected + potential rail stations</option><option value="rail-alternatives">Potential rail stations only</option>
+ <option value="rail-network">RTD rail network only</option>
  <option value="gaps">Unassigned congregations only</option></select></label>
  <label ${manual?'hidden':''}>Service date<select data-day><option value="">All service dates</option>
  ${(manual?[]:report.days.filter(d=>d.rows.length)).map(d=>option(d.date,label(d.date))).join('')}</select></label>
@@ -118,44 +135,57 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  if(maps||manual)mode.value=sites.length?'maps':'gaps';
  if(sites.some(s=>s.id===siteId))where.value=siteId;
  if(railOnly&&stops.length)mode.value='rail';
- const comparison=kind=>kind==='rail-all'||kind==='rail-alternatives';
- if(comparison(railMode))mode.value=railMode;
+ const fullRailMap=kind=>['rail-all','rail-alternatives','rail-network'].includes(kind);
+ if(fullRailMap(railMode))mode.value=railMode;
  function show(html){
   out.body.innerHTML=html;frame.contentWindow.scrollTo(0,0);
  }
  async function update(){
   controller?.abort();controller=new AbortController();
   const {signal}=controller,kind=mode.value,rail=kind==='rail',includeMaps=['both','maps','rail'].includes(kind),onlyGaps=kind==='gaps';
-  const comparing=comparison(kind);
-  out.title=comparing?'Denver 2027 · '+mode.selectedOptions[0].textContent:defaultTitle;
+  const fullMap=fullRailMap(kind),networkOnly=kind==='rail-network';
+  out.title=fullMap||rail?'Denver 2027 · '+mode.selectedOptions[0].textContent.replace(/ only$/,'')+(networkOnly?'':' + RTD network'):defaultTitle;
   get('[data-style-label]').hidden=!includeMaps;
-  when.parentElement.hidden=manual||comparing;
-  where.parentElement.hidden=comparing;
-  get('.mp-info strong').hidden=comparing;
+  when.parentElement.hidden=manual||fullMap;
+  where.parentElement.hidden=fullMap;
+  get('.mp-info strong').hidden=fullMap;
   where.disabled=when.disabled=onlyGaps||kind==='use';retry.hidden=true;print.disabled=true;
   if(rail)where.disabled=true;
   get('[data-details-label]').hidden=!rail;
   get('[data-style] option[value="street"]').textContent=rail&&get('[data-closeups]').checked?'Roads & aerial close-ups':'Roads & places';
-  if(comparing){
-   message.textContent='Preparing rail station map…';
+  style.textContent=printStyles;
+  let networkPage='';
+  const networkNote='RTD network · 77 stations';
+  if(rail||fullMap){
+   message.textContent='Preparing rail maps…';
    show('');
    try{
-    const {railComparison,comparisonStyles}=await import('./rail-overview.mjs?v=rail-1218a');
+    const [{railComparison,comparisonRows,comparisonStyles},{railNetworkSvg}]=await Promise.all([
+     import('./rail-overview.mjs?v=rail-1218b'),import('./rail-network.mjs?v=rail-1218b')
+    ]);
     if(signal.aborted)return;
-    const {html,note}=railComparison({stops,locations:data.locations,atlas,alternativesOnly:kind==='rail-alternatives'});
-    style.textContent=printStyles+'\n'+comparisonStyles;
-    show(html||'<section>No stations to show.</section>');
-    const bases=[...out.querySelectorAll('img.rail-base')];
-    await Promise.all(bases.map(img=>img.decode().catch(()=>{})));
-    if(signal.aborted)return;
-    message.textContent=note+(bases.some(img=>!img.naturalWidth)?' Street map unavailable. Check the station pins.':'');
-    print.disabled=!html;
+    // All three packets share the same current selection and station codes.
+    const options={stops,locations:data.locations,atlas};
+    const groups=comparisonRows(options);
+    networkPage='<section class="rail-network" aria-label="RTD rail network">'+railNetworkSvg(groups)+'</section>';
+    if(fullMap){
+     style.textContent=printStyles+'\n'+comparisonStyles+largeRailStyles;
+     const {html,note}=networkOnly
+      ?{html:'',note:groups.selected.length+' selected · '+groups.alternatives.length+' potential stations'}
+      :railComparison({...options,alternativesOnly:kind==='rail-alternatives'});
+     show(html+networkPage);
+     const bases=[...out.querySelectorAll('img.rail-base')];
+     await Promise.all(bases.map(img=>img.decode().catch(()=>{})));
+     if(signal.aborted)return;
+     message.textContent=note+(networkOnly?' · ':' · Page 2 · ')+networkNote+(bases.some(img=>!img.naturalWidth)?' Street map unavailable. Check the station pins.':'');
+     print.disabled=false;
+     return;
+    }
    }catch(error){
     if(!signal.aborted)throw error;
+    return;
    }
-   return;
   }
-  style.textContent=printStyles;
   if(kind==='use'){
    const html=usagePages(report.use);
    show(html||'<section>No locations to review.</section>');
@@ -176,11 +206,15 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    message.textContent=note;show('<section>'+note+'</section>');return;
   }
   const review=['schedule','both','maps'].includes(kind)&&!manual?usagePages(report.use,where.value):'';
-  let backgrounds=new Map();
+  let backgrounds=new Map(),networkNumber;
   const render=()=>show(schedule+(includeMaps?sheets.map((s,i)=>{
    const street=backgrounds.get(streetUrl(s))?.src||'';
    if(s.detail)return closeupPage(s,street);
-   return rail?railPage(s,atlas,street):mapPage(s,atlas,i,sheets.length,street);
+   if(!rail)return mapPage(s,atlas,i,sheets.length,street);
+   const overview=railPage(s,atlas,street);
+   // A long custom selection can require more than one overview sheet.
+   networkNumber=1+(overview.match(/<section\b/g)||[]).length;
+   return overview+networkPage;
   }).join(''):'')+review+list);
   render();
   let note='Unassigned names cover the full roster.';
@@ -197,7 +231,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    retry.hidden=!missing.some(e=>e.key);
    render();
    note=sheets.length+' map '+(sheets.length===1?'sheet':'sheets')+' · '+(missing.length?missing.length+' drives need a route or pin check.':'Drives are from home halls to meeting pins.');
-   if(rail)note=stops.length+' selected stations · '+(sheets.length>1?(sheets.length-1)+' close-ups · Approximate pins.':'Overview only.');
+   if(rail)note=stops.length+' selected stations · Page '+networkNumber+' · '+networkNote+(sheets.length>1?' · '+(sheets.length-1)+' close-ups · Approximate pins.':'');
    const fallback=roads?sheets.filter(s=>!backgrounds.has(streetUrl(s))).length:0;
    if(fallback)note+=' Background unavailable on '+fallback+' sheet(s). Showing simple pins.';
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
