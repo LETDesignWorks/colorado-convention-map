@@ -99,22 +99,39 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
  function reviewLocation(id,view=plan,choice='current'){
    if(!canWrite||busy||!data.ready||active&&(!fresh||!supported||!editingShared))
      throw Error('Open the plan with current Congregation Assignments edit access.');
-   if(!['auto','current','map',''].includes(choice)&&choice!==active?.id||JSON.stringify(view)!==JSON.stringify(plan))
-     throw Error('This is a preview. In Daily hosting, open this shared plan to edit it first.');
-   const row=report.rows.find(r=>r.id===id);
+   if(sharedError)throw Error('Resolve the shared save warning in Daily hosting before confirming a location.');
+   const previewError='This is a preview. In Daily hosting, open this shared plan to edit it first.';
+   const named=!['auto','current','map',''].includes(choice);
+   const same=JSON.stringify(view)===JSON.stringify(plan);
+   let target=null;
+   if(!same||named&&choice!==active?.id){
+     if(!canRead||!fresh||!supported||dirty||writing||pendingLoad||(!named&&!(choice==='auto'&&!plan.slots.length)))
+       throw Error(previewError);
+     const matches=records.filter(r=>(named?r.id===choice:r.plan.proposal)&&JSON.stringify(view)===JSON.stringify(r.plan));
+     if(matches.length!==1||matches[0].id===active?.id)throw Error(previewError);
+     target=matches[0];
+     // Never overwrite an unsynced edit saved on this device for the target.
+     let saved;
+     try{saved=drafts.read(target.id);}catch{throw Error(previewError);}
+     if(saved?.dirty&&JSON.stringify(saved.plan)!==JSON.stringify(target.plan))throw Error(previewError);
+   }
+   const scope=target?.plan||plan;
+   const row=(target?hostingReport(scope,data):report).rows.find(r=>r.id===id);
    if(!row)throw Error('Reopen the dated group and try again.');
    const official=!row.official;
-   const next=structuredClone(plan);
+   const next=structuredClone(scope);
    setLocationDecision(next,id,official,data.locations);
-   const destination=[row.point?.name||row.meetingPointId,railPick(plan,row.meetingPointId)?.place].filter(Boolean).join(' · ');
+   const destination=[row.point?.name||row.meetingPointId,railPick(scope,row.meetingPointId)?.place].filter(Boolean).join(' · ');
    const members=slotMembers(row).map(cid=>data.congregations.find(c=>c.id===cid)?.name||cid).join(', ');
    const prompt=[official?'Make this meeting location official?':'Return this location to Proposed?',
      dateLabel(row.date)+' · '+destination,members,
-     'Plan · '+plan.name,
+     'Plan · '+scope.name,
      row.issues.length?'Review separately — '+row.issues.join(' '):'',
-     active?'This change will autosave to the shared schedule.':'This changes the device draft. Save the shared plan for others to see it.'];
+     target?'This opens the selected shared schedule in Daily hosting and saves this change.':active?'This change will autosave to the shared schedule.':'This changes the device draft. Save the shared plan for others to see it.'];
    if(!clock.confirm(prompt.filter(Boolean).join('\n\n')))return '';
-   plan=cleanHostingPlan(next);markEdited();render();onRosterChange(true);
+   if(target)openPlan(next,{id:target.id,revision:target.revision});
+   else plan=cleanHostingPlan(next);
+   markEdited();render();onRosterChange(true);
    const message=(official?'Location marked official.':'Location returned to proposed.')+
      (active?' Check the shared save status.':' Save the shared plan to share this change.');
    say(message);return message;
@@ -427,7 +444,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    $('[data-support-note]').textContent=c.name+' added to this group.';return;
   }
   if(action==='suggest'){if(!data.ready)throw Error('Wait for current congregation and location data.');preview=suggestHosting(plan,data,selectedDay);renderDay();say('Review the suggested hosts and meeting points. Nothing is added until you accept.');return;}
-  if(action==='accept'){if(!data.ready)throw Error('Current location data is required.');if(!preview)return;change(p=>{p.slots.push(...preview.slots.map(s=>({...s,id:uid()})));});return;}
+  if(action==='accept'){if(!data.ready)throw Error('Current location data is required.');if(!preview)return;change(p=>{p.slots.push(...preview.slots.map(s=>({...s,id:uid(),official:false})));});return;}
   if(action==='dismiss'){preview=null;renderDay();return;}
   if(action==='paste-schedule'){
    const msg=$('[data-paste-status]'),box=$('[data-plan-rows]');
@@ -480,6 +497,7 @@ export function mountHostingPlanner(root,{storage,initialOwner='',autosaveDelay=
    if(!data.ready)throw Error('Wait for current location data.');const slot={id:$('[data-manual="id"]').value||uid(),date:selectedDay};for(const field of ['congregationId','meetingPointId','hub','delegates'])slot[field]=$('[data-manual="'+field+'"]').value;
    const original=plan.slots.find(s=>s.id===slot.id);
    if(original?.support?.some(h=>h.id===slot.congregationId)||otherGroupUses(plan,slot,slot.congregationId))throw Error('This congregation is already assigned to a group on this date.');
+   if(!original)slot.official=false;
    if(original?.support)slot.support=original.support;
    if(original && original.congregationId===slot.congregationId)slot.leadPublishers=original.leadPublishers;
    const candidate=cleanHostingPlan({...plan,slots:original?plan.slots.map(s=>s.id===slot.id?slot:s):[...plan.slots,slot]}),check=hostingReport(candidate,data),row=check.rows.find(r=>r.id===slot.id);const tentative=plan.proposal && row.congregation?.planningRole==='invited' && row.issues.every(issue=>
