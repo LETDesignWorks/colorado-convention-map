@@ -10,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=rail-1218c';
+import {initHostingPlanner} from './hosting-app.mjs?v=rail-1218e';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -39,8 +39,8 @@ function focusRail(){
 }
 import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=group-1217d';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-1218c';
-import {printSchedule} from './rail-ui.mjs?v=rail-1218c';
+import {openPrintPreview} from './meeting-print.mjs?v=rail-1218e';
+import {printSchedule} from './rail-ui.mjs?v=rail-1218e';
 import {workbookBytes} from './excel-export.mjs?v=field-service-1217c';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -239,7 +239,7 @@ function currentAssignmentReport(delegatesPerCongregation=reportUi.getValue()){
 function updateRailPrintButtons(){
   for(const id of ['printRailAll','printRailAlternatives','printRailNetwork'])document.getElementById(id).disabled=!publicReady;
   document.getElementById('printRailSelected').disabled=!publicReady||!railPicks.length;
-  document.getElementById('railPrintStatus').textContent=!publicReady?'Waiting for current assignments. The five reference PDFs are available above.':!railPicks.length?'No stations selected in this plan.':'';
+  document.getElementById('railPrintStatus').textContent=!publicReady?'Waiting for current assignments. Reference maps are available above.':!railPicks.length?'No stations selected in this plan.':'';
 }
 function updateReportExportButtons(){
   const unavailable=!reportDataLoaded||!reportUi.valid();

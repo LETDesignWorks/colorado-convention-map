@@ -1,4 +1,4 @@
-import {chartLayout} from './meeting-map-page.mjs?v=rail-1218c';
+import {chartLayout,railAssignmentInfo} from './meeting-map-page.mjs?v=rail-1218e';
 import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 import {escapeText as esc} from './meeting-atlas.mjs?v=use-20261217a';
 import {mapSearch} from './rail-parking.mjs?v=field-service-1217c';
@@ -59,7 +59,8 @@ function areaMap(sheet,background){
 }
 
 export function closeupPage(sheet,background=''){
- const {index,entry}=sheet,{spot,from,points,parking,days,name,stationAddress}=entry;
+ const {index,entry}=sheet,{spot,from,points,parking,name,stationAddress}=entry;
+ const info=railAssignmentInfo(entry);
  const trip=unionTrip(spot.id);
  const destination=points.meeting?coords(points.meeting):spot.address;
  const item=(code,title,main,detail,note,action)=>`<div class="stop-detail" style="--pin:${colors[code]}">
@@ -68,7 +69,8 @@ export function closeupPage(sheet,background=''){
  const pinMissing=!points.meeting||!points.parking;
  return `<section class="atlas-sheet rail-sheet rail-closeup">
  <div class="map-kicker">Denver 2027 · Selected rail stations · Station ${index+1}</div>
- <h1><span class="rail-num">${index+1}</span> ${esc(name)} <span class="stop-day">${esc(days)}</span></h1>
+ <h1><span class="rail-num">${index+1}</span> ${esc(name)} <span class="stop-day">${esc(info.heading)}</span></h1>
+ ${info.html}
  <div class="union-trip"><b>From Union Station · weekday AM estimate</b> &nbsp; ${esc(trip?.detail||'Check RTD for this station.')} &nbsp; ${link('https://app.rtd-denver.com/','Check May service')}</div>
  <div class="close-layout"><div>${areaMap(sheet,background)}</div><div>
  ${item('S','Light rail station',from?link(mapSearch(coords(from)),name):esc(name),stationAddress,'',from?link(walk(coords(from),destination),'Walk from station to meeting'):'')}
@@ -82,6 +84,9 @@ export function closeupPage(sheet,background=''){
 export const closeStyles=`
 .rail-meeting b{color:#09634f}.rail-meeting a,.stop-detail a{color:#154d7a;text-underline-offset:1.5pt;text-decoration-color:#94acbf}
 .rail-closeup h1{display:flex;align-items:center;gap:7pt;margin-bottom:5pt}
+.rail-hosts{color:#163d5d;line-height:1.2;overflow-wrap:anywhere;break-inside:avoid;font-weight:600}
+.rail-entry .rail-hosts{font-size:9pt;margin-bottom:1pt}
+.rail-closeup .rail-hosts{font-size:10.5pt;margin-bottom:4pt}
 .union-trip{background:#eff5f6;border-left:3pt solid #00685c;padding:4pt 6pt;font-size:9.5pt;line-height:1.25;margin-bottom:7pt}
 .union-trip b{color:#00685c}.union-trip a{color:#164f82;white-space:nowrap}
 .rail-closeup .stop-day{margin-left:auto;font-size:11pt;color:#184e77;text-align:right}
@@ -92,4 +97,13 @@ export const closeStyles=`
 .stop-detail h2 span{display:inline-grid;place-items:center;flex:none;background:var(--pin);color:white;height:18pt;width:18pt;border-radius:4pt}
 .stop-detail p{margin:4pt 0}.stop-detail>a{display:inline-block;font-size:9pt;font-weight:bold;margin-top:4pt}
 @media screen and (max-width:780px){.close-layout{grid-template-columns:1fr}.rail-closeup h1{flex-wrap:wrap}}
+@media print{
+ .rail-layout>div,.close-layout>div{min-width:0}
+ .rail-sheet .rail-layout .rail-entry{padding:3pt 0;line-height:1.12}
+ .rail-sheet .rail-layout .rail-entry h2{margin-bottom:1pt}
+ .rail-sheet .rail-layout .rail-lot{margin-top:1pt}
+ .rail-layout>div>svg{max-width:3.85in;margin:auto}
+ .rail-closeup .close-layout svg{max-width:5.25in;margin:auto}
+ .rail-closeup .close-layout .stop-detail{padding:5pt 0;line-height:1.22}
+}
 `;

@@ -151,26 +151,49 @@ export function mapPage(sheet,atlas,index,total,street=''){
  <strong>${gapSummary(atlas.summary)} · Full roster</strong></div></section>`;
 }
 
+// Use the date above the hosts when a station has one service day. For
+// repeat visits keep each date, host team and delegate count together.
+export function railAssignmentInfo({assignments=[],days=''}){
+ const rows=assignments.map(({when,date,names,delegates})=>{
+  const d=!when&&date?serviceDay(date):null;
+  const label=when||(d?d.weekday.slice(0,3)+', '+d.monthDay:'');
+  const count=Number.isFinite(delegates)?delegates+' delegate'+(delegates===1?'':'s'):'';
+  return {label,names:names||'',count};
+ });
+ const dates=[...new Set(rows.map(r=>r.label).filter(Boolean))];
+ const heading=dates.length>1?dates.length+' service days':dates[0]||days;
+ let lines=0;
+ const html=rows.map(({label,names,count})=>{
+  const prefix=dates.length>1?label:'';
+  if(!prefix&&!names&&!count)return '';
+  lines+=Math.ceil(([prefix,names,count].filter(Boolean).join(' / ').length)/68);
+  return '<div class="rail-hosts">'+[prefix?'<b>'+esc(prefix)+'</b>':'',esc(names),count].filter(Boolean).join(' &nbsp;/&nbsp; ')+'</div>';
+ }).join('');
+ return {heading,html,lines};
+}
+
 // Keep station numbers consistent across pages. Very long custom addresses
 // get additional room, and every page carries the full selected-station map.
 function railGroups(items){
  const pages=[];
  let weight=0;
  for(const [index,item] of items.entries()){
-  const {spot,parking,days,name}=item;
-  const lines=Math.ceil((name.length+days.length)/48)+Math.ceil((spot.place.length+spot.address.length)/68)+Math.ceil(parking.label.length/70);
-  const cost=1+Math.max(0,lines-3)*0.4;
+  const {spot,parking,name}=item;
+  const info=railAssignmentInfo(item);
+  const lines=Math.ceil((name.length+info.heading.length)/48)+Math.ceil((spot.place.length+spot.address.length)/68)+Math.ceil(parking.label.length/70);
+  const cost=1+Math.max(0,lines-3)*0.4+Math.max(0,info.lines-1)*0.2;
   if(!pages.length||weight+cost>6.01){pages.push([]);weight=0;}
-  pages.at(-1).push({item,index});weight+=cost;
+  pages.at(-1).push({item,index,info});weight+=cost;
  }
  return pages;
 }
-function railRow({item,index}){
- const {spot,parking,days,name}=item;
+function railRow({item,index,info}){
+ const {spot,parking,name}=item;
  const link=(url,label)=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a>';
  const lot=parking.search?esc(parking.label)+' · '+link(parking.url,'Find nearby parking'):link(parking.url,parking.label);
  return `<article class="rail-entry">
- <h2><span class="rail-num">${index+1}</span><span>${esc(name)}</span><span class="rail-dates">${esc(days)}</span></h2>
+ <h2><span class="rail-num">${index+1}</span><span>${esc(name)}</span><span class="rail-dates">${esc(info.heading)}</span></h2>
+ ${info.html}
  <div class="rail-meeting"><b>Suggested field service meeting location</b> · <strong>${esc(spot.place)}</strong><br>${link(mapSearch(spot.address),spot.address)}</div>
  <div class="rail-line rail-lot"><b>Parking</b><span>${lot}${parking.warning?'<strong class="rail-caution">'+esc(parking.warning)+'</strong>':''}</span></div>
  </article>`;

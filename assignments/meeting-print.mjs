@@ -1,10 +1,11 @@
-import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=rail-1218c';
+import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=rail-1218e';
+import {assignmentsAt,prepareGuide} from './rail-guide.mjs?v=rail-1218e';
 import {railParking,railPoints} from './rail-parking.mjs?v=field-service-1217c';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 import {usagePages,usePrintStyles} from './location-use.mjs?v=rail-label-1217b';
 import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=use-20261217a';
-import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=rail-1218c';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=rail-1218e';
 import {picks} from './rail-picks.mjs';
 
 // Request a map extent only. No names, addresses, group data or dates are sent.
@@ -32,13 +33,14 @@ async function streetBackgrounds(sheets,signal){
  return ready;
 }
 
-export function railOverview(stops,locations,atlas,day=''){
+export function railOverview(stops,locations,atlas,day='',report=null){
  const items=stops.map(spot=>{
   const station=locations.find(p=>String(p.id)===spot.id),site=atlas.sites.find(s=>s.id===spot.id);
   const dates=[...new Set((site?.entries||[]).map(e=>e.date).filter(d=>d&&(!day||day===d)))];
-  const days=dates.length?dates.sort().map(d=>{const {weekday,monthDay}=serviceDay(d);return weekday.slice(0,3)+' '+monthDay;}).join(', '):'No meeting';
+  const assignments=report?assignmentsAt(report,atlas,spot.id,day):[];
+  const days=dates.length?dates.sort().map(d=>{const {weekday,monthDay}=serviceDay(d);return weekday.slice(0,3)+' '+monthDay;}).join(', '):assignments.map(r=>r.when).join(', ')||'No meeting';
   const from=validParkingPoint(station)?{lat:+station.lat,lng:+station.lng}:null;
-  return {spot,days,stationAddress:station?.address||'',points:railPoints(spot,station),parking:railParking(spot,station),name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};
+  return {spot,days,assignments,stationAddress:station?.address||'',points:railPoints(spot,station),parking:railParking(spot,station),name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};
  });
  return {rail:true,site:{pin:null},items};
 }
@@ -136,14 +138,40 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  <label>Meeting location<select data-site><option value="">All meeting locations</option>${sites.map(s=>option(s.id,s.name)).join('')}</select></label>
  <label data-style-label>Map style<select data-style><option value="street">Roads &amp; places</option><option value="simple">Simple pins</option></select></label>
  <label data-details-label hidden><input type="checkbox" data-closeups checked> Include station close-ups</label>
+ <a data-download class="btn primary" hidden>Download PDF</a>
+ <a data-open target="_blank" rel="noopener" class="btn outline" hidden>Open PDF ↗</a>
  <button type="button" data-print class="btn primary">Print / Save PDF</button></div>
  <div class="mp-info"><strong>${gapSummary(summary)}</strong><span data-message role="status"></span>
  <button type="button" data-retry class="text-button" hidden>Retry drive times</button></div>
- <iframe title="Print preview of congregation assignments"></iframe>`;
+ <iframe title="Print preview of congregation assignments"></iframe>
+ <iframe title="Rail guide PDF" data-rail-pdf hidden></iframe>`;
  doc.body.append(dialog);
  const get=s=>dialog.querySelector(s),mode=get('[data-mode]'),when=get('[data-day]'),where=get('[data-site]'),frame=get('iframe');
  const message=get('[data-message]'),print=get('[data-print]'),retry=get('[data-retry]');
- let controller;
+ const guideFrame=get('[data-rail-pdf]'),download=get('[data-download]'),open=get('[data-open]');
+ let controller,guideUrl;
+ function clearGuide(){
+  if(!guideUrl)return;
+  guideFrame.hidden=download.hidden=open.hidden=true;
+  guideFrame.removeAttribute('src');
+  download.removeAttribute('href');open.removeAttribute('href');
+  frame.hidden=false;
+  URL.revokeObjectURL(guideUrl);
+  guideUrl=null;
+ }
+ function showGuide(result,note){
+  guideUrl=URL.createObjectURL(new Blob([result.content],{type:'application/pdf'}));
+  download.download=result.name;
+  download.href=open.href=guideUrl;
+  download.hidden=open.hidden=false;
+  frame.hidden=true;
+  const viewer=doc.defaultView.navigator.pdfViewerEnabled!==false;
+  if(viewer)guideFrame.src=guideUrl+'#view=FitH';
+  guideFrame.hidden=!viewer;
+  print.hidden=!viewer;
+  print.disabled=false;
+  message.textContent=note+(viewer?'':' Use Download PDF to view and print this guide.');
+ }
  const out=frame.contentDocument;
  const defaultTitle='Denver 2027 · '+(manual?'Manual assignments':'Service schedule');
  const style=out.createElement('style');style.textContent=printStyles;out.head.append(style);
@@ -157,20 +185,20 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
   out.body.innerHTML=html;frame.contentWindow.scrollTo(0,0);
  }
  async function update(){
-  controller?.abort();controller=new AbortController();
+  controller?.abort();controller=new AbortController();clearGuide();print.hidden=false;
   const {signal}=controller,kind=mode.value,rail=kind==='rail',includeMaps=['both','maps','rail'].includes(kind),onlyGaps=kind==='gaps';
   const fullMap=fullRailMap(kind),networkOnly=kind==='rail-network';
   out.title=fullMap||rail?'Denver 2027 · '+mode.selectedOptions[0].textContent.replace(/ only$/,'')+(networkOnly?'':' + RTD network'):defaultTitle;
   get('[data-style-label]').hidden=!includeMaps;
   when.parentElement.hidden=manual||fullMap;
-  where.parentElement.hidden=fullMap;
-  get('.mp-info strong').hidden=fullMap;
+  where.parentElement.hidden=fullMap||rail;
+  get('.mp-info strong').hidden=fullMap||rail;
   where.disabled=when.disabled=onlyGaps||kind==='use';retry.hidden=true;print.disabled=true;
   if(rail)where.disabled=true;
   get('[data-details-label]').hidden=!rail;
-  get('[data-style] option[value="street"]').textContent=rail&&get('[data-closeups]').checked?'Roads & aerial close-ups':'Roads & places';
+  get('[data-style] option[value="street"]').textContent=rail&&get('[data-closeups]').checked?'Detailed station guide':'Roads & places';
   style.textContent=printStyles;
-  let networkPage='';
+  let networkPage='',guideNote='';
   const networkNote='RTD network · 77 stations';
   if(rail||fullMap){
    message.textContent='Preparing rail maps…';
@@ -183,6 +211,25 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
     // All three packets share the same current selection and station codes.
     const options={stops,locations:data.locations,atlas};
     const groups=comparisonRows(options);
+    const detailed=rail&&get('[data-closeups]').checked&&get('[data-style]').value==='street';
+    if((fullMap||detailed)&&doc.defaultView?.URL?.createObjectURL){
+     try{
+      const guide=await prepareGuide({kind,stops,groups,report,atlas,day:when.value,signal});
+      if(signal.aborted)return;
+      if(guide){
+       const note=rail?'6 selected stations · Page 2 · '+networkNote+' · 6 close-ups'+
+         (!guide.hasMeetings?' · No assignments in this view.':manual?' · Manual assignments only.':''):
+         networkOnly?networkNote:(kind==='rail-all'?'6 selected · ':'')+'12 potential stations · Page 2 · '+networkNote;
+       showGuide(guide,note);
+       return;
+      }
+      guideNote=' Using the current station list and map pins.';
+     }catch(error){
+      if(signal.aborted)return;
+      clearGuide();
+      guideNote=' Detailed PDF unavailable. Showing the printable map for this plan.';
+     }
+    }
     networkPage='<section class="rail-network" aria-label="RTD rail network">'+railNetworkSvg(groups)+'</section>';
     if(fullMap){
      style.textContent=printStyles+'\n'+comparisonStyles+largeRailStyles;
@@ -193,7 +240,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
      const bases=[...out.querySelectorAll('img.rail-base')];
      await Promise.all(bases.map(img=>img.decode().catch(()=>{})));
      if(signal.aborted)return;
-     message.textContent=note+(networkOnly?' · ':' · Page 2 · ')+networkNote+(bases.some(img=>!img.naturalWidth)?' Street map unavailable. Check the station pins.':'');
+     message.textContent=note+(networkOnly?' · ':' · Page 2 · ')+networkNote+(bases.some(img=>!img.naturalWidth)?' Street map unavailable. Check the station pins.':'')+guideNote;
      print.disabled=false;
      return;
     }
@@ -208,7 +255,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    message.textContent=html?'Full schedule · '+report.use.summary:'No locations to review.';
    print.disabled=!html;return;
   }
-  const sheets=rail?[railOverview(stops,data.locations,atlas,when.value)]:mapSheets(atlas,where.value,when.value);
+  const sheets=rail?[railOverview(stops,data.locations,atlas,when.value,report)]:mapSheets(atlas,where.value,when.value);
   if(rail&&get('[data-closeups]').checked)sheets.push(...railDetails(sheets[0]));
   const list=!rail&&(summary.count||onlyGaps)?gapPages(summary,manual):'';
   if(!onlyGaps&&!sheets.length){
@@ -253,13 +300,17 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   }
   if(signal.aborted)return;
-  message.textContent=note;print.disabled=false;
+  message.textContent=note+guideNote;print.disabled=false;
  }
  function refresh(){update().catch(()=>{message.textContent='Could not prepare this preview. Close and try again.';print.disabled=true;});}
  for(const field of [mode,where,when,get('[data-style]'),get('[data-closeups]')])field.addEventListener('change',refresh);
  retry.addEventListener('click',refresh);
- print.addEventListener('click',()=>{frame.contentWindow.focus();frame.contentWindow.print();});
+ print.addEventListener('click',()=>{
+  const target=guideUrl?guideFrame:frame;
+  try{target.contentWindow.focus();target.contentWindow.print();}
+  catch{message.textContent=guideUrl?'Open the PDF in a new tab and use the PDF print button.':'Close and reopen the preview to print.';}
+ });
  get('[data-close]').addEventListener('click',()=>dialog.close());
- dialog.addEventListener('close',()=>{controller?.abort();dialog.remove();},{once:true});
+ dialog.addEventListener('close',()=>{controller?.abort();clearGuide();dialog.remove();},{once:true});
  dialog.showModal();refresh();mode.focus();
 }
