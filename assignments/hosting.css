@@ -38,3 +38,9 @@
 .rail-cards label{display:grid;gap:4px;margin-bottom:8px;font-weight:600}.rail-cards [data-pick]{box-sizing:border-box;min-width:0;width:100%;font:inherit;padding:8px}
 .rail-cards [role=status]{color:#99321c}
 [data-hp-day-title],#railSpots,#dailyHosting{scroll-margin-top:85px}
+
+.decision-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.decision-line .decision-badge{display:inline-block;border-radius:5px;color:#714804;background:#fff0cf;padding:3px 7px;font:700 12px/1.5 system-ui,sans-serif}
+.decision-line .decision-badge.official{background:#d8f5e9;color:#075a45}
+.decision-line .text-button{min-height:32px;text-decoration:underline;text-underline-offset:2px}
+@media print{.decision-line button{display:none!important}}

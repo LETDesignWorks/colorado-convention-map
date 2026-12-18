@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123e65">
+  <title>Congregation Contacts · Denver 2027</title>
+  <link rel="icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="./contacts.css?v=1218a">
+  <script type="module" src="../assets/site-navigation.mjs?v=contacts-1218a"></script>
+  <script type="module" src="./app.mjs?v=1218a"></script>
+</head>
+<body class="contact-page">
+<header>
+  <div class="identity">
+    <img src="../assets/denver-2027-logo.png" width="54" height="54" alt="">
+    <div><span class="eyebrow">Denver 2027 · Field service</span><h1>Congregation Contacts</h1></div>
+    <a class="privacy" href="../access/">Main account only</a>
+  </div>
+  <nav class="header-actions"></nav>
+</header>
+<main id="contacts">
+  <section class="card lock" role="status">Checking main account access… <a href="../access/">Sign in</a></section>
+</main>
+<template id="workspace">
+  <aside class="card directory">
+    <div class="dir-controls">
+      <h2>Congregations</h2>
+      <label for="search">Find a congregation</label>
+      <input type="search" id="search" placeholder="Name, number or language" autocomplete="off">
+      <label for="schedule">Assignment schedule</label>
+      <select id="schedule"></select>
+      <label for="filter">Show</label>
+      <select id="filter">
+        <option value="all">All congregations</option>
+        <option value="assigned">Assigned in this view</option>
+        <option value="missing">Missing a contact</option>
+        <option value="open">Checklist incomplete</option>
+        <option value="finished">Checklist complete</option>
+        <option value="volunteer">Volunteer only</option>
+      </select>
+      <div id="summary" role="status"></div>
+    </div>
+    <div id="directory" aria-label="Congregations"></div>
+  </aside>
+  <section id="detail" aria-labelledby="congregation">
+    <div class="card assignment">
+      <div class="row"><span id="meta" class="eyebrow"></span><a href="../assignments/#dailyHosting">Open assignments</a></div>
+      <h2 id="congregation" tabindex="-1"></h2>
+      <div id="meetings"></div>
+      <div id="scheduleStatus" role="status"></div>
+    </div>
+    <div id="saveStatus" role="status" aria-live="polite"></div>
+    <form class="card" id="peopleForm" autocomplete="off">
+      <div class="row"><h2>Field service contacts</h2><span id="contactCount"></span></div>
+      <div id="people"></div>
+      <label for="notes">Follow-up notes</label>
+      <textarea id="notes" rows="2" maxlength="3000" placeholder="What needs follow-up, who will handle it and when?" spellcheck="false"></textarea>
+      <div class="row save-row">
+        <span id="contactState" role="status"></span>
+        <button type="button" class="outline" id="discard" hidden>Discard edits</button>
+        <button type="submit" id="saveContacts" disabled>Save contacts &amp; notes</button>
+      </div>
+    </form>
+    <section class="card checklist">
+      <div class="row">
+        <h2>Review checklist</h2>
+        <button id="print" class="outline" type="button">Print checklist</button>
+      </div>
+      <p class="hint">From the field service operating plan draft. Check each topic as you review it, or choose N/A. Changes save automatically.</p>
+      <div class="row progress-row"><progress id="progress" value="0" max="16" aria-label="Checklist reviewed"></progress><span id="totals"></span></div>
+      <form id="custom">
+        <label for="newItem">Add a checklist item</label>
+        <input id="newItem" maxlength="180" autocomplete="off" required placeholder="What else should you review?">
+        <div class="row">
+          <select id="scope" aria-label="Add item to"><option value="local">This congregation only</option><option value="all">All congregations</option></select>
+          <button type="submit">Add item</button>
+        </div>
+        <div id="itemStatus" role="status"></div>
+      </form>
+      <div class="row modes">
+        <label><input type="checkbox" id="guidance"> Show discussion prompts</label>
+        <label><input type="checkbox" id="openOnly"> Show open items only</label>
+      </div>
+      <div id="tasks"></div>
+    </section>
+  </section>
+</template>
+<noscript>JavaScript is needed to open the private contact list.</noscript>
+</body>
+</html>

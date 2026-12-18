@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SERVICE_DATES,dateLabel,defaultHostingPlan,cleanHostingPlan,congregationProfile,hostingReport,suggestHosting,hostingPayload,readHostingRecord,hostingRevision,hostingSheets} from '../assignments/hosting-model.mjs';
+import {assignmentStatus,setLocationDecision,keepLocationDecisions,SERVICE_DATES,dateLabel,defaultHostingPlan,cleanHostingPlan,congregationProfile,hostingReport,suggestHosting,hostingPayload,readHostingRecord,hostingRevision,hostingSheets} from '../assignments/hosting-model.mjs';
 const center=(id,lat)=>({id,name:id,lat,lng:-104.99});
 const point=(id,lat,busStatus='approved')=>({...center(id,lat),address:id+' address',busStatus});
 const home=(id,lat)=>({id,name:id,home:{address:id+' home',point:lat?center(id,lat):null,status:lat?'mapped':'missing'}});
@@ -212,4 +212,27 @@ test('tentative lead and support dates stay visible without adding unapproved gr
  assert.match(exportedDates('Visiting'),/2027-05-26 \(pending\)/);
  function exportedDates(id){const s=hostingSheets(plan,data).find(x=>x.name==='Congregation availability');return s.rows[data.congregations.findIndex(c=>c.id===id)][7];}
  assert.equal(JSON.stringify(plan),before);
+});
+
+test('location decisions apply to one dated group only and survive a shared save',()=>{
+ const plan=setup(),data=fixture();plan.proposal=true;
+ plan.slots=[validSlot('first'),validSlot('second',{date:SERVICE_DATES[1]})];
+ assert.equal(assignmentStatus(plan,plan.slots[0]),'Proposed');
+ setLocationDecision(plan,'first',true,data.locations);
+ const read=readHostingRecord({...hostingPayload(plan),id:'sample',revision:1}).plan;
+ assert.deepEqual(read.slots.map(s=>assignmentStatus(read,s)),['Official','Proposed']);
+ assert.equal(read.proposal,true);
+ assert.equal(read.slots[0].delegates,50);
+ const edit=f=>{const next=structuredClone(read);f(next.slots[0]);return keepLocationDecisions(read,next).slots[0].official;};
+ assert.equal(edit(s=>s.delegates=45),true);
+ assert.equal(edit(s=>s.date=SERVICE_DATES[2]),false);
+ assert.equal(edit(s=>s.meetingPointId='DTC_hall'),false);
+ assert.equal(edit(s=>s.congregationId='Local_south'),false);
+ assert.equal(edit(s=>s.support=[{id:'Local_south',publishers:3}]),false);
+ setLocationDecision(read,'first',false,data.locations);
+ assert.equal(assignmentStatus(read,read.slots[0]),'Proposed');
+ read.slots[0].meetingPointId='Conditional';
+ assert.throws(()=>setLocationDecision(read,'first',true,data.locations),/approved/);
+ assert.throws(()=>setLocationDecision(read,'first',true,[]),/approved/);
+ assert.equal(assignmentStatus({},{}),'Scheduled');
 });

@@ -1,11 +1,11 @@
 import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=rail-1218f';
-import {assignmentsAt,prepareGuide} from './rail-guide.mjs?v=rail-1218f';
+import {assignmentsAt,prepareGuide} from './rail-guide.mjs?v=contacts-1218a';
 import {railParking,railPoints} from './rail-parking.mjs?v=field-service-1217c';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 import {usagePages,usePrintStyles} from './location-use.mjs?v=rail-label-1217b';
-import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=use-20261217a';
-import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=rail-1218e';
+import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=contacts-1218a';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=contacts-1218a';
 import {picks} from './rail-picks.mjs';
 
 // Request a map extent only. No names, addresses, group data or dates are sent.
@@ -37,7 +37,7 @@ export function railOverview(stops,locations,atlas,day='',report=null){
  const items=stops.map(spot=>{
   const station=locations.find(p=>String(p.id)===spot.id),site=atlas.sites.find(s=>s.id===spot.id);
   const dates=[...new Set((site?.entries||[]).map(e=>e.date).filter(d=>d&&(!day||day===d)))];
-  const assignments=report?assignmentsAt(report,atlas,spot.id,day):[];
+  const assignments=report?assignmentsAt(report,atlas,spot.id,day).map(a=>a.status?{...a,names:a.status+' · '+a.names}:a):[];
   const days=dates.length?dates.sort().map(d=>{const {weekday,monthDay}=serviceDay(d);return weekday.slice(0,3)+' '+monthDay;}).join(', '):assignments.map(r=>r.when).join(', ')||'No meeting';
   const from=validParkingPoint(station)?{lat:+station.lat,lng:+station.lng}:null;
   return {spot,days,assignments,stationAddress:station?.address||'',points:railPoints(spot,station),parking:railParking(spot,station),name:(station?.name||spot.id)+(from?'':' · Pin needed'),from};

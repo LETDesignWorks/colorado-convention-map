@@ -1,4 +1,4 @@
-import {simpleScheduleSheet} from './simple-schedule.mjs?v=group-1217d';
+import {simpleScheduleSheet} from './simple-schedule.mjs?v=contacts-1218a';
 import {suggestions,backupMarkup} from './meeting-spots.mjs';
 import {locationUse,useTag,renderUse} from './location-use.mjs?v=rail-label-1217b';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
@@ -8,9 +8,9 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
-import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=rail-1218f';
+import {meetingPanel} from './meeting-days.mjs?v=contacts-1218a';
+import {mountRoster} from './roster-ui.mjs?v=contacts-1218a';
+import {initHostingPlanner} from './hosting-app.mjs?v=contacts-1218a';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -37,10 +37,10 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=group-1217d';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=contacts-1218a';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-1218f';
-import {printSchedule} from './rail-ui.mjs?v=rail-1218f';
+import {openPrintPreview} from './meeting-print.mjs?v=contacts-1218a';
+import {printSchedule} from './rail-ui.mjs?v=contacts-1218a';
 import {workbookBytes} from './excel-export.mjs?v=field-service-1217c';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -374,11 +374,12 @@ function scheduleFor(id){return els.dailyStops?.get(id)||[];}
 function scheduleMarkup(id,at=''){
  const groups=scheduleFor(id).filter(g=>!at||g.meetingPointId===at);
  if(!groups.length)return '';
- const label=viewPlan?.proposal?'Proposed':'Scheduled';
- return '<div class="schedule-slots"><span class="status-chip">'+label+'</span>'+groups.map(g=>{
+ return '<div class="schedule-slots">'+groups.map(g=>{
+   const status=g.status||(viewPlan?.proposal?'Proposed':'Scheduled');
+   const toggle=isAdmin()?'<button type="button" class="text-button" data-decision="'+escapeHtml(g.group)+'">'+(status==='Official'?'Return to proposed':'Make official')+'</button>':'';
    const site=locations.find(p=>p.id===g.meetingPointId);
    const place=site?'<button type="button" data-stop-map="'+escapeHtml(g.meetingPointId)+'" data-stop-home="'+escapeHtml(id)+'" title="Show this congregation and meeting point on the map">'+escapeHtml(g.place)+'</button>':escapeHtml(g.place);
-   return '<div class="scheduled-stop"><b>'+escapeHtml(dateLabel(g.date)+' · '+g.role)+'</b>'+place+
+   return '<div class="scheduled-stop"><div class="decision-line"><span class="decision-badge'+(status==='Official'?' official':'')+'">'+escapeHtml(status)+'</span>'+toggle+'</div><b>'+escapeHtml(dateLabel(g.date)+' · '+g.role)+'</b>'+place+
     (g.address?'<small>'+escapeHtml(g.address)+'</small>':'')+
     (!approvedDestination(site)?'<small class="check-site">Check location approval</small>':'')+'</div>';
  }).join('')+'</div>';
@@ -392,7 +393,7 @@ function displaySchedule(plan,index,choice){
  viewPlan=active?plan:null;
  els.dailyStops=index;
  const info=document.getElementById('directoryScheduleInfo');
- info.textContent=active?plan.name+' · '+index.size+' scheduled. '+(plan.proposal?'Confirm dates and sites.':''):
+ info.textContent=active?plan.name+' · '+index.size+' congregations · '+plan.slots.filter(s=>s.official).length+' of '+plan.slots.length+' group locations official.':
   choice==='map'?'Showing only manual map assignments.':
   !canView('assignments')?'Showing manual assignments. Sign in with assignment access to see the shared schedule.':'No groups in this view. Choose a saved schedule or open Daily hosting.';
  for(const id of ['scheduleExcel','schedulePrint','mapReportsNote'])document.getElementById(id).hidden=!active;
@@ -1213,6 +1214,14 @@ document.getElementById('directoryHostingLink').addEventListener('click',event=>
  event.preventDefault();jumpToAssignmentTool('dailyHosting');
 });
 document.addEventListener('click',event=>{
+ const decision=event.target.closest('[data-decision]');
+ if(decision){
+   try{
+     const message=hostingPlanner.reviewLocation(decision.dataset.decision,viewPlan,document.getElementById('directorySchedule').value);
+     if(message)toast(message);
+   }catch(error){toast(error.message,true);}
+   return;
+ }
  const stop=event.target.closest('[data-stop-map]');
  if(stop){
   focusMeetingPoint(stop.dataset.stopMap);
