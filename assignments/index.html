@@ -19,7 +19,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="../assets/branding.js?v=quick-20261211"></script>
 <script type="module" src="../assets/site-navigation.mjs?v=quick-20261211"></script>
-<link rel="stylesheet" href="../assets/travel-register.css?v=suitability-20261115-1"><link rel="stylesheet" href="meeting-maps.css?v=maps-20261217a"/>
+<link rel="stylesheet" href="../assets/travel-register.css?v=suitability-20261115-1"><link rel="stylesheet" href="meeting-maps.css?v=rail-pdfs-1218"/>
 <link rel="stylesheet" href="meeting-teams.css?v=teams-20261217a"/>
 <link rel="stylesheet" href="location-use.css?v=spots-1217b"/>
 </head>
@@ -44,6 +44,7 @@
 
 <div class="assignment-shortcuts" role="group" aria-label="Jump to an assignment task">
   <a href="#map">Map</a>
+  <a class="rail-downloads" href="../rail-maps/" target="_blank" rel="noopener">Light rail PDFs <span aria-hidden="true">↗</span></a>
   <a href="#directory">Find a congregation</a>
   <a href="#dailyHosting">Daily hosting</a>
   <a href="#locationUse">Location use</a>
@@ -80,7 +81,24 @@
   <span id="resetAssignmentStatus" role="status"></span>
 </section>
 
-<div class="rail-toolbar"><button type="button" id="zoomRailPicks" class="btn outline">★ Selected rail stations only</button> <button type="button" class="btn outline" id="restoreMap" hidden>Show all locations</button> <button type="button" id="printRailAll" class="btn outline" disabled>Selected + potential stations / PDF</button> <button type="button" id="printRailAlternatives" class="btn outline" disabled>Potential stations only / PDF</button> <button type="button" id="printRailNetwork" class="btn outline" disabled>RTD rail network / PDF</button> <a href="#railSpots" id="editRailPicks">Change rail stations &amp; meeting spots</a> <a href="#backupSpots" id="backupLink">Backup meeting spots</a></div>
+<section id="railMaps" aria-labelledby="railMapHeading" tabindex="-1">
+  <div class="rail-toolbar">
+    <h2 id="railMapHeading">Light rail maps</h2>
+    <a class="btn primary" href="../rail-maps/" target="_blank" rel="noopener">View &amp; download all 5 PDFs ↗</a>
+    <button type="button" id="zoomRailPicks" class="btn outline">Zoom to selected stations</button>
+    <button type="button" class="btn outline" id="restoreMap" hidden>Show all locations</button>
+    <a href="#railSpots" id="editRailPicks">Change rail stations &amp; meeting spots</a>
+    <a href="#backupSpots" id="backupLink">Backup meeting spots</a>
+  </div>
+  <div class="rail-toolbar" role="group" aria-label="Print maps from current assignments">
+    <strong>Print from current assignments</strong>
+    <button type="button" id="printRailSelected" class="btn outline" disabled>Selected stations / PDF</button>
+    <button type="button" id="printRailAll" class="btn outline" disabled>Selected + potential stations / PDF</button>
+    <button type="button" id="printRailAlternatives" class="btn outline" disabled>Potential stations only / PDF</button>
+    <button type="button" id="printRailNetwork" class="btn outline" disabled>RTD rail network / PDF</button>
+    <span id="railPrintStatus" role="status">Waiting for current assignments. The five reference PDFs are available above.</span>
+  </div>
+</section>
 <main class="workspace">
   <section class="map-area" aria-label="Meeting point map">
     
@@ -297,7 +315,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=rail-1218c"></script>
+<script type="module" src="app-v3.mjs?v=rail-pdfs-1218"></script>
 </body>
 </html>
 

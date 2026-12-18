@@ -1,0 +1,47 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f0f5f8;color:#16334e;font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+.wrap{width:min(1120px,94%);margin-inline:auto}
+header{background:linear-gradient(110deg,#073762,#0b5996);color:white;padding:14px 0}
+nav{display:flex;gap:14px;flex-wrap:wrap}
+nav a{color:white}
+p,h1,h2{margin:0}
+.brand,.meta{font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:.07em}
+.brand{color:#d3ecff;margin:0 0 6px}
+a{color:#125797;font-weight:650;text-underline-offset:3px}
+a:focus-visible{outline:3px solid #db7300;outline-offset:4px}
+.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:24px 0 20px}
+h1{font-size:clamp(26px,3.2vw,34px);letter-spacing:-.025em;line-height:1.2}
+.title p,.copy p,footer{font-size:15px;color:#415c73;margin-top:6px}
+.custom{padding:10px 0;font-size:15px}
+.guides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.guide{display:grid;grid-template-columns:34% 1fr;gap:18px;align-items:center;background:white;padding:18px;border:1px solid #ccdae4;border-radius:12px;box-shadow:0 2px 5px #23476209}
+.preview{background:#eaf1f6;border-radius:6px;padding:8px;display:block}
+.preview img{display:block;width:100%;height:auto;box-shadow:0 2px 4px #15395e22}
+.copy .meta{color:#13598a;font-size:12px;margin:0 0 5px}
+h2{font-size:21px;line-height:1.2;letter-spacing:-.015em}
+.selected{grid-column:1/-1;grid-template-columns:clamp(245px,28%,322px) 1fr;gap:28px;border-left:5px solid #00695e}
+.selected .preview{background:#e2f2ee}
+.selected .meta{color:#00695e}
+.selected h2{font-size:26px}
+.selected .copy p:not(.meta){font-size:16px}
+.actions{display:flex;gap:6px 17px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.actions a{font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.save{background:#124b7f;color:white;padding:10px 15px;border-radius:7px;text-decoration:none}
+.selected .save{background:#00695e}
+.save:hover{background:#082e4e}
+footer{padding:16px 0 25px}
+footer p{margin-bottom:5px;font-size:14px}
+@media(max-width:1010px){
+ .guides{grid-template-columns:1fr}
+ .guide{grid-template-columns:26% 1fr}
+ .selected{gap:18px}
+}
+@media(max-width:640px){
+ .title{padding-block:18px 10px;gap:2px}
+ .guide{display:flex;flex-direction:column-reverse;align-items:stretch;gap:12px;padding:16px}
+ .guides{gap:12px}
+ .preview{padding:5px;max-width:320px;align-self:center}
+ .actions{gap:6px 14px}
+ .selected h2{font-size:23px}
+ .selected .copy p:not(.meta){font-size:15px}
+}

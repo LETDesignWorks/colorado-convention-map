@@ -30,6 +30,7 @@ function fixture() {
     update: (report, options) => updates.push({report, ...options})
   };
   context = vm.createContext({
+    railPicks: [{id:'rtd-175'}],
     document: {getElementById: element}, updatePublisherCoverage() {}, reportUi, buildAssignmentReport, CONGREGATIONS: congregations,
     locations: [{id: 'point', name: 'Meeting location'}], assignmentFor: id => assignments.get(id),
     serviceDaysFor: id => readServiceDays(profiles.get(id)), assignments, serviceDayProfiles: profiles,
@@ -73,6 +74,46 @@ const savedA = [
   {id: 'assignment-a', recordType: 'congregation-assignment', congregationId: 'a', meetingPointId: 'point'},
   {id: 'days-a', recordType: SERVICE_DAYS_TYPE, congregationId: 'a', serviceDays: ['Monday']}
 ];
+
+test('selected station PDF opens the rail packet independent of map zoom and tracks the current selection', () => {
+  const f = fixture(), previews = [];
+  Object.assign(f.context, {
+    hostingData: () => ({ready:f.context.publicReady}), focusedMeetingPointId:'', map:{railOnly:false},
+    viewPlan:null, dateLabel:String, openPrintPreview:(...args)=>previews.push(args.at(-1))
+  });
+  vm.runInContext(section('function printLocationMaps(', 'async function exportSchedule('), f.context);
+  const selected = f.element('printRailSelected');
+  assert.equal(selected.disabled, true);
+  f.feed(savedA, {cached:true});
+  assert.equal(selected.disabled, true);
+  f.feed(savedA);
+  assert.equal(selected.disabled, false);
+  selected.events.click();
+  assert.equal(previews.length, 1);
+  assert.equal(previews[0].railOnly, true);
+  assert.equal(previews[0].selectedStops, f.context.railPicks);
+  f.context.railPicks = [];
+  f.context.updateRailPrintButtons();
+  assert.equal(selected.disabled, true);
+  assert.equal(f.element('printRailNetwork').disabled, false);
+  assert.match(f.element('railPrintStatus').textContent, /No stations/);
+});
+
+test('rail PDF downloads are ordinary links available before the assignment data loads', () => {
+  const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  for (const page of ['index.html','assignments/index.html','south-dtc-rail/index.html','pdf-tools/index.html']) {
+    assert.match(read(page), /href="\.\.?\/rail-maps\/"/);
+  }
+  const html = read('rail-maps/index.html');
+  const pdfs = new Set([...html.matchAll(/href="([\w-]+\.pdf)" download/g)].map(m=>m[1]));
+  assert.equal(pdfs.size, 5);
+  assert.ok(pdfs.has('Denver_2027_Selected_Rail_Stations.pdf'));
+  for (const name of pdfs) {
+    const bytes = readFileSync(new URL('../rail-maps/'+name,import.meta.url));
+    assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+    assert.ok(html.includes('href="'+name+'" target="_blank"'));
+  }
+});
 
 test('a cold or empty-cache page cannot export fabricated zero assignments; a confirmed empty dataset can', async () => {
   const f = fixture();

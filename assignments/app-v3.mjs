@@ -16,6 +16,7 @@ let railPicks=railDefaults;
 function updateRailPicks(next){
   if(JSON.stringify(next)===JSON.stringify(railPicks))return;
   railPicks=next;
+  updateRailPrintButtons();
   if(map)map.recommendedStops=railPicks;
   syncMarkers();
   if(map?.railOnly){
@@ -235,9 +236,15 @@ const reportUi=createAssignmentReport(document.getElementById('assignmentReport'
 function currentAssignmentReport(delegatesPerCongregation=reportUi.getValue()){
   return buildAssignmentReport({congregations:CONGREGATIONS,locations,assignmentFor,serviceDaysFor,delegatesPerCongregation,sharedReady:publicReady});
 }
+function updateRailPrintButtons(){
+  for(const id of ['printRailAll','printRailAlternatives','printRailNetwork'])document.getElementById(id).disabled=!publicReady;
+  document.getElementById('printRailSelected').disabled=!publicReady||!railPicks.length;
+  document.getElementById('railPrintStatus').textContent=!publicReady?'Waiting for current assignments. The five reference PDFs are available above.':!railPicks.length?'No stations selected in this plan.':'';
+}
 function updateReportExportButtons(){
   const unavailable=!reportDataLoaded||!reportUi.valid();
-  for(const id of ['locationMaps','printRailAll','printRailAlternatives','printRailNetwork'])document.getElementById(id).disabled=!publicReady;
+  document.getElementById('locationMaps').disabled=!publicReady;
+  updateRailPrintButtons();
   document.getElementById('exportAssignments').disabled=unavailable||excelExportBusy;
   document.getElementById('exportAssignmentPdf').disabled=unavailable||pdfExportBusy;
 }
@@ -1121,7 +1128,7 @@ document.getElementById('assignmentTool').addEventListener('change', event => {
   if (id) jumpToAssignmentTool(id);
 });
 document.querySelector('.assignment-shortcuts').addEventListener('click', event => {
-  const link = event.target.closest('a');
+  const link = event.target.closest('a[href^="#"]');
   if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (location.hash !== link.hash) history.pushState(null, '', link.hash);
@@ -1293,12 +1300,13 @@ function printLocationMaps(railMode=''){
  try{
   const data=hostingData();
   if(!data.ready)throw Error('Wait for meeting points and hall pins to load.');
-  const options={maps:true,siteId:focusedMeetingPointId,railOnly:!!map?.railOnly,selectedStops:railPicks,railMode};
+  const options={maps:true,siteId:focusedMeetingPointId,railOnly:railMode==='rail'||!!map?.railOnly,selectedStops:railPicks,railMode};
   if(viewPlan)printSchedule(document,hostingReport(viewPlan,data),dateLabel,data,options);
   else openPrintPreview(document,currentAssignmentReport(),data,dateLabel,null,options);
  }catch(error){toast(error.message,true);}
 }
 document.getElementById('locationMaps').addEventListener('click',()=>printLocationMaps());
+document.getElementById('printRailSelected').addEventListener('click',()=>printLocationMaps('rail'));
 document.getElementById('printRailAll').addEventListener('click',()=>printLocationMaps('rail-all'));
 document.getElementById('printRailAlternatives').addEventListener('click',()=>printLocationMaps('rail-alternatives'));
 document.getElementById('printRailNetwork').addEventListener('click',()=>printLocationMaps('rail-network'));
