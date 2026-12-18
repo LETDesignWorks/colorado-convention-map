@@ -10,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=group-1217d';
+import {initHostingPlanner} from './hosting-app.mjs?v=rail-1218a';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -38,8 +38,8 @@ function focusRail(){
 }
 import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=group-1217d';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=field-service-1217c';
-import {printSchedule} from './rail-ui.mjs?v=group-1217d';
+import {openPrintPreview} from './meeting-print.mjs?v=rail-1218a';
+import {printSchedule} from './rail-ui.mjs?v=rail-1218a';
 import {workbookBytes} from './excel-export.mjs?v=field-service-1217c';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -237,7 +237,7 @@ function currentAssignmentReport(delegatesPerCongregation=reportUi.getValue()){
 }
 function updateReportExportButtons(){
   const unavailable=!reportDataLoaded||!reportUi.valid();
-  document.getElementById('locationMaps').disabled=!publicReady;
+  for(const id of ['locationMaps','printRailAll','printRailAlternatives'])document.getElementById(id).disabled=!publicReady;
   document.getElementById('exportAssignments').disabled=unavailable||excelExportBusy;
   document.getElementById('exportAssignmentPdf').disabled=unavailable||pdfExportBusy;
 }
@@ -1289,15 +1289,18 @@ document.getElementById('schedulePrint').addEventListener('click',()=>{
  if(!publicReady)return toast('Wait for meeting points and hall pins to load.',true);
  if(viewPlan){const data=hostingData();printSchedule(document,hostingReport(viewPlan,data),dateLabel,data);}
 });
-document.getElementById('locationMaps').addEventListener('click',()=>{
+function printLocationMaps(railMode=''){
  try{
   const data=hostingData();
   if(!data.ready)throw Error('Wait for meeting points and hall pins to load.');
-  const options={maps:true,siteId:focusedMeetingPointId,railOnly:!!map?.railOnly,selectedStops:railPicks};
+  const options={maps:true,siteId:focusedMeetingPointId,railOnly:!!map?.railOnly,selectedStops:railPicks,railMode};
   if(viewPlan)printSchedule(document,hostingReport(viewPlan,data),dateLabel,data,options);
   else openPrintPreview(document,currentAssignmentReport(),data,dateLabel,null,options);
  }catch(error){toast(error.message,true);}
-});
+}
+document.getElementById('locationMaps').addEventListener('click',()=>printLocationMaps());
+document.getElementById('printRailAll').addEventListener('click',()=>printLocationMaps('rail-all'));
+document.getElementById('printRailAlternatives').addEventListener('click',()=>printLocationMaps('rail-alternatives'));
 async function exportSchedule(plan,full,button){
  if(!plan)return;
  if(!publicReady)return toast('Wait for meeting points and hall pins to load.',true);

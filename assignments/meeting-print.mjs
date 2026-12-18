@@ -82,7 +82,7 @@ th{background:#e5f2f5}small{display:block;color:#445564}
 @media screen{body{background:#e6edf1;padding:10px}body>section{margin:0 auto 12px;padding:3%;background:white;max-width:10.9in;box-shadow:0 1px 5px #163d5522}section:last-child{margin-bottom:0}}
 `;
 
-export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,siteId='',useOnly=false,railOnly=false,selectedStops=null}={}){
+export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,siteId='',useOnly=false,railOnly=false,selectedStops=null,railMode=''}={}){
  const atlas=atlasFor(report,data,label),{manual,sites,summary}=atlas;
  const stops=selectedStops||picks(report.plan||{});
  const dialog=doc.createElement('dialog');
@@ -95,7 +95,9 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  <div class="mp-controls">
  <label>Print content<select data-mode>
  ${manual?'':'<option value="schedule">Schedule</option><option value="use">Meeting location use</option><option value="both">Schedule + location maps</option><option value="over70">Over 70 delegates only</option><option value="atleast70">70 or more delegates</option>'}
- <option value="maps">Location maps only</option>${stops.length?'<option value="rail">Selected rail stations only</option>':''}<option value="gaps">Unassigned congregations only</option></select></label>
+ <option value="maps">Location maps only</option>${stops.length?'<option value="rail">Selected rail stations only</option>':''}
+ <option value="rail-all">Selected + potential rail stations</option><option value="rail-alternatives">Potential rail stations only</option>
+ <option value="gaps">Unassigned congregations only</option></select></label>
  <label ${manual?'hidden':''}>Service date<select data-day><option value="">All service dates</option>
  ${(manual?[]:report.days.filter(d=>d.rows.length)).map(d=>option(d.date,label(d.date))).join('')}</select></label>
  <label>Meeting location<select data-site><option value="">All meeting locations</option>${sites.map(s=>option(s.id,s.name)).join('')}</select></label>
@@ -110,23 +112,50 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
  const message=get('[data-message]'),print=get('[data-print]'),retry=get('[data-retry]');
  let controller;
  const out=frame.contentDocument;
- out.title='Denver 2027 · '+(manual?'Manual assignments':'Service schedule');
+ const defaultTitle='Denver 2027 · '+(manual?'Manual assignments':'Service schedule');
  const style=out.createElement('style');style.textContent=printStyles;out.head.append(style);
  if(useOnly&&!manual)mode.value='use';
  if(maps||manual)mode.value=sites.length?'maps':'gaps';
  if(sites.some(s=>s.id===siteId))where.value=siteId;
  if(railOnly&&stops.length)mode.value='rail';
+ const comparison=kind=>kind==='rail-all'||kind==='rail-alternatives';
+ if(comparison(railMode))mode.value=railMode;
  function show(html){
   out.body.innerHTML=html;frame.contentWindow.scrollTo(0,0);
  }
  async function update(){
   controller?.abort();controller=new AbortController();
   const {signal}=controller,kind=mode.value,rail=kind==='rail',includeMaps=['both','maps','rail'].includes(kind),onlyGaps=kind==='gaps';
+  const comparing=comparison(kind);
+  out.title=comparing?'Denver 2027 · '+mode.selectedOptions[0].textContent:defaultTitle;
   get('[data-style-label]').hidden=!includeMaps;
+  when.parentElement.hidden=manual||comparing;
+  where.parentElement.hidden=comparing;
+  get('.mp-info strong').hidden=comparing;
   where.disabled=when.disabled=onlyGaps||kind==='use';retry.hidden=true;print.disabled=true;
   if(rail)where.disabled=true;
   get('[data-details-label]').hidden=!rail;
   get('[data-style] option[value="street"]').textContent=rail&&get('[data-closeups]').checked?'Roads & aerial close-ups':'Roads & places';
+  if(comparing){
+   message.textContent='Preparing rail station map…';
+   show('');
+   try{
+    const {railComparison,comparisonStyles}=await import('./rail-overview.mjs?v=rail-1218a');
+    if(signal.aborted)return;
+    const {html,note}=railComparison({stops,locations:data.locations,atlas,alternativesOnly:kind==='rail-alternatives'});
+    style.textContent=printStyles+'\n'+comparisonStyles;
+    show(html||'<section>No stations to show.</section>');
+    const bases=[...out.querySelectorAll('img.rail-base')];
+    await Promise.all(bases.map(img=>img.decode().catch(()=>{})));
+    if(signal.aborted)return;
+    message.textContent=note+(bases.some(img=>!img.naturalWidth)?' Street map unavailable. Check the station pins.':'');
+    print.disabled=!html;
+   }catch(error){
+    if(!signal.aborted)throw error;
+   }
+   return;
+  }
+  style.textContent=printStyles;
   if(kind==='use'){
    const html=usagePages(report.use);
    show(html||'<section>No locations to review.</section>');
