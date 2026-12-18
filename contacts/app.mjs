@@ -3,13 +3,13 @@ import {auth,db,observeSiteAccess,watchHalls} from '../assets/planning-cloud.mjs
 import {isOwner} from '../assets/site-access.mjs?v=access-20261114-1';
 import {CONGREGATIONS} from '../assignments/congregations-data.mjs?v=roster-20261217a';
 import {effectiveLanguage} from '../assignments/congregation-language.mjs?v=20261217a';
-import {HOSTING_TYPE,readHostingRecord,dateLabel} from '../assignments/hosting-model.mjs?v=contacts-1218a';
-import {hostingDraftStore} from '../assignments/hosting-drafts.mjs?v=contacts-1218a';
-import {rosterRows,scheduleView} from '../assignments/roster-model.mjs?v=contacts-1218a';
+import {HOSTING_TYPE,readHostingRecord,dateLabel} from '../assignments/hosting-model.mjs?v=volunteers-1218c';
+import {hostingDraftStore} from '../assignments/hosting-drafts.mjs?v=volunteers-1218c';
+import {rosterRows,scheduleView} from '../assignments/roster-model.mjs?v=volunteers-1218c';
 import {catalog} from '../assets/planning-common.mjs?v=suitability-20261115-1';
 import {loadRail} from '../assets/rail-network.mjs';
 import {railMeetingPoints} from '../assets/rail-meeting-points.mjs';
-import {mountWorkspace} from './ui.mjs?v=1218a';
+import {mountWorkspace} from './ui.mjs?v=volunteers-1218c';
 import {TYPE,docId,readRecord,validatedUpdate} from './model.mjs?v=1218a';
 
 const root=document.getElementById('contacts');

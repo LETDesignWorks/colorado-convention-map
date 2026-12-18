@@ -1,8 +1,8 @@
-import {areaMap,colors,railDetails} from './rail-closeups.mjs?v=rail-1218f';
+import {areaMap,colors,railDetails} from './rail-closeups.mjs?v=volunteers-1218c';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 import {railPoints,railParking,mapSearch} from './rail-parking.mjs?v=field-service-1217c';
 import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
-import {escapeText as esc} from './meeting-atlas.mjs?v=use-20261217a';
+import {escapeText as esc} from './meeting-atlas.mjs?v=volunteers-1218c';
 
 // The survey page stays fixed when the current plan renumbers its alternatives.
 // Each pair of pins is the proposed meeting area followed by the parking approach.

@@ -1,11 +1,12 @@
-import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
+import {isVolunteer, volunteerName} from './volunteer-only.mjs?v=volunteers-1218c';
+import {assignmentStatus} from './hosting-model.mjs?v=volunteers-1218c';
 import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
 import {jointTravel,trip} from './group-travel.mjs?v=group-1217d';
 import {railPrintLabel} from './location-use.mjs?v=rail-label-1217b';
 import {isRailStation} from './parking-model.mjs';
 import {railParking} from './rail-parking.mjs?v=field-service-1217c';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=contacts-1218a';
+import {openPrintPreview} from './meeting-print.mjs?v=volunteers-1218c';
 import {picks,railPick,proposedPool,routeLink} from './rail-picks.mjs?v=field-service-1217c';
 import {distanceMiles} from './location-model.mjs';
 
@@ -32,15 +33,24 @@ function scheduleStatus(plan,rows){
  if(counts.size===1)return counts.has('Scheduled')?'Hosting schedule':counts.keys().next().value+' schedule';
  return [...counts].map(([state,count])=>count+' '+state.toLowerCase()).join(' · ');
 }
+function volunteerCount(rows){
+ const ids=new Set();
+ for(const row of rows){
+  if(isVolunteer(row.congregation))ids.add(row.congregationId);
+  for(const h of row.staffing.helpers)if(isVolunteer(h))ids.add(h.id);
+ }
+ return ids.size?' · '+ids.size+' volunteer-only':'';
+}
 export function scheduleSummary(report,label){
  const {rows,plan}=report;
  if(!rows.length&&!plan.proposal)return '';
  const pending=rows.filter(r=>!r.valid||r.staffing.helpers.some(h=>h.issue));
  const poolShort=rows.filter(r=>proposedPool(r)<r.staffing.combinedTarget);
  return `<section class="service-proposal"><h3>${scheduleStatus(plan,rows)} · ${rows.length} groups · ${number(sum(rows))} delegate places</h3>
+ <p><strong>${esc(report.assignmentCheck)}</strong><br>All service dates and roles, including support and volunteer-only backups.</p>
  <p>${pending.length} groups need a date, site or assignment check. ${poolShort.length} have fewer than 100 potential publishers before backups. Confirm 50 for service and 50 for hospitality per group. Roster counts are estimates.</p>
  <p>${capacitySummary(rows)}<br>${capacityLegend}</p>
- <div class="schedule-jump">${report.days.map(d=>`<button type="button" data-action="jump-day" data-date="${d.date}"><b>${label(d.date)}</b><span>${d.rows.length} groups</span>Delegate count <b>${number(sum(d.rows))} / ${d.forCongregations==null?'—':number(d.forCongregations)}</b><small>${d.rows.filter(r=>!r.valid||r.staffing.helpers.some(h=>h.issue)).length} to check</small></button>`).join('')}</div>
+ <div class="schedule-jump">${report.days.map(d=>`<button type="button" data-action="jump-day" data-date="${d.date}"><b>${label(d.date)}</b><span>${d.rows.length} groups${volunteerCount(d.rows)}</span>Delegate count <b>${number(sum(d.rows))} / ${d.forCongregations==null?'—':number(d.forCongregations)}</b><small>${d.rows.filter(r=>!r.valid||r.staffing.helpers.some(h=>h.issue)).length} to check</small></button>`).join('')}</div>
  <p>Choose a date to edit teams or locations. These totals include tentative groups. The coverage table below counts only eligible hosts at approved locations.</p>
  <button type="button" class="btn outline" data-action="print-plan">Print schedule / Save PDF</button> <button type="button" class="btn outline" data-action="schedule-xlsx">Simple schedule Excel</button> <button type="button" class="text-button" data-action="full-xlsx">Full planning workbook</button></section>`;
 }
@@ -61,7 +71,7 @@ export function railCards(plan,data){
    <p><b>Suggested parking</b><br>${parking}${lot.warning?'<br><strong>'+esc(lot.warning)+'</strong>':''}</p><p>${esc(x.note)}</p>
    <button type="button" class="text-button" data-action="map" data-id="${esc(x.id)}">Show station</button> · <a href="${esc(routeLink(p,x))}" target="_blank" rel="noopener">Walking directions</a>
    <details data-stop="${i}"><summary>Change station, meeting spot or parking</summary>
-   <div class="station-impact">${esc(plan.name)} · ${count?(plan.proposal?'Updating moves the entire team for each date. ':'Move assigned teams first. ')+plan.slots.filter(s=>s.meetingPointId===x.id).map(s=>esc(s.date.slice(5).replace('-','/')+' '+(data.congregations?.find(c=>c.id===s.congregationId)?.name||s.congregationId))).join(' · '):'No groups here yet.'}</div>
+   <div class="station-impact">${esc(plan.name)} · ${count?(plan.proposal?'Updating moves the entire team for each date. ':'Move assigned teams first. ')+plan.slots.filter(s=>s.meetingPointId===x.id).map(s=>esc(s.date.slice(5).replace('-','/')+' '+[s.congregationId,...(s.support||[]).map(h=>h.id)].map(id=>volunteerName(data.congregations?.find(c=>c.id===id),id)).join(' + '))).join(' · '):'No groups here yet.'}</div>
    <label>Rail station<select data-pick="id">${stations.filter(s=>s.id===x.id||!picks(plan).some(stop=>stop.id===s.id)).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===x.id?'selected':'')+'>'+esc(s.name)+'</option>').join('')}</select></label>
    <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(p.lat+','+p.lng)}" target="_blank" rel="noopener noreferrer" data-station-preview>View this station in Google Maps</a>
    <label>Meeting spot<input data-pick="place" maxlength="100" value="${esc(x.place)}"></label>
@@ -83,14 +93,14 @@ function printMember(person,fallback,weekday,support=false){
  const travel=trip(person);
  const drive='<small>'+esc(travel.label+(travel.minutes?' · '+travel.minutes:'')+' from CCC')+(person?.pending?' · <strong>Turnout pending</strong>':'')+'</small>';
  return '<div class="schedule-member">'+(support?'+ '+name:'<strong>'+name+'</strong>')+
-   (person?.reserve?' (backup)':'')+' <span class="service-weekday">'+weekday+'</span>'+drive+'</div>';
+   (isVolunteer(person)?' <strong class="hp-reserve">Volunteer-only</strong>':'')+' <span class="service-weekday">'+weekday+'</span>'+drive+'</div>';
 }
 
 export function schedulePages(report,label,day,site,summary,mode='schedule'){
  const match=row=>(!site||row.meetingPointId===site) &&
   (mode==='over70'?row.capacity?.flag==='Over 70':mode==='atleast70'?Boolean(row.capacity?.flag):true);
  return report.days.filter(d=>(!day||day===d.date)&&d.rows.some(match)).map(d=>`<section><h1>Denver 2027 · ${[label(d.date),timing(d.date),scheduleStatus(report.plan,d.rows.filter(match))].filter(Boolean).join(' · ')}</h1>
- <p class="schedule-count">${esc(summary)} · Full roster</p><p>${mode==='over70'?'Over 70 candidates only · ':mode==='atleast70'?'70+ candidates only · ':''}${d.rows.filter(match).length} groups · Delegate count ${number(sum(d.rows.filter(match)))} · ${number(d.smpw)} SMPW (all sites) · Target 50 ministry + 50 hospitality per group.</p>
+ <p class="schedule-count">${esc(summary)} · Full roster · ${esc(report.assignmentCheck)}</p><p>${mode==='over70'?'Over 70 candidates only · ':mode==='atleast70'?'70+ candidates only · ':''}${d.rows.filter(match).length} groups${volunteerCount(d.rows.filter(match))} · Delegate count ${number(sum(d.rows.filter(match)))} · ${number(d.smpw)} SMPW (all sites) · Target 50 ministry + 50 hospitality per group.</p>
  <p class="cap-guide">${capacitySummary(d.rows.filter(match))} · Confirm turnout and venue limits before adding delegates.</p>
  <table class="service-schedule"><thead>
  <tr><th scope="col" style="width:5%">#</th><th scope="col" style="width:29%">Meeting location</th><th scope="col" style="width:38%">Congregation</th><th scope="col" style="width:12%">Delegate count</th><th scope="col" style="width:16%">Publisher count / potential</th></tr>

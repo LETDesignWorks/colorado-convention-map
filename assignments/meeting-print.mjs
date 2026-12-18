@@ -1,11 +1,11 @@
-import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=rail-1218f';
-import {assignmentsAt,prepareGuide} from './rail-guide.mjs?v=contacts-1218a';
+import {railDetails,closeupPage,closeStyles} from './rail-closeups.mjs?v=volunteers-1218c';
+import {assignmentsAt,prepareGuide} from './rail-guide.mjs?v=volunteers-1218c';
 import {railParking,railPoints} from './rail-parking.mjs?v=field-service-1217c';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 import {usagePages,usePrintStyles} from './location-use.mjs?v=rail-label-1217b';
-import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=contacts-1218a';
-import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=contacts-1218a';
+import {atlasFor,escapeText as esc,gapPages,gapStyles,gapSummary,mapSheets,loadMeetingTimes,timeFor} from './meeting-atlas.mjs?v=volunteers-1218c';
+import {mapPage,streetUrl,railPage} from './meeting-map-page.mjs?v=volunteers-1218c';
 import {picks} from './rail-picks.mjs';
 
 // Request a map extent only. No names, addresses, group data or dates are sent.
@@ -206,12 +206,18 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
    show('');
    try{
     const [{railComparison,comparisonRows,comparisonStyles},{railNetworkSvg}]=await Promise.all([
-     import('./rail-overview.mjs?v=rail-1218c'),import('./rail-network.mjs?v=rail-1218c')
+     import('./rail-overview.mjs?v=volunteers-1218c'),import('./rail-network.mjs?v=volunteers-1218c')
     ]);
     if(signal.aborted)return;
     // All three packets share the same current selection and station codes.
     const options={stops,locations:data.locations,atlas};
     const groups=comparisonRows(options);
+    if(rail&&when.value){
+     for(const station of groups.selected){
+      const entries=atlas.sites.find(s=>s.id===station.id)?.entries||[];
+      station.volunteers=entries.some(e=>e.date===when.value&&(e.reserve||e.role==='Backup'));
+     }
+    }
     const detailed=rail&&closeups&&get('[data-style]').value==='street';
     if((fullMap||detailed)&&doc.defaultView?.URL?.createObjectURL){
      try{
@@ -239,7 +245,7 @@ export function openPrintPreview(doc,report,data,label,scheduleHtml,{maps=false,
       :railComparison({...options,alternativesOnly:potential});
      let details=[];
      if(potential&&closeups&&groups.alternatives.length){
-      const {potentialDetails,potentialStyles}=await import('./rail-potential.mjs?v=rail-1218f');
+      const {potentialDetails,potentialStyles}=await import('./rail-potential.mjs?v=volunteers-1218c');
       if(signal.aborted)return;
       details=potentialDetails(groups);
       style.textContent+='\n'+potentialStyles;

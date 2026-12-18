@@ -1,4 +1,4 @@
-import {colors} from './rail-closeups.mjs';
+import {colors} from './rail-closeups.mjs?v=volunteers-1218c';
 import {railPoints} from './rail-parking.mjs?v=field-service-1217c';
 import {validParkingPoint} from './parking-model.mjs';
 

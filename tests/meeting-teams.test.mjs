@@ -65,7 +65,7 @@ test('sub-100 hosts retain partners and receive different ministry backups witho
  assert.deepEqual(cleanHostingPlan(plan).slots,plan.slots);
  assert.match(pairingPanel(options()),/2 of 2 have ministry backup/);
  assert.equal(rosterRows(data,plan).find(c=>c.id==='large').groups[0].role,'Backup');
- assert.ok(JSON.stringify(hostingSheets(plan,data)).includes('large (30'));
+ assert.ok(JSON.stringify(hostingSheets(plan,data)).includes('large (Volunteer-only) (30'));
 });
 test('only proposes same-language, known, unused, available congregations',()=>{
  const {plan,data,options}=setup();

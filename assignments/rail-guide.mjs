@@ -1,4 +1,5 @@
-import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
+import {isVolunteer, volunteerName} from './volunteer-only.mjs?v=volunteers-1218c';
+import {assignmentStatus} from './hosting-model.mjs?v=volunteers-1218c';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 import {serviceDay} from './schedule-labels.mjs';
 import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
@@ -48,15 +49,16 @@ export function assignmentsAt(report,atlas,id,day=''){
  if(!report?.plan){
   return people.filter(e=>!day||e.date===day).map(e=>({
    date:e.date||'',when:e.date?shortDate(e.date):e.when||'Day not set',
-   names:clean(e.name)+(e.role==='Backup'?' (backup)':''),delegates:null
+   names:clean(volunteerName(e)),volunteers:isVolunteer(e),delegates:null
   }));
  }
  const names=new Map(people.map(e=>[e.id,e.name]));
  return report.days.flatMap(d=>day&&d.date!==day?[]:d.rows.filter(r=>r.meetingPointId===id).map(r=>{
-  const host=clean(r.congregation?.name||names.get(r.congregationId)||'Host pending');
-  const helpers=(r.staffing?.helpers||[]).map(h=>clean(h.name||names.get(h.id)||'Partner pending')+
-   (h.reserve?' (backup)':h.pending?' (pending)':''));
-  return {date:d.date,when:shortDate(d.date),status:assignmentStatus(report.plan,r),names:[host,...helpers].join('  +  '),
+  const host=clean(volunteerName(r.congregation,names.get(r.congregationId)||'Host pending'));
+  const helpers=(r.staffing?.helpers||[]).map(h=>clean(volunteerName(h,names.get(h.id)||'Partner pending'))+
+   (h.pending?' (pending)':''));
+  return {date:d.date,when:shortDate(d.date),status:assignmentStatus(report.plan,r),
+   volunteers:isVolunteer(r.congregation)||(r.staffing?.helpers||[]).some(isVolunteer),names:[host,...helpers].join('  +  '),
    delegates:Number.isFinite(r.delegates)?r.delegates:null};
  })).sort((a,b)=>a.date.localeCompare(b.date));
 }
@@ -108,6 +110,8 @@ export async function fillGuide(lib,bytes,rows,{kind='rail',day='',proposal=fals
   text(cover,manual?'Service days':'Service dates',469,485,bold,14.8,navy,145);
   text(cover,summary,766,486,plain,9.4,slate,145,true);
   text(cover,manual?'Manual map':'Current assignments',671,17,plain,8.9,slate,152,true);
+  const codes=rows.flatMap((list,i)=>list.some(e=>e.volunteers)?['S'+(i+1)]:[]);
+  if(codes.length)text(pages[1],'Volunteer-only support   /   '+codes.join(', '),368,31,bold,11,teal,445);
   const order=rows.map((list,i)=>({list,i,sort:list[0]?.date||'z'})).sort((a,b)=>a.sort.localeCompare(b.sort));
   const rule=y=>cover.drawLine({start:{x:469,y},end:{x:766,y},thickness:.65,color:rgb(212/255,223/255,229/255)});
   order.forEach(({list,i},index)=>{
@@ -116,7 +120,7 @@ export async function fillGuide(lib,bytes,rows,{kind='rail',day='',proposal=fals
    rule(y);
    cover.drawRectangle({x:471,y:y-31.5,width:26,height:19,color:teal});
    text(cover,code,484-bold.widthOfTextAtSize(code,10)/2,y-25.5,bold,10,rgb(1,1,1),25);
-   text(cover,stationNames[i],507,y-17,bold,11,navy,145);
+   text(cover,stationNames[i]+(list.some(e=>e.volunteers)?' · Volunteer-only':''),507,y-17,bold,11,navy,145);
    text(cover,label,764,y-17,bold,9.55,teal,107,true);
    text(cover,station.place,507,y-33,plain,9.7,slate,138);
    text(cover,unionTrip(station.id).compact,764,y-33,bold,9.6,navy,112,true);
@@ -141,6 +145,8 @@ export async function prepareGuide({kind,stops,groups,report,atlas,day,signal,cl
  const name=potential&&closeups?'Denver_2027_Potential_Station_Guide.pdf':filenames[kind];
  if(!name)return null;
  const rows=potential?[]:stops.map(s=>assignmentsAt(report,atlas,s.id,kind==='rail'?day:''));
+ // Use the flexible key for volunteer assignments so the overview never clips their labels.
+ if(kind!=='rail'&&groups.selected.some(s=>s.volunteers))return null;
  const fill=kind==='rail'||(kind==='rail-all'&&rows.some(r=>r.length));
  const file=kind==='rail'?'selected-template.pdf':name;
  const src=new URL('../rail-maps/'+file,import.meta.url);

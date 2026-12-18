@@ -124,6 +124,8 @@ export function railNetworkSvg({selected=[],alternatives=[]}={}){
   box(0,0,1224,792,white);
   box(26,24,24,5,selectedColor);box(53,24,10,5,'#e3913e');
   text(73,31,'DENVER 2027     /     FIELD SERVICE',10.6,true,selectedColor);
+  const volunteers=selected.filter(s=>s.volunteers).map(s=>s.code);
+  if(volunteers.length)text(368,31,'Volunteer-only support   /   '+volunteers.join(', '),11,true,'#743887');
   text(26,65,'RTD rail network',29,true);
   text(282,63,'77 stations   /   Light rail and commuter rail',13,false,muted);
   text(1198,31,'MAY 24–27, 2027     /     PLANNING MAP',10.8,true,muted,'end');

@@ -1,5 +1,5 @@
-import {simpleScheduleSheet} from './simple-schedule.mjs?v=contacts-1218a';
-import {suggestions,backupMarkup} from './meeting-spots.mjs';
+import {simpleScheduleSheet} from './simple-schedule.mjs?v=volunteers-1218c';
+import {suggestions,backupMarkup} from './meeting-spots.mjs?v=volunteers-1218c';
 import {locationUse,useTag,renderUse} from './location-use.mjs?v=rail-label-1217b';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
 import {publisherLabel,roleLabel} from './publisher-planning.mjs';
@@ -8,9 +8,9 @@ import {mountParticipation} from './participation-ui.mjs?v=replan-20261130-1';
 import {PARTICIPATION_TYPE,participationId,participationPayload,assignmentResetRecords} from './participation-model.mjs';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
-import {meetingPanel} from './meeting-days.mjs?v=contacts-1218a';
-import {mountRoster} from './roster-ui.mjs?v=contacts-1218a';
-import {initHostingPlanner} from './hosting-app.mjs?v=all-official-1218b';
+import {meetingPanel} from './meeting-days.mjs?v=volunteers-1218c';
+import {mountRoster} from './roster-ui.mjs?v=volunteers-1218c';
+import {initHostingPlanner} from './hosting-app.mjs?v=volunteers-1218c';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -37,10 +37,11 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=contacts-1218a';
-import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=contacts-1218a';
-import {printSchedule} from './rail-ui.mjs?v=contacts-1218a';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=volunteers-1218c';
+import {showPair,mapCounts,mapSchedule,volunteerBadge} from './meeting-focus.mjs?v=volunteers-1218c';
+import {assignmentCheck,isVolunteer,volunteerName,volunteerRole} from './volunteer-only.mjs?v=volunteers-1218c';
+import {openPrintPreview} from './meeting-print.mjs?v=volunteers-1218c';
+import {printSchedule} from './rail-ui.mjs?v=volunteers-1218c';
 import {workbookBytes} from './excel-export.mjs?v=field-service-1217c';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';
@@ -65,14 +66,14 @@ import { CONGREGATIONS as roster, CONGREGATION_SOURCE } from './congregations-da
 import { effectiveLanguage, languageOptions, languageType } from './congregation-language.mjs?v=20261217a';
 import { HOME_POINTS } from './home-points.mjs?v=homes-20261113-1';
 import {homeFor, addressKey, validPoint, distanceMiles, rankCongregations, suggestionsFor, groupHomes, addressPayload, findAddress} from './location-model.mjs?v=daily-hosting-20261120-1';
-import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=spots-1217b';
+import {initCongregationLocations,focusMapPoint} from './location-ui.mjs?v=volunteers-1218c';
 
 import {createDriveTimes,prepareAssignmentDrives} from './drive-times.mjs?v=travel-override-20261115-1';
 import {downloadAssignmentWorkbook} from './excel-export.mjs?v=field-service-1217c';
 import {centerRoutes,withBand} from './center-drives.mjs';
 import {buildAssignmentReport} from './report-model.mjs?v=publisher-20261210';
 import {createAssignmentReport} from './report-ui.mjs?v=reports-20261115-1';
-import {printAssignmentReport} from './report-pdf.mjs?v=capacity-20261217a';
+import {printAssignmentReport} from './report-pdf.mjs?v=volunteers-1218c';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCylmVdVwc6tnvF3Tq9M_GE_V8KKGkABog',
@@ -379,7 +380,8 @@ function scheduleMarkup(id,at=''){
    const toggle=isAdmin()?'<button type="button" class="text-button" data-decision="'+escapeHtml(g.group)+'">'+(status==='Official'?'Return to proposed':'Make official')+'</button>':'';
    const site=locations.find(p=>p.id===g.meetingPointId);
    const place=site?'<button type="button" data-stop-map="'+escapeHtml(g.meetingPointId)+'" data-stop-home="'+escapeHtml(id)+'" title="Show this congregation and meeting point on the map">'+escapeHtml(g.place)+'</button>':escapeHtml(g.place);
-   return '<div class="scheduled-stop"><div class="decision-line"><span class="decision-badge'+(status==='Official'?' official':'')+'">'+escapeHtml(status)+'</span>'+toggle+'</div><b>'+escapeHtml(dateLabel(g.date)+' · '+g.role)+'</b>'+place+
+   return '<div class="scheduled-stop"><div class="decision-line"><span class="decision-badge'+(status==='Official'?' official':'')+'">'+escapeHtml(status)+'</span>'+toggle+'</div><b>'+escapeHtml(dateLabel(g.date)+' · '+volunteerRole(g))+'</b>'+place+
+    (g.volunteerPartners?'<small class="volunteer-label">'+escapeHtml(g.volunteerPartners)+'</small>':'')+
     (g.address?'<small>'+escapeHtml(g.address)+'</small>':'')+
     (!approvedDestination(site)?'<small class="check-site">Check location approval</small>':'')+'</div>';
  }).join('')+'</div>';
@@ -392,9 +394,9 @@ function displaySchedule(plan,index,choice){
  scheduleKey=key;
  if(active&&!viewPlan)document.getElementById('showAssignedDirectory').checked=true;
  viewPlan=active?plan:null;
- els.dailyStops=index;
+ els.dailyStops=mapSchedule(index,viewPlan,rosterById);
  const info=document.getElementById('directoryScheduleInfo');
- info.textContent=active?plan.name+' · '+index.size+' congregations · '+plan.slots.filter(s=>s.official).length+' of '+plan.slots.length+' group locations official.':
+ info.textContent=active?plan.name+' · '+assignmentCheck(plan,rosterById)+' · '+plan.slots.filter(s=>s.official).length+' of '+plan.slots.length+' group locations official.':
   choice==='map'?'Showing only manual map assignments.':
   !canView('assignments')?'Showing manual assignments. Sign in with assignment access to see the shared schedule.':'No groups in this view. Choose a saved schedule or open Daily hosting.';
  for(const id of ['scheduleExcel','schedulePrint','mapReportsNote'])document.getElementById(id).hidden=!active;
@@ -415,15 +417,15 @@ function assignedCongregationsAt(locationId) {
 }
 
 function assignedCountAt(locationId) {
-  return assignedCongregationsAt(locationId).length;
+  return mapCounts(assignedCongregationsAt(locationId));
 }
 
-function meetingPointIcon(location) {
+function meetingPointIcon(location,{count,volunteers}) {
+  const badge=volunteerBadge(volunteers);
   const ix=map?.recommendedStops?.findIndex(p=>p.id===location.id)??-1;
   const pair=map?.pairedSites?.get(location.id);
-  if(pair&&!map?.railOnly)return tagMeetingIcon(L.divIcon({className:'pair-pin',html:'<span>M'+pair+'</span>',iconSize:[42,42],iconAnchor:[37,21],popupAnchor:[-15,-19]}),location);
-  if(ix>=0)return tagMeetingIcon(L.divIcon({className:'rail-recommendation',html:'<span>★ '+(ix+1)+'</span>',iconSize:[44,36],iconAnchor:[22,18]}),location);
-  const count = assignedCountAt(location.id);
+  if(pair&&!map?.railOnly)return tagMeetingIcon(L.divIcon({className:'pair-pin',html:'<span>M'+pair+'</span>'+badge,iconSize:[42,42],iconAnchor:[37,21],popupAnchor:[-15,-19]}),location);
+  if(ix>=0)return tagMeetingIcon(L.divIcon({className:'rail-recommendation',html:'<span>★ '+(ix+1)+'</span>'+badge,iconSize:[44,36],iconAnchor:[22,18]}),location);
   const selected = location.id === selectedMeetingPointId;
   const className = location.locationType==='rail-station'?'rail-station':location.locationType === 'meeting-area'
     ? 'meeting-area'
@@ -433,7 +435,7 @@ function meetingPointIcon(location) {
     html: `<div class="meeting-map-pin ${className}${selected ? ' selected' : ''}">
       <span>${escapeHtml(markerLabel(location))}</span>
       ${count ? `<span class="assignment-count">${count}</span>` : ''}
-    </div>`,
+    </div>${badge}`,
     iconSize: [42, 42],
     iconAnchor: [21, 21],
     popupAnchor: [0, -20]
@@ -484,23 +486,21 @@ function syncMarkers() {
 
   for (const location of visibleLocations) {
     let marker = markers.get(location.id);
-    const count = assignedCountAt(location.id);
+    const counts = assignedCountAt(location.id);
     const pick=location.locationType==='rail-station' && map.recommendedStops?.find(r=>r.id===location.id);
-    const tooltip = pick ? location.name+' → '+pick.place+' · '+pick.address+' · '+count+' assigned · Check access' : `${markerLabel(location)} — ${location.name} • ${count} assigned`;
+    const tooltip = pick ? location.name+' → '+pick.place+' · '+pick.address+' · '+counts.label+' · Check access' : `${markerLabel(location)} — ${location.name} • ${counts.label}`;
 
     if (!marker) {
-      marker = L.marker([location.lat, location.lng], { icon: meetingPointIcon(location) }).addTo(map);
+      marker = L.marker([location.lat, location.lng], { icon: meetingPointIcon(location,counts) }).addTo(map);
       marker.on('click', () => selectMeetingPoint(location.id, true));
       marker.bindTooltip(escapeHtml(tooltip), { direction: 'top', offset: [0, -16] });
       markers.set(location.id, marker);
     } else {
       marker.setLatLng([location.lat, location.lng]);
-      marker.setIcon(meetingPointIcon(location));
+      marker.setIcon(meetingPointIcon(location,counts));
       marker.setTooltipContent(escapeHtml(tooltip));
     }
-    if(location.locationType==='rail-station'){
-      marker.getElement?.()?.setAttribute('aria-label',tooltip);
-    }
+    marker.getElement?.()?.setAttribute('aria-label',tooltip);
     marker.setZIndexOffset?.(map.pairedSites?.has(location.id)?4100:pick?2200:0);
   }
 }
@@ -604,7 +604,7 @@ function renderMeetingFocus(){
     return;
   }
   const assigned=assignedCongregationsAt(point.id),mapped=assigned.filter(c=>resolveHome(c).point).length,missing=assigned.length-mapped;
-  note.innerHTML='<strong>'+escapeHtml(markerLabel(point)+' — '+point.name)+'</strong><br>'+assigned.length+' assigned congregation'+(assigned.length===1?'':'s')+' · '+mapped+' with map pins'+(missing?' · '+missing+' need an address or map pin':'')+'<br>Green lines connect congregation homes to this meeting spot. Press Esc to leave this selection.<br><button type="button" class="text-button" id="showAllMeetingLocations">Show all locations</button>';
+  note.innerHTML='<strong>'+escapeHtml(markerLabel(point)+' — '+point.name)+'</strong><br>'+assigned.length+' assigned congregation'+(assigned.length===1?'':'s')+mapCounts(assigned).detail+' · '+mapped+' with map pins'+(missing?' · '+missing+' need an address or map pin':'')+'<br>Green lines connect congregation homes to this meeting spot. Press Esc to leave this selection.<br><button type="button" class="text-button" id="showAllMeetingLocations">Show all locations</button>';
   document.getElementById('showAllMeetingLocations').addEventListener('click',()=>clearMeetingFocus(true));
 }
 
@@ -666,10 +666,10 @@ function renderSelectedMeetingPoint(open = false) {
 
   const assigned = assignedCongregationsAt(location.id);
   els.selectedPointTitle.textContent = `${markerLabel(location)} — ${location.name}`;
-  els.selectedPointCount.textContent = `${assigned.length} assigned`;
+  els.selectedPointCount.textContent = mapCounts(assigned).label;
   els.selectedPointDetail.innerHTML = (approvedDestination(location)?'<p>Approved for field service hosting.</p>':'<p class="hp-approval-warning">Not approved for new assignments. Review any existing congregation assignments at this location.</p>')+`<strong>${escapeHtml(locationTypeLabel(location))}</strong><span class="address">${escapeHtml(location.address || 'Saved map coordinates')}</span>${location.railNote?'<small>'+escapeHtml(location.railNote)+'</small>':''}`;
   els.selectedPointCongregations.innerHTML = assigned.length
-    ? [...assigned].sort((a,b)=>Number(a.planningRole==='volunteer-only')-Number(b.planningRole==='volunteer-only')).map(congregation => `<div class="assigned-name${congregation.planningRole==='volunteer-only'?' reserve-congregation':''}"><span>${escapeHtml(congregation.name)}<small> · ${escapeHtml(publisherLabel(congregation))} · ${roleLabel(congregation)}</small></span>${scheduleMarkup(congregation.id,location.id)}${assignmentFor(congregation.id)?.meetingPointId===location.id?unassignButton(congregation):''}</div>`).join('')
+    ? [...assigned].sort((a,b)=>Number(a.planningRole==='volunteer-only')-Number(b.planningRole==='volunteer-only')).map(congregation => `<div class="assigned-name${congregation.planningRole==='volunteer-only'?' reserve-congregation':''}"><span>${escapeHtml(congregation.name)}<small> · ${escapeHtml(publisherLabel(congregation))} · ${isVolunteer(congregation)?'<strong class="volunteer-label">Volunteer-only</strong>':escapeHtml(roleLabel(congregation))}</small></span>${scheduleMarkup(congregation.id,location.id)}${assignmentFor(congregation.id)?.meetingPointId===location.id?unassignButton(congregation):''}</div>`).join('')
     : '<div class="empty-list">No congregations have been assigned to this meeting point.</div>';
   bindUnassignButtons(els.selectedPointCongregations);
   els.selectedPointActions.hidden = false;
@@ -684,13 +684,13 @@ function renderMeetingPointList() {
   const points = sortedLocations().filter(p=>(map?.railOnly?railPicks.some(r=>r.id===p.id):includeRail||p.locationType!=='rail-station')&&(!search||(p.name+' '+p.address+' '+(p.lines||[]).join(' ')).toLowerCase().includes(search)));
   els.meetingPointCount.textContent = `${points.length} points`;
   els.meetingPointList.innerHTML = points.map(location => {
-    const count = assignedCountAt(location.id);
+    const {count,volunteers} = assignedCountAt(location.id);
     const markerClass = location.locationType==='rail-station'?'rail-station':location.locationType === 'meeting-area'
       ? 'meeting'
       : (location.customLocation ? 'added' : '');
     return `<button class="meeting-point-row${location.id === selectedMeetingPointId ? ' active' : ''}" type="button" data-point="${escapeHtml(location.id)}">
       <span class="point-marker ${markerClass}">${escapeHtml(markerLabel(location))}</span>
-      <span><strong>${escapeHtml(location.name)}</strong><small>${escapeHtml(location.address || locationTypeLabel(location))}${approvedDestination(location)?' · Approved':' · Not approved for new assignments'}</small>${use?.byId.has(location.id)?useTag(use.byId.get(location.id)):''}</span>
+      <span><strong>${escapeHtml(location.name)}</strong><small>${escapeHtml(location.address || locationTypeLabel(location))}${approvedDestination(location)?' · Approved':' · Not approved for new assignments'}</small>${volunteers?'<small class="volunteer-label">'+volunteers+' volunteer-only</small>':''}${use?.byId.has(location.id)?useTag(use.byId.get(location.id)):''}</span>
       <span class="point-count${count ? ' has-assignments' : ''}">${count}</span>
     </button>`;
   }).join('')||'<div class="empty-list">No meeting points match these filters.</div>';
@@ -788,7 +788,7 @@ function renderSelectionControls() {
   els.clearSelectionButton.disabled = count === 0;
   const point=locations.find(p=>p.id===els.assignmentDestination.value);
   document.getElementById('mapSelectionCount').textContent=count+' selected';
-  document.getElementById('mapSelectionNames').textContent=CONGREGATIONS.filter(c=>selectedCongregations.has(c.id)).map(c=>c.name).join(' · ');
+  document.getElementById('mapSelectionNames').textContent=CONGREGATIONS.filter(c=>selectedCongregations.has(c.id)).map(c=>volunteerName(c)).join(' · ');
   document.getElementById('mapAssignmentDestination').textContent=point?'Assign to: '+point.name:'Click a meeting-point marker to choose the destination.';
   document.getElementById('mapAssignSelected').disabled=assignmentBusy||els.assignSelectedButton.disabled;
   document.getElementById('mapUnassignSelected').disabled=assignmentBusy||els.unassignSelectedButton.disabled;
@@ -829,11 +829,11 @@ function renderCongregationList() {
     const assignmentAddress = point?.address || assignment?.meetingPointAddress || '';
 
     return `<div class="congregation-row${congregation.planningRole==='volunteer-only'?' reserve-congregation':''}${assigned ? ' assigned' : ''}${stops.length?' has-schedule':''}${selected ? ' selected' : ''}${travel.status==='over'?' over-limit':''}" data-congregation="${escapeHtml(congregation.id)}">
-      <input type="checkbox" aria-label="Select ${escapeHtml(congregation.name)}" data-select="${escapeHtml(congregation.id)}" ${selected ? 'checked' : ''} ${isAdmin()&&(selected||!selectedMeetingPointId||canAssignTravel(travel,selectedMeetingPointId)) ? '' : 'disabled'}>
+      <input type="checkbox" aria-label="Select ${escapeHtml(volunteerName(congregation))}" data-select="${escapeHtml(congregation.id)}" ${selected ? 'checked' : ''} ${isAdmin()&&(selected||!selectedMeetingPointId||canAssignTravel(travel,selectedMeetingPointId)) ? '' : 'disabled'}>
       <div class="congregation-main">
         <button class="congregation-name" data-open-home="${escapeHtml(congregation.id)}" type="button">${escapeHtml(congregation.name)}</button><span class="selection-indicator" data-selection-indicator hidden>Selected congregation</span>
         ${els.spotCard?.(congregation)||''}
-        <small>${escapeHtml([congregation.number?"No. "+congregation.number:"",congregation.language,publisherLabel(congregation),roleLabel(congregation)].filter(Boolean).join(" · "))}</small>
+        <small>${escapeHtml([congregation.number?"No. "+congregation.number:"",congregation.language,publisherLabel(congregation),isVolunteer(congregation)?'Volunteer-only':roleLabel(congregation)].filter(Boolean).join(" · "))}</small>
         <small class="service-days-label">Service days: ${escapeHtml(serviceDaysLabel([...new Set([...serviceDaysFor(congregation.id),...stops.map(g=>g.weekday)])]))}</small>
         <small>Current congregation address: ${escapeHtml(home.address||"Not provided")}</small>
         ${near?`<small class="proximity-chip">${home.point?distanceMiles(home.point,near).toFixed(1)+' mi to this meeting point (straight-line)':'Distance unavailable — add an address and map pin'}</small>`:''}
@@ -846,11 +846,11 @@ function renderCongregationList() {
       <div class="assignment-status">
         ${scheduleMarkup(congregation.id)}
         ${assignment ? `<span class="status-chip assigned">${viewPlan?'Manual assignment':'✓ Assigned'}</span><strong>${escapeHtml(assignmentLabel ? `${assignmentLabel} — ${assignmentName}` : assignmentName)}</strong><small>${escapeHtml(assignmentAddress)}</small>${unassignButton(congregation)}` :
-          stops.length?'':!publicReady&&!viewPlan?'<small>Checking assignments…</small>':`<span class="status-chip unassigned">${viewPlan&&congregation.planningRole==='volunteer-only'?'Backup':viewPlan?'Unscheduled':"Unassigned"}</span><small>${viewPlan?'No group in this schedule':'No manual meeting point'}</small>`}
+          stops.length?'':!publicReady&&!viewPlan?'<small>Checking assignments…</small>':`<span class="status-chip unassigned">${viewPlan?'Unscheduled':"Unassigned"}</span><small>${viewPlan?'No group in this schedule':'No manual meeting point'}</small>`}
       </div>
     </div>`;
   };
-  els.congregationList.innerHTML = [['invited','Invited congregations'],['volunteer-only','Volunteer only · on call'],['unlisted','Role unverified']].map(([role,title])=>{
+  els.congregationList.innerHTML = [['invited','Invited congregations'],['volunteer-only','Volunteer-only congregations'],['unlisted','Role unverified']].map(([role,title])=>{
     const members=visible.filter(c=>c.planningRole===role);
     return members.length ? '<h3 class="publisher-group-title">'+title+' ('+members.length+')</h3>'+members.map(congregationRow).join('') : '';
   }).join('') || '<div class="no-results">No congregations match the current filters. <button type="button" class="text-button" data-show-roster>Show all congregations</button></div>';

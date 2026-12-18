@@ -1,5 +1,5 @@
 import {manualCapacity,capacityGuide} from './delegate-capacity.mjs';
-import {gapStyles,gapPages,gaps} from './meeting-atlas.mjs?v=capacity-20261217a';
+import {gapStyles,gapPages,gaps} from './meeting-atlas.mjs?v=volunteers-1218c';
 import {printRibbonMarkup,waitForPrintRibbons} from '../assets/pdf-ribbons.mjs?v=ribbons-20261107-1';
 
 const WEEKDAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];

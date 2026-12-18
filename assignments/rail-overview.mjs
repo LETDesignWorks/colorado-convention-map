@@ -1,6 +1,7 @@
+import {isVolunteer} from './volunteer-only.mjs?v=volunteers-1218c';
 import {railDefaults} from './rail-picks.mjs';
 import {unionTrip} from './rail-journeys.mjs?v=rail-1218c';
-import {escapeText as esc} from './meeting-atlas.mjs?v=use-20261217a';
+import {escapeText as esc} from './meeting-atlas.mjs?v=volunteers-1218c';
 import {validParkingPoint} from './parking-model.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 
@@ -71,7 +72,7 @@ export function comparisonRows({stops=[],locations=[],atlas={}}){
     const name=(station?.name||site?.name||labels.get(id)?.[0]||id).replace(/ Station$/,'').replace('Union Station Transit Center','Union Station');
     const short=name==='Union'?'Union Station':name;
     return {id,used,code:(used?'S':'A')+(index+1),name:short,place:spot.place||'Meeting place pending',
-      dates:used?datesFor(site):'',pin,stationUrl:maps(pin?pin.lat+','+pin.lng:short+' Station, Denver CO'),
+      dates:used?datesFor(site):'',volunteers:used&&(site?.entries||[]).some(isVolunteer),pin,stationUrl:maps(pin?pin.lat+','+pin.lng:short+' Station, Denver CO'),
       meetingUrl:maps(spot.meetingPin||[spot.place,spot.address].filter(Boolean).join(', '))};
   };
   const selected=[...chosen.values()].map((s,i)=>build(s,true,i));
@@ -147,7 +148,7 @@ function key(rows,used){
   return `<div class="rc-list ${used?'rc-sel':'rc-alt'}">
     <div class="rc-group"><b>${title} · ${rows.length}</b><span>From Union Station</span><span>Meeting place</span>${used?'<span>Date</span>':''}</div>
     ${rows.map(r=>`<div class="rc-row">
-      <span><b>${r.code}</b> ${link(r.stationUrl,r.name)}${!r.pin?' (pin needed)':''}</span>
+      <span><b>${r.code}</b> ${link(r.stationUrl,r.name)}${r.volunteers?'<b> · Volunteer-only</b>':''}${!r.pin?' (pin needed)':''}</span>
       <span class="rc-trip">${esc(unionTrip(r.id)?.compact||'Check RTD')}</span>
       <span>${link(r.meetingUrl,r.place)}</span>
       ${used?`<span>${esc(r.dates||'No date')}</span>`:''}

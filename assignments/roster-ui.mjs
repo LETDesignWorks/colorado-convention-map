@@ -1,5 +1,6 @@
+import {volunteerRole} from './volunteer-only.mjs?v=volunteers-1218c';
 import {locationUse,locationUseSheet} from './location-use.mjs';
-import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE,scheduleView,scheduleIndex} from './roster-model.mjs?v=contacts-1218a';
+import {readPrivate,parseDirectory,rosterRows,rosterSheet,CONTACT_TYPE,scheduleView,scheduleIndex} from './roster-model.mjs?v=volunteers-1218c';
 import {roleLabel,knownPublishers} from './publisher-planning.mjs';
 import {workbookBytes} from './excel-export.mjs?v=assigned-travel-20261115-1';
 
@@ -52,7 +53,7 @@ export function mountRoster({root,esc,getData,getPlan,getShared,picker,onSchedul
   ${p?'<dl>'+mail('Congregation',p.distribution)+mail('Coordinator',p.coordinator)+mail('Secretary',p.secretary)+pair('Circuit',p.circuit)+pair('Circuit overseer',p.overseer)+pair('Elders',p.elders)+pair('Ministerial servants',p.servants)+'</dl>':'<p>'+esc(!c.number?'No match in the workbook.':access.textContent)+'</p>'}</section>
   ${valid()?'<p><a class="btn outline" href="../contacts/?congregation='+encodeURIComponent(c.id)+'">Captain, assistant &amp; checklist</a></p>':''}
   <h3>Schedule · ${esc(plan?.name||'Daily hosting')}</h3>
-  ${c.groups.map(g=>'<p><strong>'+esc(g.date+' · '+g.role+' · '+g.status)+'</strong><br>'+esc(g.place)+(g.partners?'<br>With '+esc(g.partners):'')+'</p>').join('')||'<p>No groups in this plan.</p>'}`;
+  ${c.groups.map(g=>'<p><strong>'+esc(g.date+' · '+volunteerRole(g)+' · '+g.status)+'</strong><br>'+esc(g.place)+(g.partners?'<br>With '+esc(g.partnerLabels||g.partners):'')+'</p>').join('')||'<p>No groups in this plan.</p>'}`;
  }
  function refresh(){
   const data=getData(),shared=getShared(),current=getPlan();

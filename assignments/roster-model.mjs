@@ -1,4 +1,5 @@
-import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
+import {volunteerName, volunteerRole} from './volunteer-only.mjs?v=volunteers-1218c';
+import {assignmentStatus} from './hosting-model.mjs?v=volunteers-1218c';
 import {capacityIndex,capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {knownPublishers,roleLabel} from './publisher-planning.mjs';
 
@@ -69,6 +70,7 @@ export function rosterRows(data,plan){
    const c=byId.get(id);
    if(c)c.groups.push({status:assignmentStatus(plan,s),date:s.date,group:s.id,capacity:cap.members.includes(id)?capacityNote(cap):'',meetingPointId:String(s.meetingPointId),address:pick?.address||site?.address||'',role:id===s.congregationId?'Lead':c.planningRole==='volunteer-only'?'Backup':'Support',
     place:[site?.name||s.meetingPointId,pick?.place].filter(Boolean).join(' → '),
+    partnerLabels:team.filter(x=>x!==id).map(x=>volunteerName(byId.get(x),x)).join(', '),
     partners:team.filter(x=>x!==id).map(x=>byId.get(x)?.name||x).join(', ')});
   }
  }
@@ -101,5 +103,5 @@ export function rosterSheet(rows){
  return {name:'Roster',headers:['Congregation','Number','Language','Role','Publishers','Drive from CCC','Home address','Groups in open plan (confirm dates and sites)','Group potential · 2 publishers per delegate (no backups)'],
   widths:[44,14,25,22,16,28,55,90,64],reserveRows:rows.flatMap((c,i)=>c.planningRole==='volunteer-only'?[i]:[]),
   rows:rows.map(c=>[c.name,c.number||'',c.language,roleLabel(c),knownPublishers(c)?c.publishers:'Pending',c.centerDrive||'Check route',
-   c.home?.address||'',c.groups.map(g=>[g.date,g.status,g.role,g.place,g.partners].filter(Boolean).join(' · ')).join(' / '),c.groups.filter(g=>g.capacity).map(g=>g.date+' · '+g.capacity).join(' / ')])};
+   c.home?.address||'',c.groups.map(g=>[g.date,g.status,volunteerRole(g),g.place,g.partnerLabels||g.partners].filter(Boolean).join(' · ')).join(' / '),c.groups.filter(g=>g.capacity).map(g=>g.date+' · '+g.capacity).join(' / ')])};
 }

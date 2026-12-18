@@ -76,12 +76,13 @@ test('selected meeting point render passes rail, hall and cleared selections to 
  const source=readFileSync(new URL('../assignments/app-v3.mjs',import.meta.url),'utf8');
  const code=source.slice(source.indexOf('function renderSelectedMeetingPoint('),source.indexOf('function renderMeetingPointList()'));
  const node=()=>({textContent:'',innerHTML:'',hidden:false}),seen=[];
- const context=vm.createContext({renderMeetingDays(){},parkingUi:{selectStation:p=>seen.push(p)},locations:[station,{id:'hall',name:'Hall'}],selectedMeetingPointId:station.id,
+ const context=vm.createContext({mapCounts,renderMeetingDays(){},parkingUi:{selectStation:p=>seen.push(p)},locations:[station,{id:'hall',name:'Hall'}],selectedMeetingPointId:station.id,
  els:{selectedPointTitle:node(),selectedPointCount:node(),selectedPointDetail:node(),selectedPointCongregations:node(),selectedPointActions:node(),openPointMapLink:node()},assignedCongregationsAt:()=>[],markerLabel:()=>'',approvedDestination:()=>true,escapeHtml:String,locationTypeLabel:()=>'',bindUnassignButtons(){}});
  vm.runInContext(code,context);context.renderSelectedMeetingPoint();context.selectedMeetingPointId='hall';context.renderSelectedMeetingPoint();context.selectedMeetingPointId='';context.renderSelectedMeetingPoint();
  assert.equal(seen[0].id,station.id);assert.equal(seen[1].id,'hall');assert.equal(seen[2],undefined);
 });
 
+import {mapCounts} from '../assignments/meeting-focus.mjs';
 import {stationParkingInfo,stationGoogleMapsUrl} from '../assignments/station-parking.mjs';
 import {stationParking} from '../data/rtd-station-parking.mjs';
 test('RTD reference counts distinguish known, zero and unknown parking',()=>{

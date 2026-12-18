@@ -1,3 +1,4 @@
+import {volunteerRole} from '../assignments/volunteer-only.mjs?v=volunteers-1218c';
 import {roles,fields,empty,checklist,progress,reachable,itemId} from './model.mjs?v=1218a';
 import {escapeHtml as esc} from '../assets/planning-common.mjs?v=suitability-20261115-1';
 
@@ -35,7 +36,7 @@ export function mountWorkspace(root,{save,initialId='',confirm,print}){
    $('meta').textContent=[c.language,c.number?'#'+c.number:'',c.planningRole==='volunteer-only'?'Volunteer only':'Invited'].filter(Boolean).join(' · ');
    $('congregation').textContent=c.name;
    $('meetings').innerHTML=c.groups.map(g=>'<p><strong>'+esc([g.status,g.day].filter(Boolean).join(' · '))+'</strong> · '+esc(g.place)+
-     '<small>'+esc([g.role,g.delegates?g.delegates+' delegates in group':'',g.partners?'With '+g.partners:'',g.address].filter(Boolean).join(' · '))+'</small></p>').join('')||'No assignment in this view.';
+     '<small>'+esc([volunteerRole(g),g.delegates?g.delegates+' delegates in group':'',g.partners?'With '+(g.partnerLabels||g.partners):'',g.address].filter(Boolean).join(' · '))+'</small></p>').join('')||'No assignment in this view.';
  }
  function updateButtons(){
    const blocked=busy||!ready;

@@ -1,4 +1,4 @@
-import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
+import {assignmentStatus} from './hosting-model.mjs?v=volunteers-1218c';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
 import {panelUse} from './location-use.mjs';
 import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
@@ -65,7 +65,8 @@ function dayMarkup(day) {
     (day.duplicates?'<small>Check duplicate assignments. Each congregation counted once.</small>':'')+
     day.groups.map(g=>'<div class="md-group">'+(g.number?'<div class="md-subhead">Group '+g.number+' · '+g.delegates+' delegates · '+g.status+(g.review?' · Needs review':'')+'</div>':'')+
       (g.capacity?.flag?'<p><strong>'+esc(capacityNote(g.capacity))+'</strong></p>':'')+
-      '<ul>'+g.members.map(m=>'<li'+(m.reserve?' class="team-reserve"':'')+'><span>'+esc(m.name)+' · <strong>'+esc(day.weekday||day.title)+'</strong><small>'+m.role+
+      '<ul>'+g.members.map(m=>'<li'+(m.reserve?' class="team-reserve"':'')+'><span>'+esc(m.name)+' · <strong>'+esc(day.weekday||day.title)+'</strong><small>'+
+      (m.reserve?'<strong class="volunteer-label">Volunteer-only</strong> · ':'')+esc(m.role)+
       (m.estimate && m.count!=null?' · roster estimate':'')+(m.issue?' · '+esc(m.issue):'')+'</small></span><b>'+
       (m.count==null?'Pending':fmt(m.count))+'</b></li>').join('')+'</ul></div>').join('')+'</section>';
 }
