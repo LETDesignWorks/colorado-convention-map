@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Full Planning Map · Denver 2027</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="./assets/planning.css?v=layers-20261212"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script type="module" src="./assets/site-navigation.mjs?v=quick-20261211"></script><script type="module" src="./assets/branding.js?v=quick-20261211"></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Full Planning Map · Denver 2027</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="./assets/planning.css?v=layers-20261212"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script type="module" src="./assets/site-navigation.mjs?v=travel-20261218"></script><script type="module" src="./assets/branding.js?v=travel-20261218"></script></head>
 <body><header class="planning-header"><div><p class="eyebrow">DENVER 2027 · ONE SHARED VIEW</p><h1>Full Planning Map</h1><p>Find a congregation or location, then choose what to show on the map.</p></div><nav class="header-actions"></nav></header>
 <main class="planner-layout full-map-layout"><aside class="planner-sidebar">
   <section class="panel map-finder">
@@ -39,7 +39,7 @@
   const actions = document.querySelectorAll('.map-layer-panel button, #fitVisible, #denverView, #meeting');
   actions.forEach(el => el.disabled = true);
   try {
-    await import('./planning-map/app.mjs?v=layers-20261212-2');
+    await import('./planning-map/app.mjs?v=travel-20261218');
     actions.forEach(el => el.disabled = false);
   } catch (error) {
     console.error('Planning map could not start', error);

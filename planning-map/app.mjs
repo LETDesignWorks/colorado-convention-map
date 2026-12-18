@@ -25,7 +25,6 @@ const definitions=[
  ['travel','Saved Travel / Field Service routes','#087f8c',false],
  ['activitiesRoutes','Delegate activity routes','#b97b23',false],
  ['multistop','Activity Planning routes','#ab4a45',false],
- ['team','Team review assignments','#536a91',false],
  ['dtc','DTC planning area','#526c7e',false]
 ];
 let prefs={};try{
@@ -103,7 +102,7 @@ function reviewHome(congregation, home) {
  return home;
 }
 function renderPublic(){
- for(const id of ['landmarks','meetings','congregations','connections','hotels','activities','railPreferences','smpw','team','dtc'])layers.get(id).clearLayers();
+ for(const id of ['landmarks','meetings','congregations','connections','hotels','activities','railPreferences','smpw','dtc'])layers.get(id).clearLayers();
  locations=catalog(halls);const meetingPlaces=locations.filter(p=>p.group==='Field service / meeting places'),meetings=[...meetingPlaces,...railMeetingPoints(rail)];
  const filter=$('meeting').value;
  $('meeting').innerHTML='<option value="">All meeting locations</option>'+meetings.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===filter?' selected':'')+'>'+esc(p.name)+'</option>').join('');
@@ -144,7 +143,6 @@ function renderPublic(){
   const t=rail?.stations.find(p=>p.name.toLowerCase().replace(/station/g,'').trim()===String(pref.destinationStationName||'').toLowerCase().replace(/station/g,'').trim());
   const points=[a,s,t,b].filter(p=>p&&validPoint(p.lat,p.lng));if(points.length>1)L.polyline(points.map(p=>[p.lat,p.lng]),{color:'#7354a3',weight:3,dashArray:'6,7'}).addTo(layers.get('railPreferences')).bindPopup(esc(pref.hotelName)+' → '+esc(pref.meetingPointName)+'<br>Saved preference connection; open Travel Routes for timetable and walking directions.'+link('south-dtc-rail/','Open rail preference'));
  }
- for(const [name,ids,color] of [['Seth',['18','6','16','7','4'],'#4d6d91'],['Johnathan',['14','2','3','5','17','10','1','13'],'#578d75'],['Michael',['8','15','9','19','11','20','21','23','26'],'#8a6299']])for(const id of ids){const p=meetings.find(p=>p.id===id);if(p)pointMarker(p,'team',name.slice(0,1),color,'<br>Review assigned to '+name+link('team/','Team assignments'));}
  if(DTC_BOUNDARY?.length)L.polygon(DTC_BOUNDARY,{color:'#526c7e',fillOpacity:.08,weight:2}).addTo(layers.get('dtc')).bindPopup('DTC planning reference area');
  renderPrivate();
 }

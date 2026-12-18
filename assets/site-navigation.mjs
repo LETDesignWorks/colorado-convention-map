@@ -5,11 +5,9 @@ import {PDF_BUILDER_URL, openPdfBuilderWindow} from './pdf-tools-link.mjs?v=pack
 export const SITE_TABS = [
   ['', 'Full Planning Map'],
   ['assignments/', 'Congregation Assignments'], ['territories/', 'Territories'],
-  ['load-test-tracker/', 'December Load Test'],
   ['bus-access/', 'Bus Access Review'],
   ['travel-routes/', 'Travel Routes'],
-  ['activity-planning/', 'Activity Planning'], ['convention-center/', 'Convention Center'], ['smpw/', 'SMPW'],
-  ['south-dtc-rail/', 'South DTC Rail'], ['team/', 'Team Assignments'],
+  ['activity-planning/', 'Activity Planning'], ['smpw/', 'SMPW'],
   ['pdf-tools/', 'PDFs & PowerPoint'], ['map-fullscreen.html', 'Full Screen Map'],
   ['access/', 'Sign-in & Access']
 ];
@@ -17,10 +15,16 @@ const base = new URL('../', import.meta.url);
 const pathOf = value => new URL(value, location.href).pathname.replace(/index\.html$/, '').replace(/\/$/, '');
 // Keep the most common destinations one tap away, including on small screens.
 const sections = [
-  ['Field service', ['load-test-tracker/', 'smpw/', 'team/']],
-  ['Locations and travel', ['bus-access/', 'travel-routes/', 'activity-planning/', 'convention-center/', 'south-dtc-rail/']],
+  ['Planning', ['bus-access/', 'activity-planning/', 'smpw/']],
   ['Tools and access', ['pdf-tools/', 'map-fullscreen.html', 'access/']]
 ];
+
+// Older page headers can still include links that are no longer menu items.
+const retired = new Set([
+  'operating-plan/', 'activities/', 'load-tests/', 'load-test-tracker/',
+  'convention-center/', 'south-dtc-rail/', 'team/'
+].map(path => pathOf(new URL(path, base))));
+const isRetired = href => retired.has(pathOf(href));
 
 function organizeSections(nav, links) {
   let toggle = nav.querySelector('.sections-toggle');
@@ -79,7 +83,7 @@ export function mountSiteNavigation() {
   }
   for (const anchor of [...nav.querySelectorAll('a[href]')]) {
     const url = new URL(anchor.href);
-    if (['operating-plan/', 'activities/'].some(path => pathOf(url) === pathOf(new URL(path, base)))) { anchor.remove(); continue; }
+    if (isRetired(url)) { anchor.remove(); continue; }
     if (['routes/', 'rush-hour/'].some(path => pathOf(url) === pathOf(new URL(path, base)))) {
       const destination = new URL('travel-routes/', base);
       destination.search = url.search; destination.hash = url.hash;
@@ -98,7 +102,7 @@ export function mountSiteNavigation() {
     link.textContent = label;
     link.className = 'convention-tab';
     link.dataset.siteTab = path || 'home';
-    const active = pathOf(location.href) === pathOf(url) || (path === 'team/' && location.pathname.includes('/team/'));
+    const active = pathOf(location.href) === pathOf(url);
     link.classList.toggle('is-current-page', active);
     if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     if (path === 'pdf-tools/' && !link.dataset.pdfNavBound) {
@@ -121,7 +125,7 @@ function start() {
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.dataset.planningNavigation = '';
-    css.href = new URL('./site-navigation.css?v=quick-20261211', import.meta.url).href;
+    css.href = new URL('./site-navigation.css?v=travel-20261218', import.meta.url).href;
     document.head.append(css);
   }
   mountSiteNavigation();
@@ -131,7 +135,7 @@ function start() {
   new MutationObserver(() => {
     const nav = document.querySelector('.convention-navigation');
     if (nav && [...nav.querySelectorAll('a[href]')].some(a =>
-      ['routes/', 'rush-hour/', 'operating-plan/', 'activities/'].some(path => pathOf(a.href) === pathOf(new URL(path, base)))
+      isRetired(a.href) || ['routes/', 'rush-hour/'].some(path => pathOf(a.href) === pathOf(new URL(path, base)))
     )) mountSiteNavigation();
   }).observe(document.documentElement, {childList: true, subtree: true});
 }

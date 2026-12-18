@@ -18,9 +18,25 @@ export function createVisualTravelMap({map,icon,landmarkIcon,onChoose}){
     const marker=L.marker([Number(p.lat),Number(p.lng)],{icon:tagMeetingIcon(landmarkIcon(p,{fallback:icon(symbol,color)}),p),title:p.name,zIndexOffset:100}).addTo(layers.get(key));
     marker.bindTooltip(esc(p.name));marker.on('click',e=>choose(p,e));
   }
-  return {update(locations,records=[]){
-    for(const layer of layers.values())layer.clearLayers();
-    for(const p of locations){if(p.group==='Field service / meeting places')point(p,'meetings',p.markerLabel||p.number||'M','#be7825');if(p.group==='Hotels')point(p,'hotels','▣','#245bab');if(p.group==='Activities')point(p,'activities','★','#bd4d3e');}
+  function updatePlaces(choices) {
+    layers.get('meetings').clearLayers();
+    layers.get('hotels').clearLayers();
+    for (const p of choices) {
+      if (p.group==='Field service / meeting places') point(p,'meetings',p.markerLabel||p.number||'M','#be7825');
+      if (p.group==='Hotels') point(p,'hotels','▣','#245bab');
+    }
+    const count = key => layers.get(key).getLayers().length;
+    document.getElementById('areaCount').textContent = count('hotels')+' hotels · '+count('meetings')+' meeting locations';
+  }
+  function fit(keys = [...layers.keys()]) {
+    const points = keys.map(key=>layers.get(key)).filter(l=>map.hasLayer(l)).flatMap(l=>l.getLayers());
+    if (points.length) map.fitBounds(L.latLngBounds(points.map(marker=>marker.getLatLng())),{padding:[45,45],maxZoom:13});
+  }
+  return {updatePlaces, fit, update(locations,records=[],choices=locations){
+    updatePlaces(choices);
+    layers.get('activities').clearLayers();
+    layers.get('congregations').clearLayers();
+    for(const p of locations) if(p.group==='Activities')point(p,'activities','★','#bd4d3e');
     const assigned=new Set(records.filter(r=>r.recordType==='congregation-assignment'&&r.meetingPointId).map(r=>String(r.congregationId)));
     const homes=congregationMapPoints(records,locations);let mapped=0;
     for(const home of homes){mapped+=home.congregations.length;
@@ -31,5 +47,5 @@ export function createVisualTravelMap({map,icon,landmarkIcon,onChoose}){
       else {const box=document.createElement('div');box.innerHTML='<strong>Select a congregation</strong><p>'+esc(home.address)+'</p>';for(const c of home.congregations){const button=document.createElement('button');button.type='button';button.textContent=c.name;button.className='map-location-choice';button.onclick=()=>{choose(asPoint(c));map.closePopup();};box.append(button);}marker.bindPopup(box,{maxHeight:280});}
     }
     document.getElementById('visualMapStatus').textContent=mapped+' congregations mapped · '+(CONGREGATIONS.length-mapped)+' need an address or pin. Click a location to fill the selected route stop.';
-  },fit(){const points=[...layers.values()].filter(l=>map.hasLayer(l)).flatMap(l=>l.getLayers());if(points.length)map.fitBounds(L.featureGroup(points).getBounds(),{padding:[45,45],maxZoom:13});}};
+  }};
 }

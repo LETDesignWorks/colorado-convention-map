@@ -1,4 +1,4 @@
-import {mountSiteNavigation} from './site-navigation.mjs?v=quick-20261211';
+import {mountSiteNavigation} from './site-navigation.mjs?v=travel-20261218';
 import {PDF_BUILDER_URL,openPdfBuilderWindow} from './pdf-tools-link.mjs?v=packets-20261107-1';
 import { mountPrintRibbons } from './pdf-ribbons.mjs?v=ribbons-20261107-1';
 import './denver-2027-circular-nav.js?v=access-20261114-1';
@@ -136,20 +136,6 @@ function linkClassForCurrentPage(extraClass) {
   return `btn light ${extraClass}`;
 }
 
-function addSouthDtcRailLink() {
-  if (location.pathname.includes('/south-dtc-rail/')) return;
-  if (document.querySelector('a[href*="south-dtc-rail/"]')) return;
-  const nav = navHost();
-  if (!nav) return;
-
-  const link = document.createElement('a');
-  link.className = linkClassForCurrentPage('south-dtc-rail-link');
-  link.href = new URL('south-dtc-rail/', siteHomeUrl).href;
-  link.textContent = 'South DTC Rail';
-  link.setAttribute('aria-label', 'Open the South DTC rail and meeting-point planner');
-  insertBeforeRouteOrBus(nav, link);
-}
-
 function addSmpwLink() {
   if (location.pathname.includes('/smpw/')) return;
   if (document.querySelector('a[href*="smpw/"]')) return;
@@ -168,7 +154,6 @@ function applyDenver2027Branding() {
   mountPrintRibbons(document);
   addBrandingStyles();
   addHeaderLogo();
-  addSouthDtcRailLink();
   addSmpwLink();
   addActivityPlanningLink();
   addPdfToolsLink();

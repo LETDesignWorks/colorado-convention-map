@@ -1,8 +1,9 @@
+import {areaView} from './areas.mjs?v=travel-20261218';
 import {registerScenarioContext} from '../assets/scenario-context.mjs';
-import {mountMeetingRanking} from './meeting-ranking-ui.mjs?v=ranking-time-20261115-1';
+import {mountMeetingRanking} from './meeting-ranking-ui.mjs?v=travel-20261218';
 import {tagMeetingIcon} from '../assets/meeting-suitability-model.mjs';
 import {railMeetingPoints} from '../assets/rail-meeting-points.mjs';
-import {createVisualTravelMap,CONGREGATIONS} from './visual-map.mjs?v=visual-20261115-1';
+import {createVisualTravelMap,CONGREGATIONS} from './visual-map.mjs?v=travel-20261218';
 import {createTravelRegister} from '../assets/travel-register-ui.mjs?v=visual-20261115-1';
 import {landmarkIcon,addLandmarkReferences} from '../assets/landmark-markers.mjs?v=landmark-size-20261115-1';
 import {catalog,escapeHtml as esc,icon,mapBase,railLayers} from '../assets/planning-common.mjs?v=suitability-20261115-1';
@@ -20,12 +21,31 @@ let locations=catalog(),rail=null,railMap=null,stops=[],result=null,activePlan=n
 const status=(text,error=false)=>{$('status').textContent=text;$('status').classList.toggle('error',error);};
 const blank=()=>({id:'custom',name:'',address:'',lat:null,lng:null,mode:'bus',dwell:0,dwellUnit:'minutes',locationGroup:'all',pinRemoved:false,startTime:'',showRail:false,railFrom:'',railTo:''});
 let publicHallRecords=[],rosterHotelIds=[],rosterCongregationIds=[],linkedRouteLoaded=false;
+let area = $('areaFilter').querySelector('input:checked').value;
+let view = areaView(locations, area);
 const routeRegister=createTravelRegister($('routeRegister'));
 const visualMap=createVisualTravelMap({map,icon,landmarkIcon,onChoose:chooseMapLocation});
 const meetingRanking=mountMeetingRanking($('meetingRanking'),{route:road,getKey:()=>$('tomtomKey').value,onUse:trip=>{
- apply({...initial(),name:'Convention Center to '+trip.destination.name,timing:'depart',time:trip.time,stops:[{...blank(),...trip.origin,mode:trip.mode},{...blank(),...trip.destination,mode:trip.mode}]});
- status('Trip selected from the Convention Center ranking. Calculate the journey to include your boarding and arrival allowances.');$('planner').scrollIntoView({behavior:'smooth'});
+ apply({...initial(),name:trip.origin.name+' to '+trip.destination.name,timing:'depart',time:trip.time,stops:[{...blank(),...trip.origin,mode:trip.mode},{...blank(),...trip.destination,mode:trip.mode}]});
+ status('Trip selected from the meeting ranking. Calculate the journey to include your boarding and arrival allowances.');$('planner').scrollIntoView({behavior:'smooth'});
 }});
+function refreshRanking() {
+  const stations = railMeetingPoints(rail).filter(view.inArea);
+  meetingRanking.updateLocations([...view.choices,...stations], view.origin, area);
+}
+$('areaFilter').addEventListener('change', event => {
+  if (event.target.name !== 'area') return;
+  area = event.target.value;
+  view = areaView(locations, area);
+  visualMap.updatePlaces(view.choices);
+  visualMap.fit(['hotels','meetings']);
+  // Updating just the options preserves address searches, draft fields, selected
+  // stops and calculated schedules. This is not an edit to the journey.
+  $('stops').querySelectorAll('select[data-action="location"]').forEach((select,i) => {
+    select.innerHTML = locationOptions(stops[i]);
+  });
+  refreshRanking();
+});
 function renderRoster(){
  const render=(id,list,selected)=>{$(id).innerHTML=list.map(p=>'<option value="'+esc(p.id)+'"'+(selected.includes(String(p.id))?' selected':'')+'>'+esc(p.name)+'</option>').join('');};
  render('routeHotels',locations.filter(p=>p.group==='Hotels'),rosterHotelIds);render('routeCongregations',CONGREGATIONS,rosterCongregationIds);
@@ -51,7 +71,7 @@ function apply(plan,id=null){invalidate();activeId=id;loadedShared=!!id;stops=pl
 function readPlan(){const plan=Object.fromEntries(fields.map(k=>[k,$(k).value]));for(const k of ['boarding','allowance','arrivalBuffer','transfer','wait','reminder'])plan[k]=Number(plan[k]);plan.passengers=Number(plan.passengers||0);plan.assignedHotelIds=[...rosterHotelIds];plan.assignedCongregationIds=[...rosterCongregationIds];plan.stops=clone(stops);return plan;}
 function option(p,value){const label=(p.group==='Field service / meeting places'&&(p.number||p.markerLabel)?(p.markerLabel||p.number)+' · ':'')+p.name;return '<option value="'+esc(p.id)+'"'+(p.id===value?' selected':'')+'>'+esc(label)+'</option>';}
 function locationOptions(s){
- const list=filterLocations([...locations,...(s.showRail?[...(rail?.stations||[]),...customStations].map(p=>({...p,group:'Rail stations'})):[])],s.locationGroup||'all'),groups=new Map();
+ const list=filterLocations([...view.choices,...(s.showRail?[...(rail?.stations||[]),...customStations].map(p=>({...p,group:'Rail stations'})):[])],s.locationGroup||'all'),groups=new Map();
  for(const p of list){if(!groups.has(p.group))groups.set(p.group,[]);groups.get(p.group).push(p);}
  let html='<option value="custom"'+(s.id==='custom'?' selected':'')+'>Independent address / map pin</option>';
  if(s.id!=='custom'&&!list.some(p=>p.id===s.id))html+='<optgroup label="Current selection">'+option(s,s.id)+'</optgroup>';
@@ -131,7 +151,7 @@ async function refreshRail(refresh=false){try{
  let data=await loadRail({refresh});
  let stationNote='';
  if(refresh){try{data=await refreshStationLocations(data);stationNote=' Station locations checked against RTD just now; timetable coverage is unchanged.';}catch{stationNote=' Current RTD station lookup failed; using the dated reference.';}}
- rail=data;meetingRanking.updateLocations([...locations,...railMeetingPoints(rail)]);
+ rail=data;refreshRanking();
  if(railMap){map.removeLayer(railMap.stations);map.removeLayer(railMap.lines);}railMap=railLayers(data,map,{stations:false,lines:false});toggleRail();renderStops();renderSaved();
  $('railStatus').textContent=data.stations.length+' RTD stations · timetable '+data.coverage.start.replace(/(....)(..)(..)/,'$1-$2-$3')+' through '+data.coverage.end.replace(/(....)(..)(..)/,'$1-$2-$3')+'. Outside these dates, rail times are planning estimates. Reference updated '+data.generatedAt.slice(0,10)+'.'+stationNote;
  if(refresh)invalidate();
@@ -221,16 +241,16 @@ observeSiteAccess(auth,()=>{
   if(token!==accessRevision)return;byType.set(type,list);records=[...byType.values()].flat().filter(r=>!r.travelLocationOnly);renderSaved();
  },e=>{if(token===accessRevision)$('accessStatus').textContent='Some shared routes could not load: '+e.message;}));
 });
-watchHalls(list=>{publicHallRecords=list;locations=catalog(list);meetingRanking.updateLocations([...locations,...railMeetingPoints(rail)]);renderStops();renderRoster();visualMap.update(locations,list);renderSaved();},()=>status('Saved meeting-location updates could not load. The existing location list is available.',true));
+watchHalls(list=>{publicHallRecords=list;locations=catalog(list);view=areaView(locations,area);refreshRanking();renderStops();renderRoster();visualMap.update(locations,list,view.choices);renderSaved();},()=>status('Saved meeting-location updates could not load. The existing location list is available.',true));
 const firstPlan=initial(),linked=new URLSearchParams(location.search);
 for(const [parameter,index] of [['origin',0],['destination',1],['hall',1]]){
  const point=locations.find(p=>p.id===linked.get(parameter));
  if(point)firstPlan.stops[index]={...blank(),...point};
 }
-apply(firstPlan);visualMap.update(locations,publicHallRecords);refreshRail();
+apply(firstPlan);visualMap.update(locations,publicHallRecords,view.choices);refreshRail();
 
 
-meetingRanking.updateLocations([...locations,...railMeetingPoints(rail)]);
+refreshRanking();
 $('tomtomKey').addEventListener('input',()=>meetingRanking.invalidate('Traffic key changed. Rank again to update the estimates.'));
 $('clearKey').addEventListener('click',()=>meetingRanking.invalidate('Traffic key cleared. Rank again for road baselines.'));
 
