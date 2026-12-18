@@ -1,3 +1,5 @@
+import {mapCounts,volunteerBadge} from '../assignments/meeting-focus.mjs';
+import {volunteerName} from '../assignments/volunteer-only.mjs';
 import {tagMeetingIcon} from '../assets/meeting-suitability-model.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +23,7 @@ test('long travel never blocks the approved congregation detail destination',()=
 test('congregation map keeps assignment check marks without graying distant congregations',()=>{
  const source=fs.readFileSync(new URL('../assignments/location-ui.mjs',import.meta.url),'utf8');
  const dom=new JSDOM('<body></body>'),icons=[],congregations=['far','near','unknown'].map(id=>({id,name:id}));
- const context=vm.createContext({document:dom.window.document,congregations,selectedId:'',homesLayer:{clearLayers(){icons.length=0;}},resolveHome:()=>({}),esc:String,map:{},select(){},focusMapPoint(){},
+ const context=vm.createContext({mapCounts,volunteerBadge,volunteerName,document:dom.window.document,congregations,selectedId:'',homesLayer:{clearLayers(){icons.length=0;}},resolveHome:()=>({}),esc:String,map:{},select(){},focusMapPoint(){},
   groupHomes:cs=>cs.map(c=>({lat:39.7,lng:-105,address:'Hall address',congregations:[c]})),
   L:{divIcon:options=>options,marker:(_point,options)=>{icons.push(options.icon.html);return {addTo(){return this;},bindPopup(){return this;},bindTooltip(){return this;},on(){return this;}};}},
   ctx:{getSelected:()=>new Set(['far']),getMeetingPoint:()=>'',getVisible:()=>congregations,getAssignment:id=>id==='far'?{meetingPointId:'meeting'}:null,getLocations:()=>[{id:'meeting',name:'Meeting'}],mapTravelState:c=>({status:{far:'over',near:'within',unknown:'unknown'}[c.id]}),driveState:()=>{throw Error('Expected the overall map travel state');}}
@@ -74,12 +76,12 @@ test('assignment station picker groups and searches stations, and rail pins togg
  const locations=[{id:'1',name:'Hall',markerLabel:'1',locationType:'kingdom-hall',lat:39.8,lng:-105},...railMeetingPoints({stations:[{id:'rtd-66',name:'Osage Station',address:'1 Osage',lat:39.7,lng:-105,lines:['E']},{id:'rtd-67',name:'Union Station',address:'2 Union',lat:39.75,lng:-105,lines:['A']}]})];
  for(const p of locations)p.busStatus='approved';
  const markers=new Map(),clicks=[],layers=new Set();
- const ctx=vm.createContext({approvedDestination:p=>p?.busStatus==='approved',tagMeetingIcon,locations,markers,selectedMeetingPointId:'',focusedMeetingPointId:'',boundaryLayer:null,centerMarker:null,document:dom.window.document,map:{removeLayer:m=>layers.delete(m),hasLayer:m=>layers.has(m)},L:{divIcon:o=>o,marker:(_point,o)=>({options:o,addTo(){layers.add(this);return this;},on(){return this;},bindTooltip(){return this;},setLatLng(){},setIcon(icon){this.options.icon=icon;},setTooltipContent(){}})},els:{assignmentDestination:$('assignmentDestination'),meetingFilter:$('meetingFilter'),meetingPointList:$('meetingPointList'),meetingPointCount:$('meetingPointCount')},clean:x=>String(x||'').trim(),markerLabel:p=>p.markerLabel,escapeHtml:String,assignedCountAt:id=>id==='rtd-66'?2:0,selectMeetingPoint:id=>clicks.push(id)});
+ const ctx=vm.createContext({approvedDestination:p=>p?.busStatus==='approved',tagMeetingIcon,locations,markers,selectedMeetingPointId:'',focusedMeetingPointId:'',boundaryLayer:null,centerMarker:null,document:dom.window.document,map:{removeLayer:m=>layers.delete(m),hasLayer:m=>layers.has(m)},L:{divIcon:o=>o,marker:(_point,o)=>({options:o,addTo(){layers.add(this);return this;},on(){return this;},bindTooltip(){return this;},setLatLng(){},setIcon(icon){this.options.icon=icon;},setTooltipContent(){}})},els:{assignmentDestination:$('assignmentDestination'),meetingFilter:$('meetingFilter'),meetingPointList:$('meetingPointList'),meetingPointCount:$('meetingPointCount')},clean:x=>String(x||'').trim(),markerLabel:p=>p.markerLabel,escapeHtml:String,volunteerBadge,assignedCountAt:id=>mapCounts(id==='rtd-66'?[{},{planningRole:'volunteer-only'}]:[]),selectMeetingPoint:id=>clicks.push(id)});
  for(const [a,b]of [['function meetingPointIcon(','function initMap('],['function syncMarkers(','function selectMeetingPoint('],['function renderMeetingPointList(','function filteredCongregations(']])vm.runInContext(source.slice(source.indexOf(a),source.indexOf(b)),ctx);
  ctx.populateMeetingPointOptions();const rail=$('assignmentDestination').querySelector('optgroup[label="Light rail / RTD stations"]');assert.equal(rail.children.length,2);assert.equal($('assignmentDestination').querySelector('optgroup[label="Current Kingdom Halls"]').children.length,1);
  locations[1].busStatus='conditional';ctx.populateMeetingPointOptions();assert.equal($('assignmentDestination').querySelector('option[value="rtd-66"]'),null);locations[1].busStatus='approved';ctx.populateMeetingPointOptions();
  $('meetingPointSearch').value='Osage';ctx.renderMeetingPointList();assert.equal($('meetingPointList').querySelectorAll('[data-point]').length,1);$('meetingPointList').querySelector('button').click();assert.deepEqual(clicks,['rtd-66']);
- ctx.syncMarkers();assert.equal(markers.size,3);assert.match(markers.get('rtd-66').options.icon.html,/rail-station/);assert.match(markers.get('rtd-66').options.icon.html,/assignment-count[^>]*>2</);
+ ctx.syncMarkers();assert.equal(markers.size,3);assert.match(markers.get('rtd-66').options.icon.html,/rail-station/);assert.match(markers.get('rtd-66').options.icon.html,/volunteer-map-badge/);assert.match(markers.get('rtd-66').options.icon.html,/assignment-count[^>]*>2</);
  $('showRailMeetingPoints').checked=false;ctx.syncMarkers();assert.deepEqual([...markers.keys()],['1']);ctx.focusedMeetingPointId='rtd-66';ctx.syncMarkers();assert.deepEqual([...markers.keys()],['rtd-66']);dom.window.close();
 });
 
