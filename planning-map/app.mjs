@@ -1,3 +1,4 @@
+import {isVolunteer, volunteerName} from '../assignments/volunteer-only.mjs?v=volunteers-1218c';
 import {tagMeetingIcon} from '../assets/meeting-suitability-model.mjs';
 import {railMeetingPoints} from '../assets/rail-meeting-points.mjs';
 import {landmarkIcon,sizeLandmarksForZoom} from '../assets/landmark-markers.mjs?v=landmark-size-20261115-1';
@@ -106,12 +107,23 @@ function renderPublic(){
  locations=catalog(halls);const meetingPlaces=locations.filter(p=>p.group==='Field service / meeting places'),meetings=[...meetingPlaces,...railMeetingPoints(rail)];
  const filter=$('meeting').value;
  $('meeting').innerHTML='<option value="">All meeting locations</option>'+meetings.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===filter?' selected':'')+'>'+esc(p.name)+'</option>').join('');
+ const assignments=new Map(halls.filter(p=>p.recordType==='congregation-assignment').map(p=>[String(p.congregationId),p]));
+ const volunteers=new Map();
+ for(const c of CONGREGATIONS.filter(isVolunteer)){
+  const id=String(assignments.get(c.id)?.meetingPointId||'');
+  if(!id)continue;
+  if(!volunteers.has(id))volunteers.set(id,[]);
+  volunteers.get(id).push(c.name);
+ }
+ const volunteerInfo=p=>{
+  const names=volunteers.get(String(p.id));
+  return names?'<br><b>Volunteer-only</b> · '+esc(names.join(', ')):'';
+ };
  const statuses={'approved':'#0e9453','conditional':'#c39620','not-suitable':'#bc3530','inspection-scheduled':'#2866a0','not-reviewed':'#667085'};
- for(const p of meetingPlaces)pointMarker(p,'meetings',String(p.number||p.markerLabel||'M'),statuses[p.busStatus]||'#667085','<br>Bus: '+esc(p.busStatus||'not reviewed')+link('bus-access/#location-'+encodeURIComponent(p.id),'Review location')+link('travel-routes/?destination='+encodeURIComponent(p.id),'Plan travel here'));
+ for(const p of meetingPlaces)pointMarker(p,'meetings',String(p.number||p.markerLabel||'M'),statuses[p.busStatus]||'#667085',volunteerInfo(p)+'<br>Bus: '+esc(p.busStatus||'not reviewed')+link('bus-access/#location-'+encodeURIComponent(p.id),'Review location')+link('travel-routes/?destination='+encodeURIComponent(p.id),'Plan travel here'));
  for(const p of HOTELS)pointMarker(p,'hotels','▣','#245bab',link('travel-routes/?origin='+encodeURIComponent(p.id),'Plan from this hotel'));
  for(const p of ACTIVITY_POINTS)pointMarker(p,'activities','★','#bd4d3e',link('travel-routes/?destination='+encodeURIComponent(p.id),'Plan travel here'));
  for(const p of CENTERS)pointMarker(p,'landmarks','','#174c77',link('travel-routes/?destination='+encodeURIComponent(p.id),'Plan travel here'));
- const assignments=new Map(halls.filter(p=>p.recordType==='congregation-assignment').map(p=>[String(p.congregationId),p]));
  const profiles=new Map(halls.filter(p=>p.recordType==='congregation-address').map(p=>[String(p.congregationId),p]));
  const selected=CONGREGATIONS.filter(c=>(!filter||String(assignments.get(c.id)?.meetingPointId)===filter));
  const knownPoints = [...locations,...HOME_POINTS];
@@ -120,20 +132,20 @@ function renderPublic(){
  const needsReview = selected.filter(c => resolve(c).wrongHemisphere);
  const review = $('pinReview');
  review.innerHTML = needsReview.map(c =>
-  '<a href="assignments/?find=' + encodeURIComponent(c.name) + '#directory">' + esc(c.name) + ' pin omitted · Review coordinates</a>'
+  '<a href="assignments/?find=' + encodeURIComponent(c.name) + '#directory">' + esc(volunteerName(c)) + ' pin omitted · Review coordinates</a>'
  ).join('<br>');
  congregationResults = CONGREGATIONS.map(c => {
   const home = resolve(c);
-  return {...home.point, name:c.name, address:home.address, group:'Congregation', congregationId:c.id, wrongHemisphere:home.wrongHemisphere};
+  return {...home.point, name:c.name, address:home.address, group:isVolunteer(c)?'Volunteer-only congregation':'Congregation', congregationId:c.id, wrongHemisphere:home.wrongHemisphere};
  });
  if ($('search').value) searchLocations();
  let missing=0;for(const c of selected)if(!resolve(c).point)missing++;
  for(const home of groupHomes(selected,resolve)){
   const assigned=home.congregations.filter(c=>assignments.has(c.id)),color=assigned.length?'#b42391':'#7c3aed';
-  const pin=icon('⌂',color,'congregation-pin');
+  const pin=icon(assigned.some(isVolunteer)?'V':'⌂',color,'congregation-pin');
   if(assigned.length)pin.options.html+='<b class="assigned-tick">✓'+(home.congregations.length>1?assigned.length+'/'+home.congregations.length:'')+'</b>';
-  L.marker([home.lat,home.lng],{icon:pin}).addTo(layers.get('congregations')).bindPopup('<b>'+esc(home.address)+'</b><ul>'+home.congregations.map(c=>'<li>'+esc(c.name)+(assignments.has(c.id)?' <b>✓ Assigned</b> → '+esc(assignments.get(c.id).meetingPointName||'Meeting point'):' · Unassigned')+'</li>').join('')+'</ul>'+link('assignments/','View / edit assignments'));
-  for(const c of assigned){const assignment=assignments.get(c.id),destination=meetings.find(p=>p.id===String(assignment.meetingPointId));if(destination&&validPoint(destination.lat,destination.lng))L.polyline([[home.lat,home.lng],[destination.lat,destination.lng]],{color:'#19834a',weight:2,opacity:.65}).addTo(layers.get('connections')).bindPopup(esc(c.name)+' → '+esc(destination.name)+'<br>Assignment connection, not a driving route');}
+  L.marker([home.lat,home.lng],{icon:pin}).addTo(layers.get('congregations')).bindPopup('<b>'+esc(home.address)+'</b><ul>'+home.congregations.map(c=>'<li>'+esc(volunteerName(c))+(assignments.has(c.id)?' <b>✓ Assigned</b> → '+esc(assignments.get(c.id).meetingPointName||'Meeting point'):' · Unassigned')+'</li>').join('')+'</ul>'+link('assignments/','View / edit assignments'));
+  for(const c of assigned){const assignment=assignments.get(c.id),destination=meetings.find(p=>p.id===String(assignment.meetingPointId));if(destination&&validPoint(destination.lat,destination.lng))L.polyline([[home.lat,home.lng],[destination.lat,destination.lng]],{color:'#19834a',weight:2,opacity:.65}).addTo(layers.get('connections')).bindPopup(esc(volunteerName(c))+' → '+esc(destination.name)+'<br>Assignment connection, not a driving route');}
  }
  $('homeStatus').innerHTML=filter&&!selected.length?'No congregations assigned here. Choose Show all to clear this filter.':missing?missing+' congregation'+(missing===1?'':'s')+' need an address or map pin. '+link('assignments/','Add missing addresses'):'All congregations in this view have map pins.';
  for(const p of halls.filter(p=>p.recordType==='smpw-location'))pointMarker(p,'smpw','▤','#007e78',link('smpw/','Open SMPW'));

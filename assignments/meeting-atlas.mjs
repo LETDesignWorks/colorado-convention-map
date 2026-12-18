@@ -1,4 +1,4 @@
-import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
+import {assignmentStatus} from './hosting-model.mjs?v=volunteers-1218c';
 import {manualCapacity} from './delegate-capacity.mjs';
 import {validPoint,addressKey,distanceMiles} from './location-model.mjs';
 import {railPick} from './rail-picks.mjs';
@@ -71,7 +71,7 @@ export function atlasFor(report,data,label){
   const address=s=>addressKey(s).replace(/\s+\d{5}(-\d{4})?$/,'');
   const sameSite=!!key&&(coord(from)===coord(to)||(distanceMiles(from,to)<0.12&&
     !!address(home.address)&&address(home.address)===address(site?.address)));
-  sites.get(siteId).entries.push({id,name:c?.name||id,from,to,key,sameSite,date,when,role,status,team,capacity,assignment,
+  sites.get(siteId).entries.push({id,name:c?.name||id,from,to,key,sameSite,date,when,role,status,team,capacity,assignment,reserve:c?.planningRole==='volunteer-only',
    reason:!to?'Site pin needed':home?.status==='review'?'Review address':!from?'Hall pin needed':''});
  }
  if(manual){

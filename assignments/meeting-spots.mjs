@@ -1,4 +1,5 @@
-import {dateLabel,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=use-20261217a';
+import {volunteerName} from './volunteer-only.mjs?v=volunteers-1218c';
+import {dateLabel,isApprovedMeeting,meetingCapacity} from './hosting-model.mjs?v=volunteers-1218c';
 import {distanceMiles,validPoint} from './location-model.mjs';
 import {groupLimit} from './rail-picks.mjs';
 
@@ -80,8 +81,8 @@ export function railMoves(report,data){
  '<p>Choose available halls for the same dates. Each group keeps its hosts, partners and delegates. Check the new travel arrangements before confirming.</p>'+
  '<div class="move-grid">'+rows.map(r=>{
   const choices=optionsFor(plan,data.locations,r.congregation?.home?.point,[r.date],[],r.delegates);
-  const label=dateLabel(r.date)+' · '+(r.congregation?.name||r.congregationId);
-  return '<label><b>'+esc(label)+'</b><small>'+esc([r.point?.name||r.meetingPointId,...r.staffing.helpers.map(h=>h.name)].join(' · '))+'</small>'+
+  const label=dateLabel(r.date)+' · '+volunteerName(r.congregation,r.congregationId);
+  return '<label><b>'+esc(label)+'</b><small>'+esc([r.point?.name||r.meetingPointId,...r.staffing.helpers.map(h=>volunteerName(h))].join(' · '))+'</small>'+
    '<select data-rail-move="'+esc(r.id)+'" data-from="'+esc(r.meetingPointId)+'" aria-label="'+esc(label)+'"><option value="">Keep at station</option>'+
    choices.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></label>';
  }).join('')+'</div><p role="status" data-move-count>No moves selected</p><button type="button" data-action="move-stations" class="btn primary">Apply selected moves</button></details>';

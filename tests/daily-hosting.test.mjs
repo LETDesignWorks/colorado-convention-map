@@ -118,7 +118,7 @@ test('co-hosts share one delegate group and reserve ministry support cannot fill
  assert.deepEqual([report.days[0].planned.ccc,report.days[0].hosts,report.days[0].backups],[50,2,1]);
  assert.ok(report.scheduledDates.get(cohost.id).has(SERVICE_DATES[0]));
  assert.deepEqual(readHostingRecord({...hostingPayload(plan),revision:1}).plan.slots,plan.slots);
- const meeting=hostingSheets(plan,data)[1].rows[0];assert.ok(meeting.includes('Visiting (15)'));
+ const meeting=hostingSheets(plan,data)[1].rows[0];assert.ok(meeting.includes('Visiting (Volunteer-only) (15)'));
  plan.slots[0].leadPublishers=0;plan.slots[0].support=[{id:reserve.id,publishers:80}];
  assert.deepEqual([coverage().ministryGap,coverage().combinedGap],[0,50]);
  plan.profiles[0].dates=[];

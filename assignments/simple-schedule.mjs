@@ -1,4 +1,5 @@
-import {assignmentStatus} from './hosting-model.mjs?v=contacts-1218a';
+import {volunteerName} from './volunteer-only.mjs?v=volunteers-1218c';
+import {assignmentStatus} from './hosting-model.mjs?v=volunteers-1218c';
 import {railPick} from './rail-picks.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 
@@ -28,8 +29,8 @@ export function simpleScheduleSheet(report){
   for(const row of day.rows){
    const {members,trips,title,summary}=jointTravel(row);
    const list=(heading,values)=>[heading,...values.map((v,i)=>(title?(i+1)+'. ':'')+v)].filter(Boolean).join('\n');
-   const names=list(title,members.map(person=>person.name+(person.reserve?' (backup)':'')+(person.pending?' (turnout pending)':'')));
-   const distances=list(summary,trips.map(t=>t.label));
+   const names=list(title,members.map(person=>volunteerName(person)+(person.pending?' (turnout pending)':'')));
+   const distances=list(summary,trips.map(t=>t.label+(t.minutes?' · '+t.minutes:'')));
    const where=[...meeting(report.plan,row),assignmentStatus(report.plan,row)].join('\n');
    rows.push([date,weekday,names,distances,where,row.delegates,estimate(row)]);
    heights.push(Math.min(409,8+16*Math.max(2,lines(names,32),lines(distances,27),lines(where,42))));

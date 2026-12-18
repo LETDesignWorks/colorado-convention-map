@@ -52,7 +52,7 @@ test('live hosts stay paired with dates, helpers and per-group counts, including
  const atlas={sites:[]};
  const rows=assignmentsAt(report,atlas,station);
  assert.deepEqual(rows.map(r=>r.delegates),[50,24]);
- assert.equal(rows[0].names,'West  +  East  +  North (backup)');
+ assert.equal(rows[0].names,'West  +  East  +  North (Volunteer-only)');
  assert.equal(rows[0].when,'Mon, May 24');
  assert.deepEqual(assignmentsAt(report,atlas,station,'2027-05-26'),[rows[1]]);
  const manual=assignmentsAt({}, {sites:[{id:station,entries:[{when:'Tue',name:'Test'}]}]},station);

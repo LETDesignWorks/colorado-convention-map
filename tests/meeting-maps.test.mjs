@@ -21,7 +21,7 @@ test('all provisional roles count once, with a separate roll of genuine gaps eve
  assert.equal(mapSheets(a,'s','2027-05-26').length,0);
  assert.equal(a.summary.count,3);assert.equal(mapSheets(a).flatMap(s=>s.items).length,5);
  const sheet=mapPage(s[0],a,0,1);
- for(const match of ['Backup','Support','Lead','Hall pin needed','South &amp; West','Mon, May 24','Check route','Unassigned · 3'])assert.ok(sheet.includes(match));
+ for(const match of ['Volunteer-only','Support','Lead','Hall pin needed','South &amp; West','Mon, May 24','Check route','Unassigned · 3'])assert.ok(sheet.includes(match));
  assert.doesNotMatch(sheet,/from CCC|NaN|Infinity/);
  assert.match(gapPages(gaps(cs,new Set(cs.map(c=>c.id)))),/0 unassigned/);
 });
