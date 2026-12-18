@@ -1,4 +1,7 @@
 import {picks} from './rail-picks.mjs';
+import {isRailStation} from './parking-model.mjs';
+
+export const railPrintLabel='<br><strong class="rail-print-label">LIGHT RAIL</strong>';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateFmt=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
@@ -36,7 +39,7 @@ export function locationUse(plan,locations=[]) {
     const name=point?.name||stop?.place||id;
     const address=stop?.address||point?.address||'';
     const approved=point?.busStatus==='approved';
-    return {id,name,address,point:!!point,approved,counts,missing,used,kind,status,
+    return {id,name,address,rail:!!stop||isRailStation(point),point:!!point,approved,counts,missing,used,kind,status,
 
       total:counts.reduce((a,b)=>a+b,0),label:status+' · '+used+'/'+dates.length,
       open:missing.length?dateList(missing):'None'};
@@ -72,7 +75,7 @@ function heading(use){
 }
 function line(x,web){
   const name=web&&x.point?'<button type="button" data-use-site="'+esc(x.id)+'" class="text-button">'+esc(x.name)+'</button>':esc(x.name);
-  return '<tr class="use-'+x.kind+'"><th scope="row">'+name+
+  return '<tr class="use-'+x.kind+'"><th scope="row">'+name+(!web&&x.rail?railPrintLabel:'')+
     (!x.approved?' <span class="use-review">* Check approval</span>':'')+
     (web&&x.address?'<small>'+esc(x.address)+'</small>':'')+'</th><td>'+useTag(x)+'</td>'+
     x.counts.map(n=>'<td'+(n?'':' class="use-empty"')+'>'+(n||'—')+'</td>').join('')+'</tr>';
@@ -91,6 +94,7 @@ export function usagePages(use,siteId=''){
 }
 
 export const usePrintStyles=`
+.rail-print-label{display:inline-block;margin-top:2pt;padding:1pt 4pt;border:1pt solid currentColor;border-radius:3pt;color:#273989;background:#e8ecff;font:700 8.5pt/1.18 Arial,sans-serif;letter-spacing:.5pt;white-space:nowrap}
 .use-sheet{font-size:9pt}.use-sheet h1{margin-top:3pt}
 .use-grid{margin:6pt 0;font-variant-numeric:tabular-nums}
 .use-grid th,.use-grid td{font-size:9pt;line-height:1.17;vertical-align:middle;text-align:center;padding:4pt 2pt}

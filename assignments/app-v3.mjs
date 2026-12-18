@@ -1,6 +1,6 @@
 import {simpleScheduleSheet} from './simple-schedule.mjs';
 import {suggestions,backupMarkup} from './meeting-spots.mjs';
-import {locationUse,useTag,renderUse} from './location-use.mjs?v=rail-parking-1217a';
+import {locationUse,useTag,renderUse} from './location-use.mjs?v=rail-label-1217b';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
 import {publisherLabel,roleLabel} from './publisher-planning.mjs';
 import {mountTravelAreas} from './travel-areas-ui.mjs?v=replan-20261130-1';
@@ -10,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=schedule-headings-1217a';
+import {initHostingPlanner} from './hosting-app.mjs?v=rail-label-1217b';
 import {railDefaults} from './rail-picks.mjs';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -36,10 +36,10 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=rail-parking-1217a';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=rail-label-1217b';
 import {showPair} from './meeting-focus.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-parking-1217a';
-import {printSchedule} from './rail-ui.mjs?v=schedule-headings-1217a';
+import {openPrintPreview} from './meeting-print.mjs?v=rail-label-1217b';
+import {printSchedule} from './rail-ui.mjs?v=rail-label-1217b';
 import {workbookBytes} from './excel-export.mjs?v=rail-parking-1217a';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';

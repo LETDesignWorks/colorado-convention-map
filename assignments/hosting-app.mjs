@@ -1,8 +1,8 @@
-import {locationUseSheet} from './location-use.mjs';
+import {locationUseSheet} from './location-use.mjs?v=rail-label-1217b';
 import {collection,query,where,onSnapshot,doc,setDoc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 import {observeSiteAccess,canView,canEdit,isOwner} from '../assets/site-access.mjs?v=access-20261114-1';
-import {HOSTING_TYPE,hostingPayload,readHostingRecord,hostingRevision,dailyHostingCoverageSheet} from './hosting-model.mjs?v=rail-parking-1217a';
-import {mountHostingPlanner} from './hosting-ui.mjs?v=schedule-headings-1217a';
+import {HOSTING_TYPE,hostingPayload,readHostingRecord,hostingRevision,dailyHostingCoverageSheet} from './hosting-model.mjs?v=rail-label-1217b';
+import {mountHostingPlanner} from './hosting-ui.mjs?v=rail-label-1217b';
 export function initHostingPlanner({root,auth,db,getData,exportSchedule,onRosterChange,showMeeting,showCongregation,onPicks,focusRail,retryRoutes,prepareRoutes}){
  let generation=0,stop=null,fresh=false,supported=false;const storage=()=>{try{return localStorage;}catch{return null;}};
  const download=(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};

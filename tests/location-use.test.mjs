@@ -20,6 +20,26 @@ function fixture(){
  return {data:{locations,congregations,ready:true},plan};
 }
 
+test('PDF flags selected and other rail stations below the name, without marking regular halls',()=>{
+ const {data,plan}=fixture();
+ const marker='<br><strong class="rail-print-label">LIGHT RAIL</strong>';
+ for(const mode of ['schedule','both','over70','atleast70']){
+  plan.slots.find(s=>s.id==='other').leadPublishers=150;
+  const html=schedulePages(hostingReport(plan,data),dateLabel,'','','summary',mode);
+  assert.ok(html.includes('Planned rail'+marker+' · Park<small>1 Pine St</small>'));
+  assert.equal(html.split(marker).length-1,1);
+ }
+ const station=data.locations.find(p=>p.id==='rtd-2');
+ station.locationType='rail-station';
+ plan.slots.find(s=>s.id==='other').meetingPointId=station.id;
+ const report=hostingReport(plan,data),usage=usagePages(report.use);
+ assert.ok(usage.includes('Other station'+marker));
+ assert.ok(usage.includes('Planned rail'+marker));
+ assert.equal(usage.split(marker).length-1,2);
+ assert.ok(schedulePages(report,dateLabel,'','','summary').includes('Other station'+marker+'<small>Main St</small>'));
+ assert.doesNotMatch(schedulePages(report,dateLabel,'','fair','summary'),/LIGHT RAIL/);
+});
+
 test('a busy site counts one date per day no matter how many groups or partners it has',()=>{
  const {plan,data}=fixture(),use=hostingReport(plan,data).use;
  assert.equal(use.rows.length,4);assert.equal(use.full,1);assert.equal(use.partial,1);assert.equal(use.unused,2);

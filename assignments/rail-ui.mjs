@@ -1,6 +1,8 @@
+import {railPrintLabel} from './location-use.mjs?v=rail-label-1217b';
+import {isRailStation} from './parking-model.mjs';
 import {railParking} from './rail-parking.mjs';
 import {capacityLegend,serviceDay} from './schedule-labels.mjs';
-import {openPrintPreview} from './meeting-print.mjs?v=rail-parking-1217a';
+import {openPrintPreview} from './meeting-print.mjs?v=rail-label-1217b';
 import {picks,railPick,proposedPool,routeLink} from './rail-picks.mjs?v=rail-parking-1217a';
 import {distanceMiles} from './location-model.mjs';
 
@@ -78,7 +80,8 @@ export function schedulePages(report,label,day,site,summary,mode='schedule'){
  ${d.rows.map((r,i)=>{
    if(!match(r))return "";
    const x=railPick(report.plan,r.meetingPointId),usage=report.use?.byId.get(r.meetingPointId);
+   const rail=x||isRailStation(r.point);
    const {weekday}=serviceDay(d.date);
-   return `<tr><td>${i+1}</td><td>${esc(r.point?.name||r.meetingPointId)}${x?' → '+esc(x.place):''}<small>${esc(x?.address||r.point?.address)}</small>${usage?.missing.length?'<small class="use-flag">Location used '+usage.used+' of '+report.use.dates.length+' days</small>':''}</td><td>${printMember(r.congregation,r.congregationId,weekday)}${r.staffing.helpers.map(h=>printMember(h,h.id,weekday,true)).join('')}</td><td class="assigned-delegates">${r.delegates}</td><td>${r.capacity?.publishers??proposedPool(r)}${printCapacity(r.capacity)}</td></tr>`;
+   return `<tr><td>${i+1}</td><td>${esc(r.point?.name||r.meetingPointId)}${rail?railPrintLabel:''}${x?' · '+esc(x.place):''}<small>${esc(x?.address||r.point?.address)}</small>${usage?.missing.length?'<small class="use-flag">Location used '+usage.used+' of '+report.use.dates.length+' days</small>':''}</td><td>${printMember(r.congregation,r.congregationId,weekday)}${r.staffing.helpers.map(h=>printMember(h,h.id,weekday,true)).join('')}</td><td class="assigned-delegates">${r.delegates}</td><td>${r.capacity?.publishers??proposedPool(r)}${printCapacity(r.capacity)}</td></tr>`;
  }).join('')}</tbody></table><p>CCC drive bands use estimated road time from the Colorado Convention Center. Publisher counts include only the lead congregation and invited support for each group. Confirm permission and walking access at rail stations.</p></section>`).join('');
 }
