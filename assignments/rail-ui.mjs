@@ -73,12 +73,12 @@ export function schedulePages(report,label,day,site,summary,mode='schedule'){
  <p class="schedule-count">${esc(summary)} · Full roster</p><p>${mode==='over70'?'Over 70 candidates only · ':mode==='atleast70'?'70+ candidates only · ':''}${d.rows.filter(match).length} groups · Delegate count ${number(sum(d.rows.filter(match)))} · ${number(d.smpw)} SMPW (all sites) · Target 50 ministry + 50 hospitality per group.</p>
  <p class="cap-guide">${capacitySummary(d.rows.filter(match))} · Confirm turnout and venue limits before adding delegates.</p>
  <table class="service-schedule"><thead>
- <tr><th scope="col" style="width:5%">#</th><th scope="col" style="width:29%">Location / gathering spot</th><th scope="col" style="width:38%">Lead / support · ${serviceDay(d.date).monthDay}</th><th scope="col" style="width:12%">Delegate count</th><th scope="col" style="width:16%">Roster* / potential</th></tr>
+ <tr><th scope="col" style="width:5%">#</th><th scope="col" style="width:29%">Meeting location</th><th scope="col" style="width:38%">Congregation</th><th scope="col" style="width:12%">Delegate count</th><th scope="col" style="width:16%">Publisher count / potential</th></tr>
  <tr><td colspan="5" class="capacity-key">${capacityLegend}</td></tr></thead><tbody>
  ${d.rows.map((r,i)=>{
    if(!match(r))return "";
    const x=railPick(report.plan,r.meetingPointId),usage=report.use?.byId.get(r.meetingPointId);
    const {weekday}=serviceDay(d.date);
    return `<tr><td>${i+1}</td><td>${esc(r.point?.name||r.meetingPointId)}${x?' → '+esc(x.place):''}<small>${esc(x?.address||r.point?.address)}</small>${usage?.missing.length?'<small class="use-flag">Location used '+usage.used+' of '+report.use.dates.length+' days</small>':''}</td><td>${printMember(r.congregation,r.congregationId,weekday)}${r.staffing.helpers.map(h=>printMember(h,h.id,weekday,true)).join('')}</td><td class="assigned-delegates">${r.delegates}</td><td>${r.capacity?.publishers??proposedPool(r)}${printCapacity(r.capacity)}</td></tr>`;
- }).join('')}</tbody></table><p>CCC drive bands use estimated road time from the Colorado Convention Center. * Lead and invited support for this group only. Confirm permission and walking access at rail stations.</p></section>`).join('');
+ }).join('')}</tbody></table><p>CCC drive bands use estimated road time from the Colorado Convention Center. Publisher counts include only the lead congregation and invited support for each group. Confirm permission and walking access at rail stations.</p></section>`).join('');
 }

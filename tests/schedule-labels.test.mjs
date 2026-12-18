@@ -27,7 +27,11 @@ test('schedule prints five columns, dates each role and keeps capacity review in
  const prior=structuredClone(plan);
  for(const mode of ['schedule','both','over70','atleast70']){
   const html=schedulePages(report,dateLabel,'','h','Full roster',mode);
-  assert.equal(html.match(/>Delegate count<\/th>/g)?.length,7);
+  const headers=[...html.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m=>m[1]);
+  const columns=['#','Meeting location','Congregation','Delegate count','Publisher count / potential'];
+  assert.deepEqual(headers,SERVICE_DATES.flatMap(()=>columns));
+  assert.doesNotMatch(html,/Roster\*|\* Lead and invited support/);
+  for(const date of SERVICE_DATES)assert.ok(html.includes(dateLabel(date)));
   assert.equal(html.match(/<th scope="col"/g)?.length,35);
   assert.doesNotMatch(html,/\bFS\b|>Check<|Review host|Confirm turnout<\/td>/);
   assert.equal(html.match(/<td class="assigned-delegates">50<\/td>/g)?.length,7);

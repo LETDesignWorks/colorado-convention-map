@@ -4,7 +4,7 @@ import {capacityNote} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {teamOptions, pairingPanel, addTeamChoices, returnToReserve, reserveSummary} from './meeting-teams.mjs?v=invited-20261217a';
 import {pasteSchedule} from './roster-paste.mjs?v=rail-parking-1217a';
 import {picks,railPick,changePick,proposedPool} from './rail-picks.mjs?v=rail-parking-1217a';
-import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=rail-parking-1217a';
+import {scheduleSummary,railCards,printSchedule,timing} from './rail-ui.mjs?v=schedule-headings-1217a';
 import {withBand} from './center-drives.mjs';
 import {staffingPanel, staffingSummary} from './hosting-staff-ui.mjs';
 import {slotMembers, supportRestriction, otherGroupUses} from './hosting-staff.mjs';
