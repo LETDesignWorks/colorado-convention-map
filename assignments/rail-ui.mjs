@@ -1,4 +1,4 @@
-import {jointTravel,trip} from './group-travel.mjs';
+import {jointTravel,trip} from './group-travel.mjs?v=group-1217d';
 import {railPrintLabel} from './location-use.mjs?v=rail-label-1217b';
 import {isRailStation} from './parking-model.mjs';
 import {railParking} from './rail-parking.mjs?v=field-service-1217c';

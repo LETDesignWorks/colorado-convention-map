@@ -1,4 +1,4 @@
-import {simpleScheduleSheet} from './simple-schedule.mjs?v=field-service-1217c';
+import {simpleScheduleSheet} from './simple-schedule.mjs?v=group-1217d';
 import {suggestions,backupMarkup} from './meeting-spots.mjs';
 import {locationUse,useTag,renderUse} from './location-use.mjs?v=rail-label-1217b';
 import {mountPublisherPlanning} from './publisher-ui.mjs?v=backup-20261210';
@@ -10,7 +10,7 @@ import {registerScenarioContext} from '../assets/scenario-context.mjs';
 import {mountNearbyParking} from './parking-ui.mjs?v=station-parking-20261129-1';
 import {meetingPanel} from './meeting-days.mjs?v=days-1217d';
 import {mountRoster} from './roster-ui.mjs?v=use-20261217a';
-import {initHostingPlanner} from './hosting-app.mjs?v=field-service-1217c';
+import {initHostingPlanner} from './hosting-app.mjs?v=group-1217d';
 import {railDefaults} from './rail-picks.mjs?v=field-service-1217c';
 let railPicks=railDefaults;
 function updateRailPicks(next){
@@ -36,10 +36,10 @@ function focusRail(){
   if(pts.length)map.fitBounds(pts.map(p=>[p.lat,p.lng]),{padding:[36,36],maxZoom:14,animate:false});
   document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
 }
-import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=field-service-1217c';
+import {isApprovedMeeting,dateLabel,hostingReport,hostingSheets} from './hosting-model.mjs?v=group-1217d';
 import {showPair} from './meeting-focus.mjs';
 import {openPrintPreview} from './meeting-print.mjs?v=field-service-1217c';
-import {printSchedule} from './rail-ui.mjs?v=field-service-1217c';
+import {printSchedule} from './rail-ui.mjs?v=group-1217d';
 import {workbookBytes} from './excel-export.mjs?v=field-service-1217c';
 import {mountMeetingListToggle,mountMeetingRailFilter} from './meeting-list-toggle.mjs?v=display-controls-20261122-1';
 import {SERVICE_DAYS,SERVICE_DAYS_TYPE,readServiceDays,serviceDaysId,serviceDaysPayload,serviceDaysLabel} from './service-days-model.mjs';

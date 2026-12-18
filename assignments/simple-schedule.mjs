@@ -1,7 +1,7 @@
 import {railPick} from './rail-picks.mjs';
 import {serviceDay} from './schedule-labels.mjs';
 
-import {jointTravel} from './group-travel.mjs';
+import {jointTravel} from './group-travel.mjs?v=group-1217d';
 
 function estimate(row){
  if(row.capacity?.flag)return 'Yes';

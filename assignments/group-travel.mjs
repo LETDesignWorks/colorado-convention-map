@@ -4,7 +4,9 @@
 // https://www.travelmath.com/drive-distance/from/Denver,+CO/to/Craig,+CO
 // https://www.travelmath.com/drive-distance/from/Williston,+ND/to/Denver,+CO
 // https://www.travelmath.com/drive-distance/from/Hot+Springs,+SD/to/Denver,+CO
-const distantCities=/\b(?:Craig CO|Williston Spanish Group - ND|Hot Springs - SD)$/i;
+// Aspen Chamber gives an estimated drive of 3.5 hours from Denver.
+// https://aspenchamber.org/plan-trip/get-to-aspen/by-car/
+const distantCities=/^(?:Aspen|Westridge Spanish - Craig CO|Williston Spanish Group - ND|Hot Springs - SD)$/i;
 export function trip(person){
  const [band,minutes]=String(person?.centerDrive||'').split(' · ');
  if(band==='≤75 min'||band==='Over 75 min'){

@@ -1,4 +1,4 @@
-import {cleanHostingPlan} from './hosting-model.mjs?v=field-service-1217c';
+import {cleanHostingPlan} from './hosting-model.mjs?v=group-1217d';
 
 const prefix='denver2027.dailyHosting.autosave.v1.';
 export function hostingDraftStore(storage,owner=''){

@@ -67,6 +67,15 @@ test('individual bands and joint summaries distinguish mixed pairs, groups, city
  assert.equal(trip({name:'Williston Spanish Group - ND'}).label,'Over 75 min (city estimate)');
  assert.equal(trip({...within,name:'Hot Springs - SD'}).band,'within');
 });
+test('Aspen completes the Wednesday group with a city estimate only when hall routing is unavailable',()=>{
+ const aspen={name:'Aspen'};
+ const group=jointTravel({congregation:over,staffing:{helpers:[over,aspen]}});
+ assert.equal(group.summary,'All 3 over 75 min');
+ assert.equal(group.trips[2].label,'Over 75 min (city estimate)');
+ assert.equal(trip({...aspen,centerDrive:within.centerDrive}).band,'within');
+ assert.equal(trip({name:'Aspen Grove'}).band,'unknown');
+ assert.equal(trip({name:'Westridge Spanish - Craig CO'}).band,'over');
+});
 test('a pending proposal partner survives sharing and appears in reports without confirming dates or inflating totals',()=>{
  const c={id:'c',name:'Third',planningRole:'invited',centerDrive:'Over 75 min · 228 min'};
  const data={locations:[{id:'hall',name:'Hall'}],congregations:[within,over,c]};

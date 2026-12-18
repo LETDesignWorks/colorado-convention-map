@@ -1,4 +1,4 @@
-import {jointTravel,trip} from './group-travel.mjs';
+import {jointTravel,trip} from './group-travel.mjs?v=group-1217d';
 import {locationUse,locationUseSheet} from './location-use.mjs?v=rail-label-1217b';
 import {capacityIndex,capacityCell,capacitySheets,capacityGuide} from './delegate-capacity.mjs?v=teamtotals-20261217';
 import {withBand} from './center-drives.mjs';
