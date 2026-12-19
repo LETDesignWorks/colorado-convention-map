@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Light rail meetings · Denver 2027</title>
+<meta name="theme-color" content="#12345b">
+<meta name="description" content="Plan field service meetings for the 2027 International Convention in Denver. Compare RTD stations, organize host congregations and print meeting maps.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="mark.svg">
+</head><body>
+<header><div class="head wrap">
+<a class="brand" data-go="territories/"><img src="mark.svg" width="48" height="48" alt=""><span>Denver 2027<small>International Convention</small></span></a>
+<nav><a href="./" class="current" aria-current="page">Rail planner</a><a data-go="territories/">Territories</a><a data-go="assignments/">Assignments</a><a data-go="rail-maps/">Rail guides</a></nav>
+<button id="sources" class="quiet" data-icon="info">RTD information</button>
+</div></header>
+<main class="wrap">
+<section class="heading"><div><div class="overline">FIELD SERVICE</div><h1>Light rail meetings</h1></div>
+<div class="tools"><button hidden class="quiet" id="hostsLink" data-icon="users">Load host teams</button><span id="stored"></span><button data-icon="print" id="print">Print / PDF</button><button data-icon="download" class="primary" id="exports">Export <i data-icon="down"></i></button></div></section>
+<section aria-label="Filters" class="filters">
+<label><i data-icon="calendar"></i><select id="day" aria-label="Meeting date"></select></label>
+<label><i data-icon="pin"></i><select id="stop" aria-label="Station"></select></label>
+<label><i data-icon="tram"></i><select id="line" aria-label="RTD line"></select></label>
+<label><i data-icon="filter"></i><select id="status" aria-label="Station status"><option value="">All statuses</option><option value="active">Selected</option><option value="alt">Alternative</option></select></label>
+<label><i data-icon="users"></i><select id="cong" aria-label="Congregation"></select></label>
+<button id="clear" class="quiet" data-icon="reset">Reset</button>
+</section>
+<div class="bar">
+<div class="tabs" role="group" aria-label="View"><button data-view="map" aria-pressed="true" data-icon="map">Map</button><button data-view="table" aria-pressed="false" data-icon="table">Compare</button><button data-view="schedule" aria-pressed="false" data-icon="calendar">Schedule</button></div>
+<div class="scope"><label><input type="checkbox" id="commuter"> Include commuter rail</label><span id="count" aria-live="polite"></span></div>
+</div>
+<div id="notice" hidden></div>
+<section id="mapView">
+<div class="mapframe" id="frame">
+<div id="geo" role="region" tabindex="0" aria-label="RTD rail map. Use plus or minus to zoom and arrow keys to pan. Choose a pin to review a station."></div>
+<div class="zoom"><button id="plus" aria-label="Zoom in" data-icon="plus"></button><button id="minus" aria-label="Zoom out" data-icon="minus"></button><button id="fit" title="Fit stations" aria-label="Fit stations" data-icon="fit"></button></div>
+<button id="expand" aria-label="Expand map" title="Expand map" data-icon="expand"></button>
+<div id="legend" class="legend"></div><div class="credit">RTD · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+<div id="tip" role="tooltip" hidden></div>
+</div>
+<aside><div class="asideHead"><h2 id="asideTitle">Meeting locations</h2><button id="showList" class="quiet" aria-label="Change station list"></button></div><div id="stationList"></div></aside>
+</section>
+<section id="tableView" hidden></section><section id="scheduleView" hidden></section>
+<footer><span id="context"></span><button id="import" class="quiet" data-icon="upload">Import plan</button><button id="restore" class="quiet">Restore original six</button></footer>
+<input type="file" id="file" hidden accept=".json,application/json">
+</main>
+<div id="toast" hidden role="status"></div>
+<dialog id="detail"></dialog><dialog id="menu"></dialog>
+<section id="paper"></section>
+<script type="module" src="app.mjs"></script>
+</body></html>

@@ -28,7 +28,7 @@ try {
       notice.textContent='Territory check-out / check-in sheet could not load. Save any unsaved work, then refresh the planner to retry.';
       document.getElementById('savedTerritoriesCard')?.before(notice);
     });
-  await import('../assets/branding.js?v=contacts-1218a');
+  await import('../assets/branding.js?v=railplanner-1218d');
   await import('./app-main.js?v=manual-upload-count-20261204-1');
   await import('./address-duplicates-ui.js?v=address-controls-20261202-1');
   await import('./directions.js?v=zoom-escape-20261115-1');

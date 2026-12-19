@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="hosting.css?v=all-official-1218b"/>
 <link rel="stylesheet" href="parking.css?v=rtd-parking-20261122-1"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script type="module" src="../assets/branding.js?v=contacts-1218a"></script>
-<script type="module" src="../assets/site-navigation.mjs?v=contacts-1218a"></script>
+<script type="module" src="../assets/branding.js?v=railplanner-1218d"></script>
+<script type="module" src="../assets/site-navigation.mjs?v=railplanner-1218d"></script>
 <link rel="stylesheet" href="../assets/travel-register.css?v=suitability-20261115-1"><link rel="stylesheet" href="meeting-maps.css?v=rail-pdfs-1218"/>
 <link rel="stylesheet" href="meeting-teams.css?v=teams-20261217a"/>
 <link rel="stylesheet" href="location-use.css?v=spots-1217b"/>
@@ -84,6 +84,7 @@
 <section id="railMaps" aria-labelledby="railMapHeading" tabindex="-1">
   <div class="rail-toolbar">
     <h2 id="railMapHeading">Light rail maps</h2>
+    <button id="openRailPlanner" type="button" class="btn primary">Open plan in rail planner</button>
     <a class="btn primary" href="../rail-maps/" target="_blank" rel="noopener">Reference maps without assignments ↗</a>
     <button type="button" id="zoomRailPicks" class="btn outline">Zoom to selected stations</button>
     <button type="button" class="btn outline" id="restoreMap" hidden>Show all locations</button>
@@ -321,7 +322,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app-v3.mjs?v=volunteers-1218c"></script>
+<script type="module" src="app-v3.mjs?v=railplanner-1218d"></script>
 </body>
 </html>
 

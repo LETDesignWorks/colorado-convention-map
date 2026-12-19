@@ -1313,6 +1313,17 @@ document.getElementById('schedulePrint').addEventListener('click',()=>{
  if(!publicReady)return toast('Wait for meeting points and hall pins to load.',true);
  if(viewPlan){const data=hostingData();printSchedule(document,hostingReport(viewPlan,data),dateLabel,data);}
 });
+// Transfer only the visible rail groups. The planner reviews a copy and never writes to the shared plan.
+document.getElementById('openRailPlanner')?.addEventListener('click',()=>{
+  const plan=viewPlan||hostingPlanner?.getPlan();
+  const slots=(plan?.slots||[]).filter(s=>/^rtd-\d+$/.test(s.meetingPointId));
+  if(!slots.length){toast('Open a Daily Hosting plan with rail groups first, or choose Rail planner in the main menu for the reference map.',true);return;}
+  try{
+    const copy={version:1,days:[],slots,railStops:plan.railStops??railPicks};
+    sessionStorage.setItem('denver27.rail-transfer',JSON.stringify(copy));
+    location.assign('../rail-planner/#assignments');
+  }catch{toast('Could not open the rail copy. Export a Daily Hosting backup and use Import plan in Rail planner.',true);}
+});
 function printLocationMaps(railMode=''){
  try{
   const data=hostingData();

@@ -5,7 +5,7 @@ import {PDF_BUILDER_URL, openPdfBuilderWindow} from './pdf-tools-link.mjs?v=pack
 export const SITE_TABS = [
   ['', 'Full Planning Map'],
   ['assignments/', 'Congregation Assignments'], ['contacts/', 'Congregation Contacts'],
-  ['territories/', 'Territories'],
+  ['territories/', 'Territories'], ['rail-planner/', 'Rail planner'],
   ['bus-access/', 'Bus Access Review'],
   ['travel-routes/', 'Travel Routes'],
   ['activity-planning/', 'Activity Planning'], ['smpw/', 'SMPW'],
